@@ -522,8 +522,10 @@ const createErrorMarkup = (language, errorMessage) => {
   `
 }
 
+const shouldRenderRuntimeStatus = (status) => Boolean(status?.message) && status.tone === "error"
+
 const createRuntimeStatusMarkup = (status) => {
-  if (!status?.message) {
+  if (!shouldRenderRuntimeStatus(status)) {
     return ""
   }
 
@@ -619,7 +621,7 @@ const createReadyMarkup = (state) => {
       <header class="kiosk-header" data-kiosk-header-region>
         ${createReadyHeaderMarkup(readyView)}
       </header>
-      ${createRuntimeStatusMarkup(state.runtimeStatus)}
+      <div data-runtime-status-region>${createRuntimeStatusMarkup(state.runtimeStatus)}</div>
       <main class="kiosk-content" data-responsive-layout="swipe-title landscape-sidebar portrait-bottom-panel">
         <div data-kiosk-screen-region>
           ${createReadyScreenMarkup(state, readyView)}
@@ -783,10 +785,11 @@ export const createMedicalKioskApp = (root, options = {}) => {
     state.playbackMessage = copy.voiceIdle
   }
 
-  const syncReadyView = ({ header = true, screen = true, voice = true } = {}) => {
+  const syncReadyView = ({ header = true, screen = true, voice = true, runtimeStatus = true } = {}) => {
     const appRoot = root.querySelector(".kiosk-app")
     const kioskShell = root.querySelector("[data-reference-layout='medical-kiosk']")
     const headerRegion = root.querySelector("[data-kiosk-header-region]")
+    const runtimeStatusRegion = root.querySelector("[data-runtime-status-region]")
     const screenRegion = root.querySelector("[data-kiosk-screen-region]")
     const voiceRegion = root.querySelector("[data-kiosk-voice-region]")
 
@@ -795,6 +798,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       !(appRoot instanceof HTMLElement) ||
       !(kioskShell instanceof HTMLElement) ||
       !(headerRegion instanceof HTMLElement) ||
+      !(runtimeStatusRegion instanceof HTMLElement) ||
       !(screenRegion instanceof HTMLElement) ||
       !(voiceRegion instanceof HTMLElement)
     ) {
@@ -809,6 +813,10 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     if (header) {
       headerRegion.innerHTML = createReadyHeaderMarkup(readyView)
+    }
+
+    if (runtimeStatus) {
+      runtimeStatusRegion.innerHTML = createRuntimeStatusMarkup(state.runtimeStatus)
     }
 
     if (screen) {

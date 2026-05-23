@@ -542,6 +542,75 @@ describe("createMedicalKioskApp", () => {
     getComputedStyleSpy.mockRestore()
   })
 
+  it("keeps automatic release checks hidden while the kiosk stays browsable", async () => {
+    const runtime = {
+      start: vi.fn(async ({ onActiveConfig, onStatus }) => {
+        onStatus({
+          phase: "checking",
+          tone: "info",
+          message: "正在检查新版本"
+        })
+        onActiveConfig({
+          config: createMappedWebsiteConfig(),
+          activeReleaseId: "20260523T101500Z-a1b2"
+        })
+        onStatus({
+          phase: "downloading",
+          tone: "info",
+          message: "正在下载资源"
+        })
+        onStatus({
+          phase: "verifying",
+          tone: "info",
+          message: "正在校验资源"
+        })
+        onStatus({
+          phase: "ready",
+          tone: "info",
+          message: "当前运行 release 20260523T101500Z-a1b2",
+          activeReleaseId: "20260523T101500Z-a1b2"
+        })
+      })
+    }
+    const root = mountApp({ releaseRuntime: runtime })
+    await flush()
+
+    expect(runtime.start).toHaveBeenCalledTimes(1)
+    expect(root.querySelector('[data-load-state="ready"]')).not.toBeNull()
+    expect(root.querySelector('[data-reference-layout="medical-kiosk"]')).not.toBeNull()
+    expect(root.querySelector("[data-runtime-status]")).toBeNull()
+    expect(root.textContent).not.toContain("正在检查新版本")
+    expect(root.textContent).not.toContain("正在下载资源")
+    expect(root.textContent).not.toContain("正在校验资源")
+    expect(root.textContent).not.toContain("当前运行 release 20260523T101500Z-a1b2")
+  })
+
+  it("shows explicit update failures after the kiosk has already entered the ready state", async () => {
+    const runtime = {
+      start: vi.fn(async ({ onActiveConfig, onStatus }) => {
+        onActiveConfig({
+          config: createMappedWebsiteConfig(),
+          activeReleaseId: "20260523T101500Z-a1b2"
+        })
+        onStatus({
+          phase: "update-failed",
+          tone: "error",
+          message: "更新失败，当前仍运行 release 20260523T101500Z-a1b2",
+          activeReleaseId: "20260523T101500Z-a1b2",
+          failureCode: "SHOWROOM_RELEASE_ASSET_HASH_MISMATCH"
+        })
+      })
+    }
+    const root = mountApp({ releaseRuntime: runtime })
+    await flush()
+
+    expect(root.querySelector('[data-load-state="ready"]')).not.toBeNull()
+    expect(root.querySelector("[data-runtime-status]")?.textContent).toContain(
+      "更新失败，当前仍运行 release 20260523T101500Z-a1b2"
+    )
+    expect(root.querySelector("[data-runtime-status]")?.className).toContain("kiosk-runtime-status--error")
+  })
+
   it("restores the home browse position after returning from company detail", async () => {
     const originalGetComputedStyle = window.getComputedStyle.bind(window)
     const scrollingElement = document.scrollingElement ?? document.documentElement

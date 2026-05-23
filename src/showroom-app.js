@@ -132,8 +132,10 @@ const createLoadingMarkup = (language) => {
   `
 }
 
+const shouldRenderRuntimeStatus = (status) => Boolean(status?.message) && status.tone === "error"
+
 const createRuntimeStatusMarkup = (status) => {
-  if (!status?.message) {
+  if (!shouldRenderRuntimeStatus(status)) {
     return ""
   }
 

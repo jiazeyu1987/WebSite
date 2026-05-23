@@ -400,6 +400,52 @@ describe("createShowroomConsumerApp", () => {
     expect(root.querySelector("[data-company-entry-card]")).not.toBeNull()
   })
 
+  it("keeps automatic release checks hidden while the page stays browsable", async () => {
+    const runtime = {
+      start: vi.fn(async ({ onActiveConfig, onStatus }) => {
+        onStatus({
+          phase: "checking",
+          tone: "info",
+          message: "正在检查新版本"
+        })
+        onActiveConfig({
+          config: createMappedWebsiteConfig(),
+          activeReleaseId: "20260523T101500Z-a1b2"
+        })
+        onStatus({
+          phase: "downloading",
+          tone: "info",
+          message: "正在下载资源"
+        })
+        onStatus({
+          phase: "verifying",
+          tone: "info",
+          message: "正在校验资源"
+        })
+        onStatus({
+          phase: "ready",
+          tone: "info",
+          message: "当前运行 release 20260523T101500Z-a1b2",
+          activeReleaseId: "20260523T101500Z-a1b2"
+        })
+      })
+    }
+    const root = mountApp({
+      releaseRuntime: runtime,
+      createAudio: vi.fn(() => createAudioController())
+    })
+    await flush()
+
+    expect(runtime.start).toHaveBeenCalledTimes(1)
+    expect(root.querySelector('[data-load-state="ready"]')).not.toBeNull()
+    expect(root.querySelector("[data-company-entry-card]")).not.toBeNull()
+    expect(root.querySelector("[data-runtime-status]")).toBeNull()
+    expect(root.textContent).not.toContain("正在检查新版本")
+    expect(root.textContent).not.toContain("正在下载资源")
+    expect(root.textContent).not.toContain("正在校验资源")
+    expect(root.textContent).not.toContain("当前运行 release 20260523T101500Z-a1b2")
+  })
+
   it("blocks the showroom route when the first release install fails before any active release exists", async () => {
     const root = mountApp({
       releaseRuntime: {
