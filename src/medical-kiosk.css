@@ -815,7 +815,7 @@ body::before {
   display: none;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  min-height: 44px;
   padding: 8px 12px;
   border: 1px solid rgba(78, 125, 221, 0.22);
   border-radius: 999px;
@@ -1659,7 +1659,7 @@ body::before {
 
   .kiosk-voice__panel-toggle {
     display: inline-flex;
-    min-height: 36px;
+    min-height: 44px;
     padding: 7px 11px;
     font-size: 12px;
   }

@@ -339,12 +339,18 @@ test("mobile portrait voice panel starts compact and can expand on demand", asyn
   await expect(voicePreview).toBeVisible()
   await expect(voiceCopy).toBeHidden()
 
+  const collapsedHeight = await voiceToggle.evaluate((node) => node.getBoundingClientRect().height)
+  expect(collapsedHeight).toBeGreaterThanOrEqual(44)
+
   await voiceToggle.click()
 
   await expect(voicePanel).toHaveAttribute("data-voice-panel-expanded", "true")
   await expect(voiceToggle).toContainText("收起讲解")
   await expect(voicePreview).toBeHidden()
   await expect(voiceCopy).toBeVisible()
+
+  const expandedHeight = await voiceToggle.evaluate((node) => node.getBoundingClientRect().height)
+  expect(expandedHeight).toBeGreaterThanOrEqual(44)
 })
 
 test("returning from product detail restores the desktop gallery internal scroll position", async ({ page }) => {

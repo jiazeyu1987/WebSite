@@ -154,7 +154,11 @@
 }
 
 .showroom-language-toggle__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 72px;
+  min-height: 44px;
   padding: 10px 14px;
   border: 0;
   border-radius: 999px;
@@ -448,6 +452,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+
+  .showroom-screen--detail {
+    padding-bottom: calc(210px + env(safe-area-inset-bottom, 0px));
   }
 
   .showroom-detail {

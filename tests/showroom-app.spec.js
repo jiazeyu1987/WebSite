@@ -1,6 +1,11 @@
 ﻿import { expect, test } from "@playwright/test"
 import { registerReleaseRoutes } from "./release-routes.js"
 
+const LONG_SHOWROOM_TRANSCRIPT_ZH = Array.from(
+  { length: 24 },
+  (_, index) => `第${index + 1}段公司讲解用于验证手机端固定操作栏不会遮挡正文结尾。`
+).join("")
+
 const createWebsiteConfigPayload = () => ({
   company: {
     companyId: 1,
@@ -214,16 +219,22 @@ test("mobile showroom landing uses wide controls for language switch and company
   const geometry = await page.evaluate(() => {
     const toggle = document.querySelector("[data-language-toggle]")
     const card = document.querySelector("[data-company-entry-card]")
+    const zhButton = document.querySelector('[data-language-option="zh"]')
+    const enButton = document.querySelector('[data-language-option="en"]')
 
     return {
       viewportWidth: window.innerWidth,
       toggleWidth: toggle?.getBoundingClientRect().width ?? 0,
-      cardWidth: card?.getBoundingClientRect().width ?? 0
+      cardWidth: card?.getBoundingClientRect().width ?? 0,
+      zhHeight: zhButton?.getBoundingClientRect().height ?? 0,
+      enHeight: enButton?.getBoundingClientRect().height ?? 0
     }
   })
 
   expect(geometry.toggleWidth).toBeGreaterThanOrEqual(280)
   expect(geometry.cardWidth).toBeGreaterThanOrEqual(280)
+  expect(geometry.zhHeight).toBeGreaterThanOrEqual(44)
+  expect(geometry.enHeight).toBeGreaterThanOrEqual(44)
 })
 
 test("mobile showroom stays in a vertical-scroll-only layout without horizontal overflow", async ({ page }) => {
@@ -337,6 +348,34 @@ test("mobile showroom detail keeps the action bar visible while scrolling fields
   await expect(page.locator("[data-company-mobile-play]")).toHaveAttribute("aria-label", "播放讲解")
   await expect(page.locator("[data-company-mobile-play]")).toHaveAttribute("title", "播放讲解")
   await expect(page.locator("[data-company-mobile-play]")).toHaveText("")
+})
+
+test("mobile showroom detail keeps transcript copy readable above the fixed action bar", async ({ page }) => {
+  const websiteConfigPayload = createWebsiteConfigPayload()
+  websiteConfigPayload.company.subtitleZh = LONG_SHOWROOM_TRANSCRIPT_ZH
+  await registerReleaseRoutes(page, websiteConfigPayload)
+
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto("/showroom")
+
+  await page.locator("[data-company-entry-card]").click()
+  await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight))
+
+  const layout = await page.evaluate(() => {
+    const actionBar = document.querySelector("[data-company-mobile-action-bar]")
+    const transcriptCopy = document.querySelector("[data-company-detail-copy]")
+    const actionBarRect = actionBar?.getBoundingClientRect()
+    const transcriptRect = transcriptCopy?.getBoundingClientRect()
+
+    return {
+      actionBarTop: actionBarRect?.top ?? 0,
+      transcriptBottom: transcriptRect?.bottom ?? 0,
+      clearance: (actionBarRect?.top ?? 0) - (transcriptRect?.bottom ?? 0)
+    }
+  })
+
+  expect(layout.transcriptBottom).toBeLessThanOrEqual(layout.actionBarTop - 8)
+  expect(layout.clearance).toBeGreaterThanOrEqual(8)
 })
 
 test("mobile showroom detail keeps the action bar in the lower thumb zone", async ({ page }) => {
