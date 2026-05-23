@@ -266,6 +266,23 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-card]")?.getAttribute("aria-label")).toContain("Guidewire System CN")
   })
 
+  it("keeps the home hero unchanged while restoring non-home product cards to the rectangular layout", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    const homeHero = root.querySelector("[data-home-company-entry-card]")
+    expect(homeHero).not.toBeNull()
+    expect(root.querySelectorAll("[data-product-card]")).toHaveLength(0)
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const firstProductCard = root.querySelector("[data-product-card]")
+    expect(firstProductCard).not.toBeNull()
+    expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
+  })
+
   it("shows drag feedback during a horizontal pointer swipe and clears it on cancel", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

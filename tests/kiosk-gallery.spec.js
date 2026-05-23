@@ -158,6 +158,7 @@ test("gallery arrows switch showrooms and the card region scrolls internally", a
   const title = page.locator("[data-active-category-title]")
   const activeIcon = page.locator("[data-active-category-icon]")
   const gallery = page.locator("[data-gallery-scroll-region]")
+  const firstCard = page.locator("[data-product-card]").first()
   const lastCard = page.locator("[data-product-card]").last()
 
   await expect(swipeHeader).toHaveAttribute("data-active-category-id", "home")
@@ -178,6 +179,18 @@ test("gallery arrows switch showrooms and the card region scrolls internally", a
   await expect(title).toContainText("Cardiology Hall CN")
   await expect(activeIcon).toHaveCount(1)
   await expect(activeIcon).toHaveAttribute("src", /\/kiosk-hall-icons\/cardiology\.svg$/)
+
+  const firstCardMetrics = await page.evaluate(() => {
+    const cardNode = document.querySelector("[data-product-card]")
+    const rect = cardNode?.getBoundingClientRect()
+
+    return {
+      width: rect?.width ?? 0,
+      height: rect?.height ?? 0
+    }
+  })
+
+  expect(Math.abs(firstCardMetrics.width - firstCardMetrics.height)).toBeGreaterThanOrEqual(40)
 
   const galleryMetrics = await page.evaluate(() => {
     const galleryNode = document.querySelector("[data-gallery-scroll-region]")
@@ -215,6 +228,7 @@ test("gallery arrows switch showrooms and the card region scrolls internally", a
     node.scrollTop = 0
   })
 
+  await expect(firstCard).toBeVisible()
   await expect(lastCard).toBeVisible()
 
   await page.locator('[data-shift-category="-1"]').click()
@@ -241,6 +255,34 @@ test("mobile title strip hides swipe guidance and slot progress", async ({ page 
   await expect(page.locator("[data-swipe-header]")).toHaveAttribute("data-active-category-id", "cardiology")
   await expect(swipeHint).toHaveCount(0)
   await expect(swipeProgress).toHaveCount(0)
+})
+
+test("mobile non-home gallery restores four rectangular product cards and still opens detail", async ({ page }) => {
+  await registerReleaseRoutes(page, createApiPayload())
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/")
+
+  await page.locator('[data-shift-category="1"]').click()
+
+  const mobileGalleryMetrics = await page.evaluate(() => {
+    const gridNode = document.querySelector(".kiosk-gallery__grid")
+    const firstCardNode = document.querySelector("[data-product-card]")
+    const gridColumns = gridNode ? getComputedStyle(gridNode).gridTemplateColumns.split(" ").filter(Boolean).length : 0
+    const rect = firstCardNode?.getBoundingClientRect()
+
+    return {
+      gridColumns,
+      width: rect?.width ?? 0,
+      height: rect?.height ?? 0
+    }
+  })
+
+  expect(mobileGalleryMetrics.gridColumns).toBe(4)
+  expect(Math.abs(mobileGalleryMetrics.width - mobileGalleryMetrics.height)).toBeGreaterThanOrEqual(12)
+
+  await page.locator("[data-product-card]").first().click()
+  await expect(page.locator("[data-product-detail-id]")).toBeVisible()
 })
 
 test("mobile pointer swipe shows drag feedback, ignores vertical drags, and clears on cancel", async ({ page }) => {
