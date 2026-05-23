@@ -262,6 +262,14 @@ describe("createMedicalKioskApp", () => {
     expect(spinner?.getAttribute("role")).toBe("status")
     expect(spinner?.getAttribute("aria-label")).toBe("正在加载展厅数据")
     expect(loadingScreen?.textContent?.replace(/\s+/g, "")).toBe("")
+    expect(window.getComputedStyle(loadingScreen).position).toBe("fixed")
+    expect(window.getComputedStyle(loadingScreen).top).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).right).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).bottom).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).left).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).display).toBe("grid")
+    expect(window.getComputedStyle(loadingScreen).alignItems).toBe("center")
+    expect(window.getComputedStyle(loadingScreen).justifyItems).toBe("center")
   })
 
   it("renders backend halls, hides swipe meta, and switches halls by arrows", async () => {

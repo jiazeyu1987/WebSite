@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { mapShowroomWebsiteConfig } from "./showroom-api.js"
 import { createShowroomConsumerApp } from "./showroom-app.js"
+
+const showroomStylesheet = readFileSync("src/showroom-app.css", "utf-8")
 
 const createWebsiteConfigPayload = () => ({
   company: {
@@ -164,6 +167,10 @@ const mountApp = (options = {}) => {
 
 describe("createShowroomConsumerApp", () => {
   beforeEach(() => {
+    document.head.innerHTML = ""
+    const style = document.createElement("style")
+    style.textContent = showroomStylesheet
+    document.head.append(style)
     document.body.innerHTML = '<div id="app"></div>'
     localStorage.clear()
   })
@@ -181,6 +188,14 @@ describe("createShowroomConsumerApp", () => {
     expect(spinner?.getAttribute("role")).toBe("status")
     expect(spinner?.getAttribute("aria-label")).toBe("正在加载公司展厅数据")
     expect(loadingScreen?.textContent?.replace(/\s+/g, "")).toBe("")
+    expect(window.getComputedStyle(loadingScreen).position).toBe("fixed")
+    expect(window.getComputedStyle(loadingScreen).top).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).right).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).bottom).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).left).toBe("0px")
+    expect(window.getComputedStyle(loadingScreen).display).toBe("grid")
+    expect(window.getComputedStyle(loadingScreen).alignItems).toBe("center")
+    expect(window.getComputedStyle(loadingScreen).justifyItems).toBe("center")
   })
 
   it("loads remote aggregate data and renders exactly one company entry card on /showroom", async () => {
