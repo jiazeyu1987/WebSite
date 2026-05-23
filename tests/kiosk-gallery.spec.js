@@ -261,6 +261,34 @@ test("defaults the narration panel to the first product when switching halls", a
   await expect(page.locator("[data-product-detail-id]")).toHaveCount(0)
 })
 
+test("does not leave an empty band beneath the header when a hall gallery is active", async ({ page }) => {
+  await registerReleaseRoutes(page, createApiPayload())
+
+  await page.setViewportSize({ width: 1920, height: 911 })
+  await page.goto("/")
+
+  await page.locator('[data-shift-category="1"]').click()
+  await page.locator('[data-shift-category="1"]').click()
+  await expect(page.locator("[data-swipe-header]")).toHaveAttribute("data-active-category-id", "neurology")
+
+  const layout = await page.evaluate(() => {
+    const header = document.querySelector("[data-kiosk-header-region]")
+    const firstCard = document.querySelector("[data-product-card]")
+    const voicePanel = document.querySelector("[data-voice-panel]")
+    const headerBox = header?.getBoundingClientRect()
+    const cardBox = firstCard?.getBoundingClientRect()
+    const voiceBox = voicePanel?.getBoundingClientRect()
+
+    return {
+      gapHeaderToCard: headerBox && cardBox ? cardBox.top - headerBox.bottom : Number.POSITIVE_INFINITY,
+      gapHeaderToVoice: headerBox && voiceBox ? voiceBox.top - headerBox.bottom : Number.POSITIVE_INFINITY
+    }
+  })
+
+  expect(layout.gapHeaderToCard).toBeLessThanOrEqual(24)
+  expect(layout.gapHeaderToVoice).toBeLessThanOrEqual(24)
+})
+
 test("mobile title strip hides swipe guidance and slot progress", async ({ page }) => {
   await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
 
