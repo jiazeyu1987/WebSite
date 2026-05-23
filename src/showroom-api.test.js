@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import {
   SHOWROOM_WEBSITE_CONFIG_ENDPOINT,
+  fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
   mapShowroomWebsiteConfig
 } from "./showroom-api.js"
@@ -221,9 +222,77 @@ describe("fetchShowroomWebsiteConfig", () => {
     })
     expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].fieldCode).toBe("name")
   })
+
+  it("accepts the live success envelope when the backend returns result instead of data", async () => {
+    const payload = createWebsiteConfigPayload()
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        code: 0,
+        result: payload
+      }),
+      text: async () =>
+        JSON.stringify({
+          success: true,
+          code: 0,
+          result: payload
+        })
+    })
+
+    const resolved = await fetchShowroomWebsiteConfigPayload({ fetchImpl })
+
+    expect(resolved).toEqual(payload)
+  })
 })
 
 describe("createShowroomReleaseRuntime", () => {
+  it("surfaces the backend envelope message when current probe returns a 200 error payload", async () => {
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl: vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ code: 401, msg: "账号未登录", data: null }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json"
+          }
+        })
+      ),
+      storage: createMemoryReleaseStorage()
+    })
+
+    await expect(runtime.start()).rejects.toMatchObject({
+      message:
+        "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE: backend returned code 401 (账号未登录) from /showroom/release/current."
+    })
+  })
+
+  it("surfaces the backend JSON error body when current probe returns HTTP 500", async () => {
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl: vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "SHOWROOM_RELEASE_BROKEN",
+              message: "SHOWROOM_RELEASE_BROKEN: current pointer is unreadable."
+            }
+          }),
+          {
+            status: 500,
+            headers: {
+              "Content-Type": "application/json"
+            }
+          }
+        )
+      ),
+      storage: createMemoryReleaseStorage()
+    })
+
+    await expect(runtime.start()).rejects.toMatchObject({
+      message:
+        "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE: backend returned code SHOWROOM_RELEASE_BROKEN (SHOWROOM_RELEASE_BROKEN: current pointer is unreadable.) from /showroom/release/current."
+    })
+  })
+
   it("installs the first release only after manifest, documents, and assets verify successfully", async () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
@@ -256,6 +325,31 @@ describe("createShowroomReleaseRuntime", () => {
     expect(installedState.releases).toHaveLength(1)
     expect(installedState.releases[0].state).toBe("active")
     expect(statuses).toEqual(["checking", "downloading", "verifying", "ready"])
+  })
+
+  it("accepts the live backend manifest when the declared manifestHash matches the current probe but manifest entry order differs", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+    fixture.manifest = {
+      ...fixture.manifest,
+      documents: [...fixture.manifest.documents].reverse(),
+      assets: [...fixture.manifest.assets].reverse()
+    }
+
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage: createMemoryReleaseStorage()
+    })
+
+    let activeReleaseId = ""
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeReleaseId = payload.activeReleaseId
+      }
+    })
+
+    expect(activeReleaseId).toBe(fixture.probe.releaseId)
   })
 
   it("keeps the current active release and records the failure when a new asset fails verification", async () => {

@@ -27,6 +27,126 @@ export const STAGING_TTL_HOURS = Number(
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_STAGING_TTL_HOURS) || 24
 )
 
+const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
+
+const isObjectRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value)
+
+const firstNonBlankString = (...values) => {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim() !== "") {
+      return value.trim()
+    }
+  }
+
+  return ""
+}
+
+const normalizeBackendEnvelopeCode = (value) => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value)
+  }
+
+  if (typeof value === "string" && value.trim() !== "") {
+    return value.trim()
+  }
+
+  return ""
+}
+
+const parseJsonMaybe = (text) => {
+  if (typeof text !== "string" || text.trim() === "") {
+    return null
+  }
+
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+export const inspectShowroomBackendPayload = (payload) => {
+  if (!isObjectRecord(payload)) {
+    return {
+      kind: "raw",
+      payload
+    }
+  }
+
+  if (isObjectRecord(payload.error)) {
+    const code = normalizeBackendEnvelopeCode(payload.error.code)
+    const message = firstNonBlankString(payload.error.message, payload.error.msg, payload.message, payload.msg)
+    if (code || message) {
+      return {
+        kind: "error",
+        code,
+        message
+      }
+    }
+  }
+
+  const hasEnvelopeKeys =
+    hasOwn(payload, "code") ||
+    hasOwn(payload, "success") ||
+    hasOwn(payload, "data") ||
+    hasOwn(payload, "result") ||
+    hasOwn(payload, "msg") ||
+    hasOwn(payload, "message")
+
+  if (!hasEnvelopeKeys) {
+    return {
+      kind: "raw",
+      payload
+    }
+  }
+
+  const code = normalizeBackendEnvelopeCode(payload.code)
+  const codeSuccess = code === "" ? null : code === "0"
+  const successFlag = typeof payload.success === "boolean" ? payload.success : null
+  const innerPayload = payload.data ?? payload.result
+  const isSuccess =
+    successFlag === true ||
+    codeSuccess === true ||
+    (innerPayload !== undefined && innerPayload !== null && successFlag !== false && codeSuccess !== false)
+
+  if (isSuccess) {
+    if (innerPayload === undefined || innerPayload === null) {
+      return {
+        kind: "error",
+        code: code || "0",
+        message: "response payload is missing data."
+      }
+    }
+
+    return {
+      kind: "success",
+      payload: innerPayload
+    }
+  }
+
+  return {
+    kind: "error",
+    code,
+    message: firstNonBlankString(payload.msg, payload.message)
+  }
+}
+
+const createBackendResponseError = (errorPrefix, endpoint, payloadInfo, status) => {
+  const code = payloadInfo.code || (typeof status === "number" ? String(status) : "unknown")
+  const message =
+    payloadInfo.message || (typeof status === "number" ? `request failed with ${status}.` : "unknown error")
+  return new Error(`${errorPrefix}: backend returned code ${code} (${message}) from ${endpoint}.`)
+}
+
+const unwrapShowroomBackendPayload = (payload, { endpoint, errorPrefix }) => {
+  const inspected = inspectShowroomBackendPayload(payload)
+  if (inspected.kind === "error") {
+    throw createBackendResponseError(errorPrefix, endpoint, inspected)
+  }
+
+  return inspected.payload
+}
+
 const requireObject = (value, label) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${label} is required.`)
@@ -468,24 +588,32 @@ export const fetchShowroomWebsiteConfigPayload = async ({
     }
   })
 
+  const payload =
+    typeof response.text === "function"
+      ? parseJsonMaybe(await response.text())
+      : typeof response.json === "function"
+        ? await response.json()
+        : null
+
   if (!response.ok) {
+    if (payload) {
+      const inspected = inspectShowroomBackendPayload(payload)
+      if (inspected.kind === "error") {
+        throw createBackendResponseError("SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE", endpoint, inspected, response.status)
+      }
+    }
+
     throw new Error(`SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE: request failed with ${response.status}.`)
   }
 
-  const payload = await response.json()
-
-  if (!payload || payload.code !== 0 || !payload.data) {
-    const code = payload?.code ?? "unknown"
-    const msg =
-      typeof payload?.msg === "string" && payload.msg.trim() !== ""
-        ? payload.msg.trim()
-        : typeof payload?.message === "string" && payload.message.trim() !== ""
-          ? payload.message.trim()
-          : "unknown error"
-    throw new Error(`SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE: backend returned code ${code} (${msg}) from ${endpoint}.`)
+  if (!payload) {
+    throw new Error("SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE: response is not valid JSON.")
   }
 
-  return payload.data
+  return unwrapShowroomBackendPayload(payload, {
+    endpoint,
+    errorPrefix: "SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE"
+  })
 }
 
 export const fetchShowroomWebsiteConfig = async (options) =>

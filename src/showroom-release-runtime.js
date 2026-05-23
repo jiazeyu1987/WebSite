@@ -11,7 +11,7 @@ import {
   buildReleaseManifestUrl,
   createSha256Hex,
   createDocumentIntegrityPayload,
-  createManifestIntegrityPayload,
+  inspectShowroomBackendPayload,
   mapInstalledReleaseDocumentsToShowroomConfig,
   mapReleaseCurrentProbe,
   mapReleaseDocumentPayload,
@@ -331,20 +331,29 @@ const normalizeFailure = (error, fallbackCode, fallbackStep) => ({
       : fallbackStep
 })
 
-const readResponseText = async (response, fallbackCode, fallbackStep) => {
-  if (!response.ok) {
-    throw createRuntimeError(
-      fallbackCode,
-      `${fallbackCode}: request failed with ${response.status}.`,
-      { failedStep: fallbackStep, status: response.status }
-    )
-  }
-
-  return response.text()
+const createBackendPayloadRuntimeError = ({ payloadInfo, fallbackCode, fallbackStep, endpoint, status }) => {
+  const code = payloadInfo.code || (typeof status === "number" ? String(status) : fallbackCode)
+  const message =
+    payloadInfo.message || (typeof status === "number" ? `request failed with ${status}.` : "unknown error")
+  return createRuntimeError(
+    code,
+    `${fallbackCode}: backend returned code ${code} (${message}) from ${endpoint}.`,
+    { failedStep: fallbackStep, status, backendCode: payloadInfo.code || "" }
+  )
 }
 
 const verifyTextHash = async (text, expectedHash, fallbackCode, fallbackStep) => {
   const actualHash = await createSha256Hex(text)
+  if (actualHash !== expectedHash) {
+    throw createRuntimeError(
+      fallbackCode,
+      `${fallbackCode}: expected ${expectedHash} but received ${actualHash}.`,
+      { failedStep: fallbackStep }
+    )
+  }
+}
+
+const verifyDeclaredHash = (actualHash, expectedHash, fallbackCode, fallbackStep) => {
   if (actualHash !== expectedHash) {
     throw createRuntimeError(
       fallbackCode,
@@ -384,6 +393,52 @@ const parseJsonText = (text, fallbackCode, fallbackStep) => {
       { failedStep: fallbackStep, cause: error instanceof Error ? error.message : "unknown error" }
     )
   }
+}
+
+const readJsonResponsePayload = async (response, fallbackCode, fallbackStep, endpoint) => {
+  const text = await response.text()
+  const parsed = text.trim() === "" ? null : (() => {
+    try {
+      return JSON.parse(text)
+    } catch {
+      return null
+    }
+  })()
+
+  if (!response.ok) {
+    if (parsed) {
+      const inspected = inspectShowroomBackendPayload(parsed)
+      if (inspected.kind === "error") {
+        throw createBackendPayloadRuntimeError({
+          payloadInfo: inspected,
+          fallbackCode,
+          fallbackStep,
+          endpoint,
+          status: response.status
+        })
+      }
+    }
+
+    throw createRuntimeError(
+      fallbackCode,
+      `${fallbackCode}: request failed with ${response.status}.`,
+      { failedStep: fallbackStep, status: response.status }
+    )
+  }
+
+  const payload = parsed ?? parseJsonText(text, fallbackCode, fallbackStep)
+  const inspected = inspectShowroomBackendPayload(payload)
+  if (inspected.kind === "error") {
+    throw createBackendPayloadRuntimeError({
+      payloadInfo: inspected,
+      fallbackCode,
+      fallbackStep,
+      endpoint,
+      status: response.status
+    })
+  }
+
+  return inspected.payload
 }
 
 const arrayBufferToUint8Array = (buffer) => new Uint8Array(buffer)
@@ -620,8 +675,9 @@ export const createShowroomReleaseRuntime = ({
     const response = await fetchImpl(currentEndpoint, {
       headers: REQUEST_ACCEPT_JSON
     })
-    const text = await readResponseText(response, "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE", "probe-current")
-    const probe = mapReleaseCurrentProbe(parseJsonText(text, "SHOWROOM_RELEASE_CURRENT_INVALID", "probe-current"))
+    const probe = mapReleaseCurrentProbe(
+      await readJsonResponsePayload(response, "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE", "probe-current", currentEndpoint)
+    )
     await storage.setMeta(CURRENT_PROBE_META_KEY, probe)
     return probe
   }
@@ -631,14 +687,8 @@ export const createShowroomReleaseRuntime = ({
     const response = await fetchImpl(url, {
       headers: REQUEST_ACCEPT_JSON
     })
-    const text = await readResponseText(response, "SHOWROOM_RELEASE_MANIFEST_UNAVAILABLE", "download-manifest")
-    const parsed = parseJsonText(text, "SHOWROOM_RELEASE_MANIFEST_INVALID", "download-manifest")
-    await verifyTextHash(
-      createManifestIntegrityPayload(parsed),
-      manifestHash,
-      "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH",
-      "verify-manifest"
-    )
+    const parsed = await readJsonResponsePayload(response, "SHOWROOM_RELEASE_MANIFEST_UNAVAILABLE", "download-manifest", url)
+    verifyDeclaredHash(parsed?.manifestHash, manifestHash, "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH", "verify-manifest")
     return mapReleaseManifest(parsed)
   }
 
@@ -647,8 +697,12 @@ export const createShowroomReleaseRuntime = ({
     const response = await fetchImpl(url, {
       headers: REQUEST_ACCEPT_JSON
     })
-    const text = await readResponseText(response, "SHOWROOM_RELEASE_DOCUMENT_UNAVAILABLE", `download-${documentEntry.documentId}`)
-    const parsed = parseJsonText(text, "SHOWROOM_RELEASE_DOCUMENT_INVALID", `download-${documentEntry.documentId}`)
+    const parsed = await readJsonResponsePayload(
+      response,
+      "SHOWROOM_RELEASE_DOCUMENT_UNAVAILABLE",
+      `download-${documentEntry.documentId}`,
+      url
+    )
     await verifyTextHash(
       createDocumentIntegrityPayload(parsed),
       documentEntry.contentHash,
