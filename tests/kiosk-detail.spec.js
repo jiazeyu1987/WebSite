@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { registerReleaseRoutes } from "./release-routes.js"
 
 const createWebsiteConfigPayload = () => ({
   company: {
@@ -98,17 +99,7 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
     window.Audio = MockAudio
   })
 
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")
@@ -161,7 +152,7 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
 
   const playedMetrics = await page.evaluate(() => window.__audioMetrics)
   expect(playedMetrics.playCalls).toBe(1)
-  expect(playedMetrics.createdSrcs).toContain("https://cdn.example.com/product-101-en.mp3")
+  expect(playedMetrics.createdSrcs).toContainEqual(expect.stringContaining("/showroom/assets/product-101-audio-en/"))
 
   await audioToggle.click()
   await expect(audioToggle).toHaveAttribute("data-audio-state", "muted")

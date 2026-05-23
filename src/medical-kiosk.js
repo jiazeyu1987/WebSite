@@ -1,4 +1,5 @@
 import { fetchShowroomWebsiteConfig } from "./showroom-api.js"
+import { createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
 import { resolveCompanyDetailFields } from "./company-detail-fields.js"
 import { createRuntimePlaybackButtonMarkup } from "./runtime-playback-button.js"
 
@@ -521,6 +522,18 @@ const createErrorMarkup = (language, errorMessage) => {
   `
 }
 
+const createRuntimeStatusMarkup = (status) => {
+  if (!status?.message) {
+    return ""
+  }
+
+  return `
+    <p class="kiosk-runtime-status kiosk-runtime-status--${status.tone ?? "info"}" data-runtime-status>
+      ${status.message}
+    </p>
+  `
+}
+
 const resolveReadyViewData = (state) => {
   const copy = getUiCopy(state.language)
   const company = state.config.company
@@ -606,6 +619,7 @@ const createReadyMarkup = (state) => {
       <header class="kiosk-header" data-kiosk-header-region>
         ${createReadyHeaderMarkup(readyView)}
       </header>
+      ${createRuntimeStatusMarkup(state.runtimeStatus)}
       <main class="kiosk-content" data-responsive-layout="swipe-title landscape-sidebar portrait-bottom-panel">
         <div data-kiosk-screen-region>
           ${createReadyScreenMarkup(state, readyView)}
@@ -656,6 +670,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
         endpoint: options.websiteConfigEndpoint,
         fetchImpl: options.fetchImpl
       }))
+  const releaseRuntime = options.loadWebsiteConfig ? null : options.releaseRuntime ?? createShowroomReleaseRuntime(options)
 
   const swipeState = {
     active: false,
@@ -685,7 +700,8 @@ export const createMedicalKioskApp = (root, options = {}) => {
     playbackErrorMessage: "",
     playbackMessage: getUiCopy(readPersistedLanguage(storage)).voiceIdle,
     audioSource: "",
-    activeAudio: null
+    activeAudio: null,
+    runtimeStatus: null
   }
 
   const destroyAudio = () => {
@@ -1022,13 +1038,28 @@ export const createMedicalKioskApp = (root, options = {}) => {
     state.activeHallSlot = 0
     state.screen = "home"
     state.isVoicePanelExpanded = false
+    state.runtimeStatus = null
     resetInteractiveState()
     render()
 
     try {
-      state.config = await loadWebsiteConfig()
-      state.loadState = "ready"
-      render()
+      if (releaseRuntime) {
+        await releaseRuntime.start({
+          onActiveConfig: ({ config }) => {
+            state.config = config
+            state.loadState = "ready"
+            render()
+          },
+          onStatus: (status) => {
+            state.runtimeStatus = status
+            render()
+          }
+        })
+      } else {
+        state.config = await loadWebsiteConfig()
+        state.loadState = "ready"
+        render()
+      }
     } catch (error) {
       state.loadState = "error"
       state.errorMessage = error instanceof Error ? error.message : "SHOWROOM_APP_CONFIG_UNAVAILABLE: unknown error."

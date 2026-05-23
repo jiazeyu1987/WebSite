@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { registerReleaseRoutes } from "./release-routes.js"
 
 const createProduct = (index) => ({
   productId: 100 + index,
@@ -85,17 +86,7 @@ const createApiPayload = () => ({
 })
 
 test("company detail media image fills the desktop hero card", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload())
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")

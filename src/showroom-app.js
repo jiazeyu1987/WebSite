@@ -1,4 +1,5 @@
 import { fetchShowroomWebsiteConfig } from "./showroom-api.js"
+import { createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
 import { resolveCompanyDetailFields } from "./company-detail-fields.js"
 import { createRuntimePlaybackButtonMarkup } from "./runtime-playback-button.js"
 
@@ -128,6 +129,18 @@ const createLoadingMarkup = (language) => {
       <h2>${copy.loadingTitle}</h2>
       <p>${copy.loadingBody}</p>
     </section>
+  `
+}
+
+const createRuntimeStatusMarkup = (status) => {
+  if (!status?.message) {
+    return ""
+  }
+
+  return `
+    <p class="showroom-runtime-status showroom-runtime-status--${status.tone ?? "info"}" data-runtime-status>
+      ${status.message}
+    </p>
   `
 }
 
@@ -288,6 +301,7 @@ const createReadyMarkup = (config, state) => {
             </div>
             ${createLanguageToggleMarkup(state.language)}
           </div>
+          ${createRuntimeStatusMarkup(state.runtimeStatus)}
           <p class="showroom-copy">${copy.headerBody}</p>
         </div>
       </header>
@@ -331,6 +345,7 @@ export const createShowroomConsumerApp = (root, options = {}) => {
         endpoint: options.endpoint,
         fetchImpl: options.fetchImpl
       }))
+  const releaseRuntime = options.loadWebsiteConfig ? null : options.releaseRuntime ?? createShowroomReleaseRuntime(options)
   const createAudio = resolveAudioFactory(options)
   const storage = getStorage(root, options)
 
@@ -342,7 +357,8 @@ export const createShowroomConsumerApp = (root, options = {}) => {
     language: readPersistedLanguage(storage),
     playbackStatus: "idle",
     playbackErrorMessage: "",
-    companyAudio: null
+    companyAudio: null,
+    runtimeStatus: null
   }
 
   const resetPlaybackState = () => {
@@ -439,10 +455,24 @@ export const createShowroomConsumerApp = (root, options = {}) => {
     state.loadState = "loading"
     state.errorMessage = ""
     state.screen = "landing"
+    state.runtimeStatus = null
     resetPlaybackState()
     render()
 
     try {
+      if (releaseRuntime) {
+        await releaseRuntime.start({
+          onActiveConfig: ({ config }) => {
+            setReadyState(config)
+          },
+          onStatus: (status) => {
+            state.runtimeStatus = status
+            render()
+          }
+        })
+        return
+      }
+
       setReadyState(await loadWebsiteConfig())
     } catch (error) {
       setErrorState(error)

@@ -1,4 +1,5 @@
 ﻿import { expect, test } from "@playwright/test"
+import { registerReleaseRoutes } from "./release-routes.js"
 
 const LONG_NARRATION_ZH = Array.from(
   { length: 36 },
@@ -148,17 +149,7 @@ const createProductDetailPayload = (productId = 101) => ({
 })
 
 test("gallery arrows switch showrooms and the card region scrolls internally", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload())
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")
@@ -234,17 +225,7 @@ test("gallery arrows switch showrooms and the card region scrolls internally", a
 })
 
 test("mobile title strip hides swipe guidance and slot progress", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({ cardiologyProducts: 1 })
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/")
@@ -263,17 +244,7 @@ test("mobile title strip hides swipe guidance and slot progress", async ({ page 
 })
 
 test("mobile pointer swipe shows drag feedback, ignores vertical drags, and clears on cancel", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({ cardiologyProducts: 1 })
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/")
@@ -352,17 +323,7 @@ test("mobile pointer swipe shows drag feedback, ignores vertical drags, and clea
 })
 
 test("mobile portrait voice panel starts compact and can expand on demand", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({ cardiologyProducts: 1 })
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/")
@@ -387,17 +348,7 @@ test("mobile portrait voice panel starts compact and can expand on demand", asyn
 })
 
 test("returning from product detail restores the desktop gallery internal scroll position", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload())
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")
@@ -423,17 +374,7 @@ test("returning from product detail restores the desktop gallery internal scroll
 })
 
 test("returning from product detail restores the mobile document scroll position", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/")
@@ -458,17 +399,7 @@ test("returning from product detail restores the mobile document scroll position
 })
 
 test("clicking the home hero opens company detail loaded from IntRuoyi and returns back home", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({ cardiologyProducts: 1 })
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")
@@ -489,24 +420,18 @@ test("clicking the home hero opens company detail loaded from IntRuoyi and retur
 })
 
 test("desktop dual-column bottom gap keeps the home hero and voice panel above the viewport bottom while the narration scrolls internally", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({
-          cardiologyProducts: 1,
-          companySubtitleZh: LONG_NARRATION_ZH,
-          companySubtitleEn: LONG_NARRATION_EN
-        })
-      })
+  await registerReleaseRoutes(
+    page,
+    createApiPayload({
+      cardiologyProducts: 1,
+      companySubtitleZh: LONG_NARRATION_ZH,
+      companySubtitleEn: LONG_NARRATION_EN
     })
-  })
+  )
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")
+  await expect(page.locator("[data-home-company-entry-card]")).toBeVisible()
 
   const layout = await page.evaluate(() => {
     const hero = document.querySelector("[data-home-company-entry-card]")
@@ -536,21 +461,14 @@ test("desktop dual-column bottom gap keeps the home hero and voice panel above t
 })
 
 test("company detail dual-column bottom gap keeps the screen panel and voice panel above the viewport bottom", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({
-          cardiologyProducts: 1,
-          companySubtitleZh: LONG_NARRATION_ZH,
-          companySubtitleEn: LONG_NARRATION_EN
-        })
-      })
+  await registerReleaseRoutes(
+    page,
+    createApiPayload({
+      cardiologyProducts: 1,
+      companySubtitleZh: LONG_NARRATION_ZH,
+      companySubtitleEn: LONG_NARRATION_EN
     })
-  })
+  )
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")
@@ -598,56 +516,49 @@ test("company detail touch snap keeps the playback dock filled and the company c
     window.Audio = MockAudio
   })
 
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({
-          cardiologyProducts: 1,
-          companyBilingualPublicFields: [
-            {
-              fieldCode: "development_history",
-              labelZh: "发展历程",
-              labelEn: "Development History",
-              valueZh: LONG_COMPANY_FIELD_ZH,
-              valueEn: LONG_COMPANY_FIELD_EN
-            },
-            {
-              fieldCode: "park_introduction",
-              labelZh: "园区介绍",
-              labelEn: "Park Introduction",
-              valueZh: LONG_COMPANY_FIELD_ZH,
-              valueEn: LONG_COMPANY_FIELD_EN
-            },
-            {
-              fieldCode: "incubation_platform",
-              labelZh: "孵化平台",
-              labelEn: "Incubation Platform",
-              valueZh: LONG_COMPANY_FIELD_ZH,
-              valueEn: LONG_COMPANY_FIELD_EN
-            },
-            {
-              fieldCode: "subsidiary_overview",
-              labelZh: "子公司概览",
-              labelEn: "Subsidiary Overview",
-              valueZh: LONG_COMPANY_FIELD_ZH,
-              valueEn: LONG_COMPANY_FIELD_EN
-            },
-            {
-              fieldCode: "stock_info",
-              labelZh: "上市信息",
-              labelEn: "Listing Information",
-              valueZh: LONG_COMPANY_FIELD_ZH,
-              valueEn: LONG_COMPANY_FIELD_EN
-            }
-          ]
-        })
-      })
+  await registerReleaseRoutes(
+    page,
+    createApiPayload({
+      cardiologyProducts: 1,
+      companyBilingualPublicFields: [
+        {
+          fieldCode: "development_history",
+          labelZh: "发展历程",
+          labelEn: "Development History",
+          valueZh: LONG_COMPANY_FIELD_ZH,
+          valueEn: LONG_COMPANY_FIELD_EN
+        },
+        {
+          fieldCode: "park_introduction",
+          labelZh: "园区介绍",
+          labelEn: "Park Introduction",
+          valueZh: LONG_COMPANY_FIELD_ZH,
+          valueEn: LONG_COMPANY_FIELD_EN
+        },
+        {
+          fieldCode: "incubation_platform",
+          labelZh: "孵化平台",
+          labelEn: "Incubation Platform",
+          valueZh: LONG_COMPANY_FIELD_ZH,
+          valueEn: LONG_COMPANY_FIELD_EN
+        },
+        {
+          fieldCode: "subsidiary_overview",
+          labelZh: "子公司概览",
+          labelEn: "Subsidiary Overview",
+          valueZh: LONG_COMPANY_FIELD_ZH,
+          valueEn: LONG_COMPANY_FIELD_EN
+        },
+        {
+          fieldCode: "stock_info",
+          labelZh: "上市信息",
+          labelEn: "Listing Information",
+          valueZh: LONG_COMPANY_FIELD_ZH,
+          valueEn: LONG_COMPANY_FIELD_EN
+        }
+      ]
     })
-  })
+  )
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")
@@ -734,17 +645,7 @@ test("reference polish keeps company detail as left image plus playback and righ
     window.Audio = MockAudio
   })
 
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createApiPayload({ cardiologyProducts: 1 })
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
 
   await page.setViewportSize({ width: 1920, height: 911 })
   await page.goto("/")

@@ -363,4 +363,61 @@ describe("createShowroomConsumerApp", () => {
     expect(root.querySelector('[data-screen="showroom-error"]')).not.toBeNull()
     expect(root.textContent).toContain("company.bilingualPublicFields is required.")
   })
+
+  it("shows release runtime status updates while keeping the verified active release visible", async () => {
+    const runtime = {
+      start: vi.fn(async ({ onActiveConfig, onStatus }) => {
+        onStatus({
+          phase: "checking",
+          tone: "info",
+          message: "正在检查新版本"
+        })
+        onActiveConfig({
+          config: createMappedWebsiteConfig(),
+          activeReleaseId: "20260523T101500Z-a1b2"
+        })
+        onStatus({
+          phase: "update-failed",
+          tone: "error",
+          message: "更新失败，当前仍运行 release 20260523T101500Z-a1b2",
+          activeReleaseId: "20260523T101500Z-a1b2",
+          failureCode: "SHOWROOM_RELEASE_ASSET_HASH_MISMATCH"
+        })
+      })
+    }
+    const root = mountApp({
+      releaseRuntime: runtime,
+      createAudio: vi.fn(() => createAudioController())
+    })
+    await flush()
+
+    expect(runtime.start).toHaveBeenCalledTimes(1)
+    expect(root.querySelector('[data-load-state="ready"]')).not.toBeNull()
+    expect(root.querySelector("[data-runtime-status]")?.textContent).toContain(
+      "更新失败，当前仍运行 release 20260523T101500Z-a1b2"
+    )
+    expect(root.querySelector("[data-runtime-status]")?.className).toContain("showroom-runtime-status--error")
+    expect(root.querySelector("[data-company-entry-card]")).not.toBeNull()
+  })
+
+  it("blocks the showroom route when the first release install fails before any active release exists", async () => {
+    const root = mountApp({
+      releaseRuntime: {
+        start: vi.fn(async ({ onStatus }) => {
+          onStatus({
+            phase: "checking",
+            tone: "info",
+            message: "正在检查新版本"
+          })
+          throw new Error("SHOWROOM_RELEASE_QUOTA_EXCEEDED: local cache quota is insufficient for a full release install.")
+        })
+      }
+    })
+    await flush()
+
+    expect(root.querySelector('[data-load-state="error"]')).not.toBeNull()
+    expect(root.querySelector('[data-screen="showroom-error"]')).not.toBeNull()
+    expect(root.textContent).toContain("SHOWROOM_RELEASE_QUOTA_EXCEEDED")
+    expect(root.querySelector("[data-company-entry-card]")).toBeNull()
+  })
 })

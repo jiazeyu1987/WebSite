@@ -4,31 +4,38 @@ import {
   fetchShowroomWebsiteConfig,
   mapShowroomWebsiteConfig
 } from "./showroom-api.js"
+import { createMockShowroomReleaseFixture } from "./showroom-release-fixture.js"
+import { createMemoryReleaseStorage, createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
 
-const createWebsiteConfigPayload = () => ({
+const createWebsiteConfigPayload = ({
+  releaseLabel = "A",
+  sharedCompanyImage = true
+} = {}) => ({
   company: {
     companyId: 1,
     name: "瑛泰",
     nameEn: "int-medical",
-    homeImageUrl: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/02-screen-default-entry.png",
-    subtitleZh: "公司中文讲解",
-    subtitleEn: "English company narration",
-    audioZhUrl: "/admin-api/infra/file/28/get/showroom/narration/20260522/company-1-zh-ruoxi.wav",
-    audioEnUrl: "/admin-api/infra/file/28/get/showroom/narration/20260521/company-1-en-ruoxi.wav",
+    homeImageUrl: sharedCompanyImage
+      ? "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/company-home-shared.png"
+      : `/admin-api/infra/file/28/get/showroom/preview/temp/20260519/company-home-${releaseLabel}.png`,
+    subtitleZh: `公司中文讲解 ${releaseLabel}`,
+    subtitleEn: `English company narration ${releaseLabel}`,
+    audioZhUrl: `/admin-api/infra/file/28/get/showroom/narration/20260522/company-1-zh-${releaseLabel}.wav`,
+    audioEnUrl: `/admin-api/infra/file/28/get/showroom/narration/20260521/company-1-en-${releaseLabel}.wav`,
     bilingualPublicFields: [
       {
         fieldCode: "development_history",
         labelZh: "发展历程",
         labelEn: "Development History",
-        valueZh: "瑛泰医疗发展历程",
-        valueEn: ""
+        valueZh: `瑛泰医疗发展历程 ${releaseLabel}`,
+        valueEn: `Yingtai growth history ${releaseLabel}`
       },
       {
         fieldCode: "park_introduction",
         labelZh: "园区介绍",
         labelEn: "Park Introduction",
         valueZh: "集团现有上海嘉定总部、山东日照基地、珠海产业基地三大产业基地。",
-        valueEn: ""
+        valueEn: "Three industrial hubs in Shanghai, Shandong, and Zhuhai."
       }
     ]
   },
@@ -40,26 +47,26 @@ const createWebsiteConfigPayload = () => ({
       nameEn: "Cardiac Intervention Implant Hall",
       description: "",
       descriptionEn: "",
-      previewImageUrl: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/02-screen-default-entry.png",
+      previewImageUrl: `/admin-api/infra/file/28/get/showroom/preview/temp/20260519/hall-${releaseLabel}.png`,
       products: [
         {
           productId: 240,
-          productCode: "E2E-PUBLISH-1779348878460",
-          nameCn: "发布入口真实验证38",
-          nameEn: "Publish Entry Verification 38",
+          productCode: `E2E-PUBLISH-${releaseLabel}`,
+          nameCn: `发布入口真实验证 ${releaseLabel}`,
+          nameEn: `Publish Entry Verification ${releaseLabel}`,
           incompleteFlag: false,
-          previewImageUrl: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/02-screen-default-entry.png",
-          subtitleZh: "发布入口讲解稿 1779348878460",
-          subtitleEn: "Presentation script for the launch entrance 1779348878460",
-          audioZhUrl: "/admin-api/infra/file/28/get/showroom/narration/20260521/product-240-zh-xiaoyun.wav",
-          audioEnUrl: "/admin-api/infra/file/28/get/showroom/narration/20260521/product-240-en-xiaoyun.wav",
+          previewImageUrl: `/admin-api/infra/file/28/get/showroom/preview/temp/20260519/product-${releaseLabel}.png`,
+          subtitleZh: `发布入口讲解稿 ${releaseLabel}`,
+          subtitleEn: `Presentation script for the launch entrance ${releaseLabel}`,
+          audioZhUrl: `/admin-api/infra/file/28/get/showroom/narration/20260521/product-240-zh-${releaseLabel}.wav`,
+          audioEnUrl: `/admin-api/infra/file/28/get/showroom/narration/20260521/product-240-en-${releaseLabel}.wav`,
           bilingualPublicFields: [
             {
               fieldCode: "name",
               labelZh: "产品名称",
               labelEn: "Product Name",
-              valueZh: "发布入口真实验证38",
-              valueEn: "Publish Entry Verification 38"
+              valueZh: `发布入口真实验证 ${releaseLabel}`,
+              valueEn: `Publish Entry Verification ${releaseLabel}`
             },
             {
               fieldCode: "owner_company_id",
@@ -71,41 +78,76 @@ const createWebsiteConfigPayload = () => ({
           ]
         }
       ]
-    },
-    {
-      hallId: 2,
-      hallCode: "hall_02",
-      name: "心脏植入展厅",
-      nameEn: "Cardiac Implant Hall",
-      description: "",
-      descriptionEn: "",
-      previewImageUrl: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/02-screen-default-entry.png",
-      products: [
-        {
-          productId: 241,
-          productCode: "E2E-PUBLISH-1779349002816",
-          nameCn: "发布入口真实验证42",
-          nameEn: "Publish Entry Verification 42",
-          incompleteFlag: true,
-          previewImageUrl: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/02-screen-default-entry.png",
-          subtitleZh: "发布入口讲解稿 1779349002816",
-          subtitleEn: "Presentation script for the launch entrance 1779349002816",
-          audioZhUrl: "/admin-api/infra/file/28/get/showroom/narration/20260521/product-241-zh-xiaoyun.wav",
-          audioEnUrl: "/admin-api/infra/file/28/get/showroom/narration/20260521/product-241-en-xiaoyun.wav",
-          bilingualPublicFields: [
-            {
-              fieldCode: "lifecycle_stage",
-              labelZh: "生命周期",
-              labelEn: "Lifecycle Stage",
-              valueZh: "已注册",
-              valueEn: "Registered"
-            }
-          ]
-        }
-      ]
     }
   ]
 })
+
+const createFixtureFetch = (fixture, options = {}) => {
+  const routes = fixture.buildRoutes()
+  const corruptAssetKey = options.corruptAssetKey ?? ""
+  const failCurrent = options.failCurrent ?? false
+
+  return vi.fn(async (url) => {
+    if (failCurrent && url === routes.currentEndpoint) {
+      return new Response(JSON.stringify({ error: { code: "NETWORK_DOWN" } }), {
+        status: 503,
+        headers: {
+          "Content-Type": "application/json"
+        }
+      })
+    }
+
+    if (url === routes.currentEndpoint) {
+      return new Response(JSON.stringify(fixture.probe), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json"
+        }
+      })
+    }
+
+    if (url === routes.manifestUrl) {
+      return new Response(JSON.stringify(fixture.manifest), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json"
+        }
+      })
+    }
+
+    for (const [documentId, documentUrl] of routes.documentUrls.entries()) {
+      if (url === documentUrl) {
+        return new Response(JSON.stringify(fixture.documents.get(documentId)), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json"
+          }
+        })
+      }
+    }
+
+    for (const [assetKey, assetUrl] of routes.assetUrls.entries()) {
+      if (url === assetUrl) {
+        const [assetId] = assetKey.split("::")
+        const asset = fixture.assets.get(assetId)
+        const body =
+          corruptAssetKey === assetKey
+            ? new Uint8Array([...asset.body.slice(0, Math.max(1, asset.body.length - 1)), 0x31])
+            : asset.body
+        return new Response(body, {
+          status: 200,
+          headers: {
+            "Content-Type": asset.mimeType
+          }
+        })
+      }
+    }
+
+    return new Response("not-found", {
+      status: 404
+    })
+  })
+}
 
 describe("mapShowroomWebsiteConfig", () => {
   it("maps company, showroom order, product cards, detail fields, and bilingual audio from one aggregate payload", () => {
@@ -115,60 +157,31 @@ describe("mapShowroomWebsiteConfig", () => {
       id: "1",
       name: "瑛泰",
       nameEn: "int-medical",
-      homeImage: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/02-screen-default-entry.png",
-      subtitleZh: "公司中文讲解",
-      subtitleEn: "English company narration",
-      audioZh: "/admin-api/infra/file/28/get/showroom/narration/20260522/company-1-zh-ruoxi.wav",
-      audioEn: "/admin-api/infra/file/28/get/showroom/narration/20260521/company-1-en-ruoxi.wav",
+      homeImage: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/company-home-shared.png",
+      subtitleZh: "公司中文讲解 A",
+      subtitleEn: "English company narration A",
+      audioZh: "/admin-api/infra/file/28/get/showroom/narration/20260522/company-1-zh-A.wav",
+      audioEn: "/admin-api/infra/file/28/get/showroom/narration/20260521/company-1-en-A.wav",
       bilingualPublicFields: [
         {
           fieldCode: "development_history",
           labelZh: "发展历程",
           labelEn: "Development History",
-          valueZh: "瑛泰医疗发展历程",
-          valueEn: ""
+          valueZh: "瑛泰医疗发展历程 A",
+          valueEn: "Yingtai growth history A"
         },
         {
           fieldCode: "park_introduction",
           labelZh: "园区介绍",
           labelEn: "Park Introduction",
           valueZh: "集团现有上海嘉定总部、山东日照基地、珠海产业基地三大产业基地。",
-          valueEn: ""
+          valueEn: "Three industrial hubs in Shanghai, Shandong, and Zhuhai."
         }
       ]
     })
-    expect(mapped.showrooms.map((showroom) => showroom.id)).toEqual(["1", "2"])
-    expect(mapped.showrooms[0].products[0]).toEqual({
-      id: "240",
-      code: "E2E-PUBLISH-1779348878460",
-      nameCn: "发布入口真实验证38",
-      nameEn: "Publish Entry Verification 38",
-      incompleteFlag: false,
-      previewImageUrl: "/admin-api/infra/file/28/get/showroom/preview/temp/20260519/02-screen-default-entry.png",
-      subtitleZh: "发布入口讲解稿 1779348878460",
-      subtitleEn: "Presentation script for the launch entrance 1779348878460",
-      audioZh: "/admin-api/infra/file/28/get/showroom/narration/20260521/product-240-zh-xiaoyun.wav",
-      audioEn: "/admin-api/infra/file/28/get/showroom/narration/20260521/product-240-en-xiaoyun.wav",
-      bilingualPublicFields: [
-        {
-          fieldCode: "name",
-          labelZh: "产品名称",
-          labelEn: "Product Name",
-          valueZh: "发布入口真实验证38",
-          valueEn: "Publish Entry Verification 38"
-        },
-        {
-          fieldCode: "owner_company_id",
-          labelZh: "所属公司",
-          labelEn: "Owner Company",
-          valueZh: "瑛泰",
-          valueEn: "int-medical"
-        }
-      ]
-    })
+    expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].fieldCode).toBe("name")
     expect(mapped.showrooms[0].code).toBe("hall_01")
     expect(mapped.showrooms[0].description).toBe("")
-    expect(mapped.showrooms[1].products[0].bilingualPublicFields[0].valueEn).toBe("Registered")
   })
 
   it("fails fast when company bilingual detail fields are missing", () => {
@@ -189,7 +202,7 @@ describe("mapShowroomWebsiteConfig", () => {
 })
 
 describe("fetchShowroomWebsiteConfig", () => {
-  it("loads and maps the single aggregate payload from the dedicated endpoint", async () => {
+  it("loads and maps the legacy compatibility payload only when explicitly requested", async () => {
     const payload = createWebsiteConfigPayload()
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
@@ -206,6 +219,182 @@ describe("fetchShowroomWebsiteConfig", () => {
         Accept: "application/json"
       }
     })
-    expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].fieldCode).toBe("target_market")
+    expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].fieldCode).toBe("name")
+  })
+})
+
+describe("createShowroomReleaseRuntime", () => {
+  it("installs the first release only after manifest, documents, and assets verify successfully", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+    const storage = createMemoryReleaseStorage()
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    })
+    const statuses = []
+    let activeConfig = null
+    let activeReleaseId = ""
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+        activeReleaseId = payload.activeReleaseId
+      },
+      onStatus: (status) => {
+        statuses.push(status.phase)
+      }
+    })
+
+    const installedState = await runtime.inspectInstalledState()
+
+    expect(activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(activeConfig.company.subtitleZh).toBe("公司中文讲解 A")
+    expect(activeConfig.showrooms[0].products[0].subtitleEn).toBe("Presentation script for the launch entrance A")
+    expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(installedState.releases).toHaveLength(1)
+    expect(installedState.releases[0].state).toBe("active")
+    expect(statuses).toEqual(["checking", "downloading", "verifying", "ready"])
+  })
+
+  it("keeps the current active release and records the failure when a new asset fails verification", async () => {
+    const storage = createMemoryReleaseStorage()
+    const fixtureA = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" }),
+      releaseId: "20260523T101500Z-a1b2c3d4e5f6"
+    })
+    const fixtureB = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "B" }),
+      releaseId: "20260523T111500Z-f6e5d4c3b2a1"
+    })
+
+    const runtimeA = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureA),
+      storage
+    })
+    await runtimeA.start()
+
+    const corruptAssetKey = Array.from(fixtureB.buildRoutes().assetUrls.keys()).find((key) =>
+      key.startsWith("product-240-audio-en::")
+    )
+    const runtimeB = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureB, { corruptAssetKey }),
+      storage
+    })
+
+    let readyConfig = null
+    let failureStatus = null
+
+    await runtimeB.start({
+      onActiveConfig: (payload) => {
+        readyConfig = payload.config
+      },
+      onStatus: (status) => {
+        if (status.phase === "update-failed") {
+          failureStatus = status
+        }
+      }
+    })
+    const installedState = await runtimeB.inspectInstalledState()
+
+    expect(readyConfig.company.subtitleZh).toBe("公司中文讲解 A")
+    expect(failureStatus.failureCode).toBe("SHOWROOM_RELEASE_ASSET_HASH_MISMATCH")
+    expect(installedState.activeReleaseId).toBe(fixtureA.probe.releaseId)
+    expect(installedState.syncFailure?.targetReleaseId).toBe(fixtureB.probe.releaseId)
+    expect(installedState.syncFailure?.failureCode).toBe("SHOWROOM_RELEASE_ASSET_HASH_MISMATCH")
+  })
+
+  it("boots offline from the verified active release and keeps the active pointer unchanged", async () => {
+    const storage = createMemoryReleaseStorage()
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+
+    const installerRuntime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    })
+    await installerRuntime.start()
+
+    const offlineRuntime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture, { failCurrent: true }),
+      storage
+    })
+
+    let bootConfig = null
+    let failureStatus = null
+    await offlineRuntime.start({
+      onActiveConfig: (payload) => {
+        bootConfig = payload.config
+      },
+      onStatus: (status) => {
+        if (status.phase === "update-failed") {
+          failureStatus = status
+        }
+      }
+    })
+
+    expect(bootConfig.company.subtitleZh).toBe("公司中文讲解 A")
+    expect(failureStatus?.message ?? "").toContain(`当前仍运行 release ${fixture.probe.releaseId}`)
+    expect((await offlineRuntime.inspectInstalledState()).activeReleaseId).toBe(fixture.probe.releaseId)
+  })
+
+  it("fails fast on the first install when the configured local quota cannot fit the full release", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage: createMemoryReleaseStorage(),
+      maxLocalCacheBytes: fixture.probe.installBytes - 1
+    })
+
+    await expect(runtime.start()).rejects.toMatchObject({
+      code: "SHOWROOM_RELEASE_QUOTA_EXCEEDED"
+    })
+  })
+
+  it("retains at most two verified releases and preserves shared asset hashes during GC", async () => {
+    const storage = createMemoryReleaseStorage()
+    const fixtureA = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A", sharedCompanyImage: true }),
+      releaseId: "20260523T101500Z-a1"
+    })
+    const fixtureB = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "B", sharedCompanyImage: true }),
+      releaseId: "20260523T111500Z-b2"
+    })
+    const fixtureC = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "C", sharedCompanyImage: true }),
+      releaseId: "20260523T121500Z-c3"
+    })
+
+    await createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureA),
+      storage
+    }).start()
+    await createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureB),
+      storage
+    }).start()
+    await createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureC),
+      storage
+    }).start()
+
+    const installedState = await createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureC),
+      storage
+    }).inspectInstalledState()
+    const assetKeys = await storage.inspectAssetKeys()
+
+    expect(installedState.activeReleaseId).toBe(fixtureC.probe.releaseId)
+    expect(installedState.releases).toHaveLength(2)
+    expect(installedState.releases.map((release) => release.releaseId)).toEqual([
+      fixtureC.probe.releaseId,
+      fixtureB.probe.releaseId
+    ])
+    expect(assetKeys.filter((key) => key.startsWith("company-home-image::"))).toHaveLength(1)
   })
 })

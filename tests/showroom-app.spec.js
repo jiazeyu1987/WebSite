@@ -1,4 +1,5 @@
 ﻿import { expect, test } from "@playwright/test"
+import { registerReleaseRoutes } from "./release-routes.js"
 
 const createWebsiteConfigPayload = () => ({
   company: {
@@ -142,17 +143,7 @@ test("keeps the kiosk homepage on root and renders the bilingual showroom compan
     window.Audio = MockAudio
   })
 
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.goto("/")
   await expect(page.locator('[data-reference-layout="medical-kiosk"]')).toBeVisible()
@@ -203,7 +194,8 @@ test("keeps the kiosk homepage on root and renders the bilingual showroom compan
 
   const audioMetrics = await page.evaluate(() => window.__audioMetrics)
   expect(audioMetrics.playCalls).toBe(1)
-  expect(audioMetrics.createdSrcs).toContain("https://cdn.example.com/company-en.mp3")
+  expect(audioMetrics.createdSrcs).toHaveLength(1)
+  expect(audioMetrics.createdSrcs[0]).toMatch(/^(blob:http:\/\/127\.0\.0\.1:4174\/|\/showroom\/assets\/company-audio-en\/)/)
 
   await page.reload()
   await expect(page.locator('[data-screen="company-landing"]')).toBeVisible()
@@ -212,20 +204,12 @@ test("keeps the kiosk homepage on root and renders the bilingual showroom compan
 })
 
 test("mobile showroom landing uses wide controls for language switch and company entry", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/showroom")
+  await expect(page.locator("[data-language-toggle]")).toBeVisible()
+  await expect(page.locator("[data-company-entry-card]")).toBeVisible()
 
   const geometry = await page.evaluate(() => {
     const toggle = document.querySelector("[data-language-toggle]")
@@ -243,17 +227,7 @@ test("mobile showroom landing uses wide controls for language switch and company
 })
 
 test("mobile showroom stays in a vertical-scroll-only layout without horizontal overflow", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/showroom")
@@ -277,17 +251,7 @@ test("mobile showroom stays in a vertical-scroll-only layout without horizontal 
 })
 
 test("mobile showroom detail keeps image title and play action in the first screen", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/showroom")
@@ -328,17 +292,7 @@ test("mobile showroom detail keeps image title and play action in the first scre
 })
 
 test("desktop showroom detail prioritizes the five cards before the narration transcript and keeps the play button visible", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 1440, height: 960 })
   await page.goto("/showroom")
@@ -367,17 +321,7 @@ test("desktop showroom detail prioritizes the five cards before the narration tr
 })
 
 test("mobile showroom detail keeps the action bar visible while scrolling fields", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/showroom")
@@ -396,17 +340,7 @@ test("mobile showroom detail keeps the action bar visible while scrolling fields
 })
 
 test("mobile showroom detail keeps the action bar in the lower thumb zone", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/showroom")
@@ -435,17 +369,7 @@ test("mobile showroom detail keeps the action bar in the lower thumb zone", asyn
 })
 
 test("mobile showroom detail presents public fields as separated cards", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: createWebsiteConfigPayload()
-      })
-    })
-  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/showroom")
@@ -482,20 +406,9 @@ test("mobile showroom detail presents public fields as separated cards", async (
 })
 
 test("fails fast on /showroom when company.bilingualPublicFields is missing from the backend contract", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    const payload = createWebsiteConfigPayload()
-    delete payload.company.bilingualPublicFields
-
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: payload
-      })
-    })
-  })
+  const missingCompanyFieldsPayload = createWebsiteConfigPayload()
+  delete missingCompanyFieldsPayload.company.bilingualPublicFields
+  await registerReleaseRoutes(page, missingCompanyFieldsPayload)
 
   await page.goto("/showroom")
   await expect(page.locator('[data-screen="showroom-error"]')).toBeVisible()
@@ -503,20 +416,11 @@ test("fails fast on /showroom when company.bilingualPublicFields is missing from
 })
 
 test("fails fast on /showroom when one fixed company detail field entry is missing", async ({ page }) => {
-  await page.route("**/showroom/display/website-config", async (route) => {
-    const payload = createWebsiteConfigPayload()
-    payload.company.bilingualPublicFields = payload.company.bilingualPublicFields.filter((field) => field.fieldCode !== "stock_info")
-
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: 0,
-        msg: "",
-        data: payload
-      })
-    })
-  })
+  const missingFixedFieldPayload = createWebsiteConfigPayload()
+  missingFixedFieldPayload.company.bilingualPublicFields = missingFixedFieldPayload.company.bilingualPublicFields.filter(
+    (field) => field.fieldCode !== "stock_info"
+  )
+  await registerReleaseRoutes(page, missingFixedFieldPayload)
 
   await page.goto("/showroom")
   await page.locator("[data-company-entry-card]").click()

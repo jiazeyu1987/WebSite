@@ -2,6 +2,31 @@ export const SHOWROOM_WEBSITE_CONFIG_ENDPOINT =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SHOWROOM_WEBSITE_CONFIG_ENDPOINT) ||
   "/showroom/display/website-config"
 
+export const RELEASE_CURRENT_ENDPOINT =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_RELEASE_CURRENT_ENDPOINT) || "/showroom/release/current"
+
+export const RELEASE_MANIFEST_BASE =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_RELEASE_MANIFEST_BASE) || "/showroom/release"
+
+export const ASSET_BASE_URL =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_ASSET_BASE_URL) || "/showroom/assets"
+
+export const SYNC_CONCURRENCY = Number(
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_SYNC_CONCURRENCY) || 4
+)
+
+export const MAX_LOCAL_RELEASES = Number(
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_MAX_LOCAL_RELEASES) || 2
+)
+
+export const MAX_LOCAL_CACHE_BYTES = Number(
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_MAX_LOCAL_CACHE_BYTES) || 1073741824
+)
+
+export const STAGING_TTL_HOURS = Number(
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_STAGING_TTL_HOURS) || 24
+)
+
 const requireObject = (value, label) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${label} is required.`)
@@ -42,6 +67,14 @@ const requirePositiveId = (value, label) => {
   return String(value).trim()
 }
 
+const requireInteger = (value, label) => {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(`${label} is required.`)
+  }
+
+  return value
+}
+
 const mapBilingualPublicField = (field, label) => {
   const fieldObject = requireObject(field, label)
 
@@ -52,6 +85,34 @@ const mapBilingualPublicField = (field, label) => {
     valueZh: requirePresentString(fieldObject.valueZh, `${label}.valueZh`),
     valueEn: requirePresentString(fieldObject.valueEn, `${label}.valueEn`)
   }
+}
+
+const mapReleaseAssetRef = (asset, label) => {
+  const assetObject = requireObject(asset, label)
+
+  return {
+    assetId: requireString(assetObject.assetId, `${label}.assetId`),
+    contentHash: requireString(assetObject.contentHash, `${label}.contentHash`),
+    mimeType: requireString(assetObject.mimeType, `${label}.mimeType`),
+    bytes: requireInteger(assetObject.bytes, `${label}.bytes`)
+  }
+}
+
+const mapReleaseDocumentEntry = (documentEntry, label) => {
+  const documentObject = requireObject(documentEntry, label)
+  const kind = requireString(documentObject.kind, `${label}.kind`)
+  const mapped = {
+    documentId: requireString(documentObject.documentId, `${label}.documentId`),
+    kind,
+    contentHash: requireString(documentObject.contentHash, `${label}.contentHash`),
+    bytes: requireInteger(documentObject.bytes, `${label}.bytes`)
+  }
+
+  if (kind === "product-detail") {
+    mapped.productId = requirePositiveId(documentObject.productId, `${label}.productId`)
+  }
+
+  return mapped
 }
 
 const mapShowroomCompany = (company, label) => {
@@ -116,6 +177,281 @@ export const mapShowroomWebsiteConfig = (payload) => {
     company: mapShowroomCompany(data.company, "company"),
     showrooms: mapShowroomList(showrooms, "showrooms")
   }
+}
+
+export const mapReleaseCurrentProbe = (payload) => {
+  const probe = requireObject(payload, "release current payload")
+  return {
+    releaseId: requireString(probe.releaseId, "releaseId"),
+    schemaVersion: requireInteger(probe.schemaVersion, "schemaVersion"),
+    manifestHash: requireString(probe.manifestHash, "manifestHash"),
+    publishedAt: requireString(probe.publishedAt, "publishedAt"),
+    rootDocumentId: requireString(probe.rootDocumentId, "rootDocumentId"),
+    documentCount: requireInteger(probe.documentCount, "documentCount"),
+    assetCount: requireInteger(probe.assetCount, "assetCount"),
+    installBytes: requireInteger(probe.installBytes, "installBytes")
+  }
+}
+
+export const mapReleaseManifest = (payload) => {
+  const manifest = requireObject(payload, "release manifest payload")
+  return {
+    releaseId: requireString(manifest.releaseId, "releaseId"),
+    schemaVersion: requireInteger(manifest.schemaVersion, "schemaVersion"),
+    manifestHash: requireString(manifest.manifestHash, "manifestHash"),
+    publishedAt: requireString(manifest.publishedAt, "publishedAt"),
+    rootDocumentId: requireString(manifest.rootDocumentId, "rootDocumentId"),
+    documents: requireArray(manifest.documents, "documents").map((documentEntry, index) =>
+      mapReleaseDocumentEntry(documentEntry, `documents[${index}]`)
+    ),
+    assets: requireArray(manifest.assets, "assets").map((asset, index) => {
+      const mapped = mapReleaseAssetRef(asset, `assets[${index}]`)
+      return {
+        ...mapped,
+        assetType: requireString(asset.assetType, `assets[${index}].assetType`),
+        referencedBy: requireArray(asset.referencedBy, `assets[${index}].referencedBy`).map((value, refIndex) =>
+          requireString(value, `assets[${index}].referencedBy[${refIndex}]`)
+        )
+      }
+    })
+  }
+}
+
+const mapWebsiteIndexDocument = (payload) => {
+  const document = requireObject(payload, "release website-index payload")
+  const showrooms = requireArray(document.showrooms, "showrooms")
+  return {
+    documentId: requireString(document.documentId, "documentId"),
+    kind: requireString(document.kind, "kind"),
+    releaseId: requireString(document.releaseId, "releaseId"),
+    contentHash: requireString(document.contentHash, "contentHash"),
+    company: {
+      companyId: requirePositiveId(document.company?.companyId, "company.companyId"),
+      name: requireString(document.company?.name, "company.name"),
+      nameEn: requireString(document.company?.nameEn, "company.nameEn"),
+      homeImage: mapReleaseAssetRef(document.company?.homeImage, "company.homeImage"),
+      subtitleZh: requireString(document.company?.subtitleZh, "company.subtitleZh"),
+      subtitleEn: requireString(document.company?.subtitleEn, "company.subtitleEn"),
+      audioZh: mapReleaseAssetRef(document.company?.audioZh, "company.audioZh"),
+      audioEn: mapReleaseAssetRef(document.company?.audioEn, "company.audioEn"),
+      bilingualPublicFields: requireArray(document.company?.bilingualPublicFields, "company.bilingualPublicFields").map(
+        (field, index) => mapBilingualPublicField(field, `company.bilingualPublicFields[${index}]`)
+      )
+    },
+    showrooms: showrooms.map((showroom, showroomIndex) => {
+      const showroomLabel = `showrooms[${showroomIndex}]`
+      const showroomObject = requireObject(showroom, showroomLabel)
+
+      return {
+        hallId: requirePositiveId(showroomObject.hallId, `${showroomLabel}.hallId`),
+        hallCode: requireString(showroomObject.hallCode, `${showroomLabel}.hallCode`),
+        name: requireString(showroomObject.name, `${showroomLabel}.name`),
+        nameEn: requireString(showroomObject.nameEn, `${showroomLabel}.nameEn`),
+        description: requirePresentString(showroomObject.description, `${showroomLabel}.description`),
+        descriptionEn: requirePresentString(showroomObject.descriptionEn, `${showroomLabel}.descriptionEn`),
+        previewImage: mapReleaseAssetRef(showroomObject.previewImage, `${showroomLabel}.previewImage`),
+        products: requireArray(showroomObject.products, `${showroomLabel}.products`).map((product, productIndex) => {
+          const productLabel = `${showroomLabel}.products[${productIndex}]`
+          const productObject = requireObject(product, productLabel)
+
+          return {
+            productId: requirePositiveId(productObject.productId, `${productLabel}.productId`),
+            productCode: requireString(productObject.productCode, `${productLabel}.productCode`),
+            nameCn: requireString(productObject.nameCn, `${productLabel}.nameCn`),
+            nameEn: requireString(productObject.nameEn, `${productLabel}.nameEn`),
+            incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
+            previewImage: mapReleaseAssetRef(productObject.previewImage, `${productLabel}.previewImage`),
+            detailDocumentId: requireString(productObject.detailDocumentId, `${productLabel}.detailDocumentId`)
+          }
+        })
+      }
+    })
+  }
+}
+
+const mapProductDetailDocument = (payload) => {
+  const document = requireObject(payload, "product detail payload")
+
+  return {
+    documentId: requireString(document.documentId, "documentId"),
+    kind: requireString(document.kind, "kind"),
+    releaseId: requireString(document.releaseId, "releaseId"),
+    contentHash: requireString(document.contentHash, "contentHash"),
+    productId: requirePositiveId(document.productId, "productId"),
+    subtitleZh: requireString(document.subtitleZh, "subtitleZh"),
+    subtitleEn: requireString(document.subtitleEn, "subtitleEn"),
+    audioZh: mapReleaseAssetRef(document.audioZh, "audioZh"),
+    audioEn: mapReleaseAssetRef(document.audioEn, "audioEn"),
+    bilingualPublicFields: requireArray(document.bilingualPublicFields, "bilingualPublicFields").map((field, index) =>
+      mapBilingualPublicField(field, `bilingualPublicFields[${index}]`)
+    )
+  }
+}
+
+export const mapReleaseDocumentPayload = (payload) => {
+  const document = requireObject(payload, "release document payload")
+  const kind = requireString(document.kind, "kind")
+
+  if (kind === "website-index") {
+    return mapWebsiteIndexDocument(payload)
+  }
+
+  if (kind === "product-detail") {
+    return mapProductDetailDocument(payload)
+  }
+
+  throw new Error(`kind ${kind} is not supported.`)
+}
+
+const resolveAssetUrl = async (asset, assetUrlResolver) => {
+  const resolved = await assetUrlResolver(asset)
+  return requireString(resolved, `asset url for ${asset.assetId}`)
+}
+
+export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
+  websiteIndex,
+  productDetails,
+  assetUrlResolver
+}) => {
+  if (typeof assetUrlResolver !== "function") {
+    throw new Error("assetUrlResolver is required.")
+  }
+
+  const company = {
+    id: websiteIndex.company.companyId,
+    name: websiteIndex.company.name,
+    nameEn: websiteIndex.company.nameEn,
+    homeImage: await resolveAssetUrl(websiteIndex.company.homeImage, assetUrlResolver),
+    subtitleZh: websiteIndex.company.subtitleZh,
+    subtitleEn: websiteIndex.company.subtitleEn,
+    audioZh: await resolveAssetUrl(websiteIndex.company.audioZh, assetUrlResolver),
+    audioEn: await resolveAssetUrl(websiteIndex.company.audioEn, assetUrlResolver),
+    bilingualPublicFields: websiteIndex.company.bilingualPublicFields
+  }
+
+  const showrooms = []
+
+  for (const showroom of websiteIndex.showrooms) {
+    const mappedProducts = []
+
+    for (const product of showroom.products) {
+      const detail = productDetails[product.detailDocumentId]
+      if (!detail) {
+        throw new Error(`product detail ${product.detailDocumentId} is required.`)
+      }
+
+      mappedProducts.push({
+        id: product.productId,
+        code: product.productCode,
+        nameCn: product.nameCn,
+        nameEn: product.nameEn,
+        incompleteFlag: product.incompleteFlag,
+        previewImageUrl: await resolveAssetUrl(product.previewImage, assetUrlResolver),
+        subtitleZh: detail.subtitleZh,
+        subtitleEn: detail.subtitleEn,
+        audioZh: await resolveAssetUrl(detail.audioZh, assetUrlResolver),
+        audioEn: await resolveAssetUrl(detail.audioEn, assetUrlResolver),
+        bilingualPublicFields: detail.bilingualPublicFields
+      })
+    }
+
+    showrooms.push({
+      id: showroom.hallId,
+      code: showroom.hallCode,
+      name: showroom.name,
+      nameEn: showroom.nameEn,
+      description: showroom.description,
+      descriptionEn: showroom.descriptionEn,
+      previewImageUrl: await resolveAssetUrl(showroom.previewImage, assetUrlResolver),
+      products: mappedProducts
+    })
+  }
+
+  return {
+    company,
+    showrooms
+  }
+}
+
+export const createManifestIntegrityPayload = (manifest) =>
+  JSON.stringify({
+    releaseId: manifest.releaseId,
+    schemaVersion: manifest.schemaVersion,
+    publishedAt: manifest.publishedAt,
+    rootDocumentId: manifest.rootDocumentId,
+    documents: manifest.documents,
+    assets: manifest.assets
+  })
+
+export const createDocumentIntegrityPayload = (document) => {
+  if (document.kind === "website-index") {
+    return JSON.stringify({
+      documentId: document.documentId,
+      kind: document.kind,
+      releaseId: document.releaseId,
+      company: document.company,
+      showrooms: document.showrooms
+    })
+  }
+
+  if (document.kind === "product-detail") {
+    return JSON.stringify({
+      documentId: document.documentId,
+      kind: document.kind,
+      releaseId: document.releaseId,
+      productId: document.productId,
+      subtitleZh: document.subtitleZh,
+      subtitleEn: document.subtitleEn,
+      audioZh: document.audioZh,
+      audioEn: document.audioEn,
+      bilingualPublicFields: document.bilingualPublicFields
+    })
+  }
+
+  throw new Error(`kind ${document.kind} is not supported.`)
+}
+
+export const buildReleaseManifestUrl = (releaseId, { manifestBaseUrl = RELEASE_MANIFEST_BASE } = {}) =>
+  `${manifestBaseUrl.replace(/\/+$/, "")}/${encodeURIComponent(releaseId)}/manifest`
+
+export const buildReleaseDocumentUrl = (releaseId, documentId, { manifestBaseUrl = RELEASE_MANIFEST_BASE } = {}) =>
+  `${manifestBaseUrl.replace(/\/+$/, "")}/${encodeURIComponent(releaseId)}/documents/${encodeURIComponent(documentId)}.json`
+
+export const buildReleaseAssetUrl = (assetId, contentHash, { assetBaseUrl = ASSET_BASE_URL } = {}) =>
+  `${assetBaseUrl.replace(/\/+$/, "")}/${encodeURIComponent(assetId)}/${encodeURIComponent(contentHash)}`
+
+const textEncoder = new TextEncoder()
+
+const normalizeHashInput = (input) => {
+  if (typeof input === "string") {
+    return textEncoder.encode(input)
+  }
+
+  if (input instanceof Uint8Array) {
+    return input
+  }
+
+  if (input instanceof ArrayBuffer) {
+    return new Uint8Array(input)
+  }
+
+  if (ArrayBuffer.isView(input)) {
+    return new Uint8Array(input.buffer, input.byteOffset, input.byteLength)
+  }
+
+  throw new Error("Hash input must be a string, ArrayBuffer, or Uint8Array.")
+}
+
+export const createSha256Hex = async (input) => {
+  const bytes = normalizeHashInput(input)
+
+  if (globalThis.crypto?.subtle) {
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes)
+    return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("")
+  }
+
+  const cryptoModule = await import("node:crypto")
+  return cryptoModule.createHash("sha256").update(bytes).digest("hex")
 }
 
 export const fetchShowroomWebsiteConfigPayload = async ({

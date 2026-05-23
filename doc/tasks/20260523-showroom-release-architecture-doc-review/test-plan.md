@@ -34,7 +34,15 @@
 
 ## Verification Commands
 
-- 后端：
+- 后端 focused：
+  - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseCurrentApiTest,ShowroomLegacyWebsiteConfigProjectionApiTest test`
+  - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleasePublisherServiceTest,ShowroomReleaseSourceSnapshotSelectionTest test`
+  - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseCurrentPointerServiceTest test`
+  - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseManifestApiTest,ShowroomReleaseManifestConditionalRequestTest test`
+  - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseDocumentApiTest,ShowroomReleaseWebsiteIndexAssemblyTest,ShowroomReleaseProductDetailAssemblyTest,ShowroomReleaseDocumentErrorSemanticsTest test`
+  - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseAssetApiTest,ShowroomReleaseAssetConditionalRequestTest,ShowroomReleaseAssetFailureJsonTest,ShowroomReleaseAssetErrorSemanticsTest test`
+  - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleasePurgeServiceTest,ShowroomReleaseGoneSemanticsTest test`
+- 后端 full regression：
   - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am test`
 - 前端 focused tests：
   - `npm test -- --run src/showroom-api.test.js src/showroom-app.test.js src/main-entry.test.js`
@@ -55,9 +63,11 @@
   - `GET /showroom/release/current`
   - schema stability
   - no-release failure
+  - broken release failure
 - Expected:
   - 成功时返回单个 active release probe。
   - 无已发布 release 时返回 `503 SHOWROOM_RELEASE_UNAVAILABLE`。
+  - current pointer 指向坏 release 时返回 `500 SHOWROOM_RELEASE_BROKEN`。
 
 ### T2: Manifest and document model contract
 
@@ -70,6 +80,9 @@
   - manifest 固定包含一个 `website-index` 和多个 `product-detail-*`。
   - 不存在“单文档模式”的另一条成功路径。
   - 文档 hash 与 payload 一致。
+  - 缺失文档返回 `404 SHOWROOM_DOCUMENT_NOT_FOUND`。
+  - purged 文档返回 `410`，优先级高于 `304`。
+  - manifest/文档对象损坏返回 `500 SHOWROOM_RELEASE_BROKEN`。
 
 ### T3: Asset contract and retention semantics
 
@@ -81,6 +94,9 @@
   - asset purge
 - Expected:
   - 资源成功返回不可变字节流和强缓存头。
+  - 缺失 asset 返回 `404 SHOWROOM_ASSET_NOT_FOUND` JSON。
+  - purged asset 返回 `410 SHOWROOM_ASSET_PURGED` JSON，优先级高于 `304`。
+  - 损坏 asset 返回 `500 SHOWROOM_ASSET_BROKEN` JSON。
   - 被 purge 的 release/document/asset 返回 `410`，不会重定向到新 release。
 
 ### T4: Legacy website-config projection
@@ -92,6 +108,7 @@
 - Expected:
   - 返回值可由 active release 文档完全重建。
   - active release 不完整时显式失败，不允许改回 live 聚合。
+  - 兼容投影继续保持旧消费端可识别的外层结构。
 
 ### T5: First install and blocking behavior
 
@@ -151,10 +168,10 @@
 
 | Case ID | Scenario | Primary Command | Evidence |
 | --- | --- | --- | --- |
-| T1 | release current 成功与无 release 失败 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am test` | 后端测试输出、`execution-log.md` |
-| T2 | manifest/document schema 固定 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am test` | 后端测试输出、schema assertions |
-| T3 | asset 不可变与 purge 语义 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am test` | 后端测试输出、headers assertions |
-| T4 | website-config 兼容投影 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am test` | 后端投影测试、`execution-log.md` |
+| T1 | release current 成功与无 release/坏 release 失败 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseCurrentApiTest,ShowroomLegacyWebsiteConfigProjectionApiTest test` | 后端测试输出、`execution-log.md` |
+| T2 | manifest/document schema 固定与错误语义 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseManifestApiTest,ShowroomReleaseManifestConditionalRequestTest,ShowroomReleaseDocumentApiTest,ShowroomReleaseDocumentErrorSemanticsTest test` | 后端测试输出、schema assertions |
+| T3 | asset 不可变与 purge 语义 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseAssetApiTest,ShowroomReleaseAssetConditionalRequestTest,ShowroomReleaseAssetFailureJsonTest,ShowroomReleaseAssetErrorSemanticsTest test` | 后端测试输出、headers assertions |
+| T4 | website-config 兼容投影 | `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomLegacyWebsiteConfigProjectionApiTest,ShowroomLegacyWebsiteConfigConditionalRequestTest test` | 后端投影测试、`execution-log.md` |
 | T5 | 首次安装成功与失败阻塞 | `npm test -- --run src/showroom-api.test.js src/showroom-app.test.js src/main-entry.test.js` and `npx playwright test` | Vitest 输出、Playwright 截图/trace |
 | T6 | 更新失败、离线启动、保留旧 release | `npm test -- --run src/showroom-api.test.js src/showroom-app.test.js src/main-entry.test.js` and `npx playwright test` | Vitest 输出、Playwright 证据 |
 | T7 | GC 与配额处理 | `npm test -- --run src/showroom-api.test.js src/showroom-app.test.js src/main-entry.test.js` | Vitest 输出、`execution-log.md` |
@@ -172,7 +189,7 @@
     - `GREEN: <command> -> PASS`
 - REGRESSION:
   - 重跑：
-    - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am test`
+    - `mvn -f D:\ProjectPackage\Int\IntRuoyi\ruoyi-vue-pro\pom.xml -pl yudao-module-showroom -am -Dtest=ShowroomReleaseCurrentApiTest,ShowroomLegacyWebsiteConfigProjectionApiTest,ShowroomReleasePublisherServiceTest,ShowroomReleaseSourceSnapshotSelectionTest,ShowroomReleaseCurrentPointerServiceTest,ShowroomReleaseManifestApiTest,ShowroomReleaseManifestConditionalRequestTest,ShowroomReleaseDocumentApiTest,ShowroomReleaseWebsiteIndexAssemblyTest,ShowroomReleaseProductDetailAssemblyTest,ShowroomReleaseDocumentErrorSemanticsTest,ShowroomReleaseAssetApiTest,ShowroomReleaseAssetConditionalRequestTest,ShowroomReleaseAssetFailureJsonTest,ShowroomReleaseAssetErrorSemanticsTest,ShowroomReleasePurgeServiceTest,ShowroomReleaseGoneSemanticsTest test`
     - `npm test -- --run`
     - `npm run build`
     - `npx playwright test`
@@ -205,8 +222,7 @@
 
 ## Fail Criteria
 
-- 任一关键测试只能靠 mock 成功、默认值、跳过路径或静默降级通过。
-- 首次安装失败时仍能进入页面。
-- 更新失败后出现半切换状态。
-- 旧 `website-config` 仍直接读取 live 聚合。
-- 资源 purge 后旧路径被重定向到新内容。
+- 任何后端路径仍需依赖 live `website-config` 聚合才能返回成功。
+- 任何 release/document/asset 被 purge 后仍重定向到 current。
+- 任何缺失 document/asset 被跳过而不是显式失败。
+- current pointer 切换后 public read path 暴露 staged 或半成品 release。

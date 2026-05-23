@@ -100,6 +100,23 @@
   color: var(--showroom-text);
 }
 
+.showroom-runtime-status {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(28, 95, 212, 0.12);
+  border-radius: 16px;
+  background: rgba(244, 249, 255, 0.92);
+  color: var(--showroom-primary-deep);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.showroom-runtime-status--error {
+  border-color: rgba(185, 57, 57, 0.18);
+  background: rgba(255, 242, 242, 0.94);
+  color: #a12626;
+}
+
 .showroom-action,
 .showroom-back,
 .showroom-detail__back {
