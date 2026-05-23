@@ -201,6 +201,17 @@ const flush = async () => {
   await Promise.resolve()
 }
 
+const createPendingPromise = () => {
+  let resolve
+  let reject
+  const promise = new Promise((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+
+  return { promise, resolve, reject }
+}
+
 const createPointerGestureEvent = (type, init = {}) => {
   const EventCtor = window.PointerEvent ?? window.MouseEvent
   const event = new EventCtor(type, {
@@ -236,6 +247,21 @@ describe("createMedicalKioskApp", () => {
     document.head.append(style)
     document.body.innerHTML = '<div id="app"></div>'
     localStorage.clear()
+  })
+
+  it("renders an icon-only loading state while the kiosk config request is pending", () => {
+    const pending = createPendingPromise()
+    const loadWebsiteConfig = vi.fn(() => pending.promise)
+    const root = mountApp({ loadWebsiteConfig })
+    const loadingScreen = root.querySelector('[data-screen="kiosk-loading"]')
+    const spinner = loadingScreen?.querySelector("[data-loading-indicator]")
+
+    expect(loadWebsiteConfig).toHaveBeenCalledTimes(1)
+    expect(loadingScreen).not.toBeNull()
+    expect(spinner).not.toBeNull()
+    expect(spinner?.getAttribute("role")).toBe("status")
+    expect(spinner?.getAttribute("aria-label")).toBe("正在加载展厅数据")
+    expect(loadingScreen?.textContent?.replace(/\s+/g, "")).toBe("")
   })
 
   it("renders backend halls, hides swipe meta, and switches halls by arrows", async () => {

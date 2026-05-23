@@ -27,8 +27,7 @@ const KIOSK_COPY = {
     swipeHeaderHint: "左右滑动或点击切换展厅",
     previousHallAria: "切换到上一个展厅",
     nextHallAria: "切换到下一个展厅",
-    loadingTitle: "正在加载展厅数据",
-    loadingBody: "当前页面只从 IntRuoyi 单一聚合接口读取公开展示数据，不使用旧接口或本地业务假数据。",
+    loadingAriaLabel: "正在加载展厅数据",
     errorTitle: "展厅数据加载失败",
     retryLabel: "重新加载",
     companyDetailEyebrow: "公司详情",
@@ -70,8 +69,7 @@ const KIOSK_COPY = {
     swipeHeaderHint: "Swipe or click to switch halls",
     previousHallAria: "Switch to previous hall",
     nextHallAria: "Switch to next hall",
-    loadingTitle: "Loading showroom data",
-    loadingBody: "This page reads public showroom data from the IntRuoyi aggregate interface only and does not use legacy endpoints or local business placeholders.",
+    loadingAriaLabel: "Loading showroom data",
     errorTitle: "Failed to load showroom data",
     retryLabel: "Reload",
     companyDetailEyebrow: "Company Detail",
@@ -497,12 +495,14 @@ const createLoadingMarkup = (language) => {
   const copy = getUiCopy(language)
 
   return `
-    <section class="kiosk-company-detail" data-screen="kiosk-loading">
-      <header class="kiosk-company-detail__header">
-        <p class="kiosk-detail__eyebrow">Showroom Runtime</p>
-        <h2 class="kiosk-company-detail__title">${copy.loadingTitle}</h2>
-        <p class="kiosk-company-detail__copy">${copy.loadingBody}</p>
-      </header>
+    <section class="kiosk-company-detail kiosk-company-detail--loading" data-screen="kiosk-loading">
+      <div
+        class="kiosk-loading-indicator"
+        data-loading-indicator
+        role="status"
+        aria-live="polite"
+        aria-label="${copy.loadingAriaLabel}"
+      ></div>
     </section>
   `
 }

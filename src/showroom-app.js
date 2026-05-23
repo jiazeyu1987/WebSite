@@ -10,8 +10,7 @@ const SHOWROOM_COPY = {
   zh: {
     shellEyebrow: "Showroom App",
     runtimeEyebrow: "Showroom Runtime",
-    loadingTitle: "\u6b63\u5728\u52a0\u8f7d\u516c\u53f8\u5c55\u5385\u6570\u636e",
-    loadingBody: "\u5f53\u524d\u9875\u9762\u53ea\u63a5\u6536 IntRuoyi \u5355\u4e00\u805a\u5408\u63a5\u53e3\u6570\u636e\uff0c\u4e0d\u4f1a\u56de\u9000\u5230\u65e7\u63a5\u53e3\u6216\u672c\u5730\u5047\u6570\u636e\u3002",
+    loadingAriaLabel: "\u6b63\u5728\u52a0\u8f7d\u516c\u53f8\u5c55\u5385\u6570\u636e",
     errorTitle: "\u516c\u53f8\u5c55\u5385\u6570\u636e\u52a0\u8f7d\u5931\u8d25",
     retryLabel: "\u91cd\u65b0\u52a0\u8f7d",
     languageLabel: "\u8bed\u8a00\u5207\u6362",
@@ -35,8 +34,7 @@ const SHOWROOM_COPY = {
   en: {
     shellEyebrow: "Showroom App",
     runtimeEyebrow: "Showroom Runtime",
-    loadingTitle: "Loading company showroom data",
-    loadingBody: "This page only accepts the anonymous IntRuoyi aggregate payload and does not fall back to legacy endpoints or local mock data.",
+    loadingAriaLabel: "Loading company showroom data",
     errorTitle: "Failed to load company showroom data",
     retryLabel: "Retry load",
     languageLabel: "Language",
@@ -125,9 +123,13 @@ const createLoadingMarkup = (language) => {
 
   return `
     <section class="showroom-state showroom-state--loading" data-screen="showroom-loading">
-      <p class="showroom-eyebrow">${copy.shellEyebrow}</p>
-      <h2>${copy.loadingTitle}</h2>
-      <p>${copy.loadingBody}</p>
+      <div
+        class="showroom-loading-indicator"
+        data-loading-indicator
+        role="status"
+        aria-live="polite"
+        aria-label="${copy.loadingAriaLabel}"
+      ></div>
     </section>
   `
 }
