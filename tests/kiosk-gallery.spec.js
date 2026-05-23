@@ -238,6 +238,29 @@ test("gallery arrows switch showrooms and the card region scrolls internally", a
   await expect(page.locator("[data-product-card]")).toHaveCount(0)
 })
 
+test("defaults the narration panel to the first product when switching halls", async ({ page }) => {
+  await registerReleaseRoutes(page, createApiPayload())
+
+  await page.setViewportSize({ width: 1920, height: 911 })
+  await page.goto("/")
+
+  const voiceCopy = page.locator("[data-voice-copy]")
+
+  await expect(voiceCopy).toContainText("Company narration in Chinese")
+
+  await page.locator('[data-shift-category="1"]').click()
+  await expect(page.locator("[data-swipe-header]")).toHaveAttribute("data-active-category-id", "cardiology")
+  await expect(voiceCopy).toContainText("Chinese product narration 1")
+  await expect(voiceCopy).not.toContainText("Chinese hall description")
+  await expect(page.locator("[data-product-detail-id]")).toHaveCount(0)
+
+  await page.locator('[data-shift-category="1"]').click()
+  await expect(page.locator("[data-swipe-header]")).toHaveAttribute("data-active-category-id", "neurology")
+  await expect(voiceCopy).toContainText("Chinese product narration 99")
+  await expect(voiceCopy).not.toContainText("Neurology hall description")
+  await expect(page.locator("[data-product-detail-id]")).toHaveCount(0)
+})
+
 test("mobile title strip hides swipe guidance and slot progress", async ({ page }) => {
   await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
 

@@ -541,11 +541,15 @@ const resolveReadyViewData = (state) => {
   const company = state.config.company
   const hall = state.activeHallSlot === 0 ? null : state.config.showrooms[state.activeHallSlot - 1]
   const product = hall?.products.find((item) => item.id === state.selectedProductId) ?? null
+  const narrationProduct =
+    hall && state.screen === "gallery"
+      ? product ?? hall.products[0] ?? null
+      : product
   const activeCategoryTitle = hall ? getHallName(hall, state.language) : copy.homeTitle
   const activeIconSrc = hall ? getHallIconSrc(hall) : null
   const currentVoiceLines = hall
-    ? state.screen === "product"
-      ? splitParagraphs(getProductSubtitle(product, state.language))
+    ? narrationProduct
+      ? splitParagraphs(getProductSubtitle(narrationProduct, state.language))
       : splitParagraphs(getHallDescription(hall, state.language))
     : splitParagraphs(getCompanySubtitle(company, state.language))
   const voiceLines =

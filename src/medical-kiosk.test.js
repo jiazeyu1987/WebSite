@@ -266,6 +266,31 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-card]")?.getAttribute("aria-label")).toContain("Guidewire System CN")
   })
 
+  it("defaults the narration panel to the first product when switching halls", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    expect(root.querySelector("[data-voice-copy]")?.textContent).toContain("Company narration in Chinese")
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("cardiology")
+    expect(root.querySelector("[data-voice-copy]")?.textContent).toContain("Chinese product narration")
+    expect(root.querySelector("[data-voice-copy]")?.textContent).not.toContain("Chinese hall description")
+    expect(root.querySelector("[data-product-detail-id]")).toBeNull()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("neurology")
+    expect(root.querySelector("[data-voice-copy]")?.textContent).toContain("Chinese product narration two")
+    expect(root.querySelector("[data-voice-copy]")?.textContent).not.toContain("Neurology hall description")
+    expect(root.querySelector("[data-product-detail-id]")).toBeNull()
+  })
+
   it("keeps the home hero unchanged while restoring non-home product cards to the rectangular layout", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

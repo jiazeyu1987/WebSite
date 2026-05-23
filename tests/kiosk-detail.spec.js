@@ -114,7 +114,8 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
 
   await page.locator('[data-shift-category="1"]').click()
   await expect(page.locator("[data-active-category-title]")).toContainText("Cardiology Hall")
-  await expect(page.locator("[data-voice-copy]")).toContainText("English hall description")
+  await expect(page.locator("[data-voice-copy]")).toContainText("English product narration")
+  await expect(page.locator("[data-voice-copy]")).not.toContainText("English hall description")
   await expect(page.locator("[data-product-card]").first()).toHaveAttribute("aria-label", "Guidewire System")
 
   await page.locator("[data-product-card]").first().click()
