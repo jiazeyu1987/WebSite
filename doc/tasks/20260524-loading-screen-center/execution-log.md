@@ -9,3 +9,11 @@ RED: `npx vitest run src/showroom-app.test.js src/medical-kiosk.test.js` -> FAIL
 GREEN: `npx vitest run src/showroom-app.test.js src/medical-kiosk.test.js` -> PASS
 
 GREEN: `npm run build` -> PASS
+
+BDD: loading 图标必须处于垂直中线 -> Given loading 容器已经整屏覆盖 When 用户在真实页面观察 spinner Then 图标不仅左右居中，还必须位于整屏上下中点
+
+RED: `npx vitest run src/showroom-app.test.js src/medical-kiosk.test.js` -> FAIL, 两个 loading 容器仍为 `grid`；用户实测表现为垂直方向未真正落在屏幕中心
+
+GREEN: `npx vitest run src/showroom-app.test.js src/medical-kiosk.test.js` -> PASS, 两个 loading 容器都通过 `display:flex + align-items:center + justify-content:center` 回归断言
+
+GREEN: `npm run build` -> PASS

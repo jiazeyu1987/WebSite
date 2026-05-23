@@ -58,9 +58,11 @@ Completed
   - 已完成 `npx vitest run src/showroom-app.test.js src/medical-kiosk.test.js` 回归，34 个测试全部通过。
   - 已完成 `npm run build` 生产构建验证。
   - 已完成 frontend evidence 校验，并按 closeout cleanup 规则清理 `frontend-feature-evidence.md` 附属文档。
+  - 已根据用户实测反馈补充垂直居中回归，确认 loading 容器使用 `flex` 而不是 `grid` 进行整屏居中。
+  - 已补充并校验 `bug-regression-evidence.md`，随后按 closeout cleanup 规则清理该附属文档。
 - Remaining blockers:
   - 无
 
 ## Cleanup Candidates
 
-- 已执行并清理：`doc/tasks/20260524-loading-screen-center/frontend-feature-evidence.md`
+- `doc/tasks/20260524-loading-screen-center/bug-regression-evidence.md`

@@ -193,9 +193,9 @@ describe("createShowroomConsumerApp", () => {
     expect(window.getComputedStyle(loadingScreen).right).toBe("0px")
     expect(window.getComputedStyle(loadingScreen).bottom).toBe("0px")
     expect(window.getComputedStyle(loadingScreen).left).toBe("0px")
-    expect(window.getComputedStyle(loadingScreen).display).toBe("grid")
+    expect(window.getComputedStyle(loadingScreen).display).toBe("flex")
     expect(window.getComputedStyle(loadingScreen).alignItems).toBe("center")
-    expect(window.getComputedStyle(loadingScreen).justifyItems).toBe("center")
+    expect(window.getComputedStyle(loadingScreen).justifyContent).toBe("center")
   })
 
   it("loads remote aggregate data and renders exactly one company entry card on /showroom", async () => {
