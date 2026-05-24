@@ -548,6 +548,51 @@ describe("createShowroomReleaseRuntime", () => {
     expect((await runtime.inspectInstalledState()).activeReleaseId).toBe(fixtureB.probe.releaseId)
   })
 
+  it("installs a new release with shared cached assets when only documents add disk usage", async () => {
+    const storage = createMemoryReleaseStorage()
+    const websiteConfigA = createWebsiteConfigPayload({ releaseLabel: "A" })
+    const websiteConfigB = structuredClone(websiteConfigA)
+    websiteConfigB.company.subtitleZh = "公司中文讲解 B"
+    websiteConfigB.showrooms[0].products[0].subtitleZh = "发布入口讲解稿 B"
+    const fixtureA = await createMockShowroomReleaseFixture({
+      websiteConfig: websiteConfigA,
+      releaseId: "20260524T163700Z-e03a7b68bf1a",
+      publishedAt: "2026-05-24T16:37:00Z"
+    })
+    const fixtureB = await createMockShowroomReleaseFixture({
+      websiteConfig: websiteConfigB,
+      releaseId: "20260524T163916Z-e03a7b68bf1a",
+      publishedAt: "2026-05-24T16:39:17Z"
+    })
+    const fixtureBAssetBytes = Array.from(fixtureB.assets.values()).reduce((total, asset) => total + asset.bytes, 0)
+    const fixtureBNonAssetBytes = fixtureB.probe.installBytes - fixtureBAssetBytes
+    const maxLocalCacheBytes = fixtureA.probe.installBytes + fixtureBNonAssetBytes + 1
+
+    await createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureA),
+      storage,
+      maxLocalCacheBytes
+    }).start()
+
+    let activeConfig = null
+    let activeReleaseId = ""
+    const updatedRuntime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixtureB),
+      storage,
+      maxLocalCacheBytes
+    })
+    await updatedRuntime.start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+        activeReleaseId = payload.activeReleaseId
+      }
+    })
+
+    expect(activeReleaseId).toBe(fixtureB.probe.releaseId)
+    expect(activeConfig.company.subtitleZh).toBe("公司中文讲解 B")
+    expect((await updatedRuntime.inspectInstalledState()).activeReleaseId).toBe(fixtureB.probe.releaseId)
+  })
+
   it("cancels the pending poll when runtime is disposed", async () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })

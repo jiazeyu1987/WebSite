@@ -30,6 +30,8 @@ const ACTIVE_RELEASE_META_KEY = "active-release-id"
 const CURRENT_PROBE_META_KEY = "current-release-probe"
 const SYNC_FAILURE_META_KEY = "sync-failure"
 
+const textEncoder = new TextEncoder()
+
 const BROWSER_UNSUPPORTED_ERROR =
   "SHOWROOM_RELEASE_STORAGE_UNAVAILABLE: 当前运行环境不支持离线 release 安装。"
 
@@ -396,7 +398,7 @@ const parseJsonText = (text, fallbackCode, fallbackStep) => {
   }
 }
 
-const readJsonResponsePayload = async (response, fallbackCode, fallbackStep, endpoint) => {
+const readJsonResponsePayloadWithText = async (response, fallbackCode, fallbackStep, endpoint) => {
   const text = await response.text()
   const parsed = text.trim() === "" ? null : (() => {
     try {
@@ -439,8 +441,14 @@ const readJsonResponsePayload = async (response, fallbackCode, fallbackStep, end
     })
   }
 
-  return inspected.payload
+  return {
+    payload: inspected.payload,
+    text
+  }
 }
+
+const readJsonResponsePayload = async (response, fallbackCode, fallbackStep, endpoint) =>
+  (await readJsonResponsePayloadWithText(response, fallbackCode, fallbackStep, endpoint)).payload
 
 const arrayBufferToUint8Array = (buffer) => new Uint8Array(buffer)
 
@@ -623,6 +631,40 @@ export const createShowroomReleaseRuntime = ({
     return referenced
   }
 
+  const sumDocumentBytes = (manifest) =>
+    Array.isArray(manifest?.documents)
+      ? manifest.documents.reduce((total, document) => total + (Number.isFinite(document.bytes) ? document.bytes : 0), 0)
+      : 0
+
+  const sumAssetBytes = (manifest) =>
+    Array.isArray(manifest?.assets)
+      ? manifest.assets.reduce((total, asset) => total + (Number.isFinite(asset.bytes) ? asset.bytes : 0), 0)
+      : 0
+
+  const getReleaseManifestBytes = (release) => {
+    if (Number.isFinite(release?.manifestBytes)) {
+      return release.manifestBytes
+    }
+
+    if (!release?.manifest || !Number.isFinite(release?.installBytes)) {
+      return Number.isFinite(release?.installBytes) ? release.installBytes : 0
+    }
+
+    return Math.max(0, release.installBytes - sumDocumentBytes(release.manifest) - sumAssetBytes(release.manifest))
+  }
+
+  const estimateInstallBytesToAdd = async (manifest, manifestBytes) => {
+    let missingAssetBytes = 0
+
+    for (const asset of manifest.assets) {
+      if (!(await storage.hasAsset(asset.assetId, asset.contentHash))) {
+        missingAssetBytes += asset.bytes
+      }
+    }
+
+    return manifestBytes + sumDocumentBytes(manifest) + missingAssetBytes
+  }
+
   const removeReleaseAssetsIfUnreferenced = async (releaseIdsToDelete) => {
     const remainingReleases = await listManagedReleases()
     const remainingIds = remainingReleases
@@ -666,7 +708,26 @@ export const createShowroomReleaseRuntime = ({
 
   const getManagedBytes = async () => {
     const releases = await listManagedReleases()
-    return releases.reduce((total, release) => total + (release.installBytes ?? 0), 0)
+    const assetBytesByKey = new Map()
+    let releaseBytes = 0
+
+    for (const release of releases) {
+      if (!release.manifest) {
+        releaseBytes += Number.isFinite(release.installBytes) ? release.installBytes : 0
+        continue
+      }
+
+      releaseBytes += getReleaseManifestBytes(release) + sumDocumentBytes(release.manifest)
+
+      for (const asset of release.manifest.assets) {
+        const key = `${asset.assetId}::${asset.contentHash}`
+        if (!assetBytesByKey.has(key)) {
+          assetBytesByKey.set(key, asset.bytes)
+        }
+      }
+    }
+
+    return releaseBytes + Array.from(assetBytesByKey.values()).reduce((total, bytes) => total + bytes, 0)
   }
 
   const enforceRetentionLimits = async () => {
@@ -735,9 +796,17 @@ export const createShowroomReleaseRuntime = ({
     const response = await fetchImpl(url, {
       headers: REQUEST_ACCEPT_JSON
     })
-    const parsed = await readJsonResponsePayload(response, "SHOWROOM_RELEASE_MANIFEST_UNAVAILABLE", "download-manifest", url)
+    const { payload: parsed, text } = await readJsonResponsePayloadWithText(
+      response,
+      "SHOWROOM_RELEASE_MANIFEST_UNAVAILABLE",
+      "download-manifest",
+      url
+    )
     verifyDeclaredHash(parsed?.manifestHash, manifestHash, "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH", "verify-manifest")
-    return mapReleaseManifest(parsed)
+    return {
+      manifest: mapReleaseManifest(parsed),
+      manifestBytes: textEncoder.encode(text).byteLength
+    }
   }
 
   const fetchDocument = async (releaseId, documentEntry) => {
@@ -791,14 +860,6 @@ export const createShowroomReleaseRuntime = ({
   }
 
   const installRelease = async (probe, activeReleaseId, onStatus) => {
-    if (!(await ensureQuotaForInstall(probe.installBytes, activeReleaseId))) {
-      throw createRuntimeError(
-        "SHOWROOM_RELEASE_QUOTA_EXCEEDED",
-        "SHOWROOM_RELEASE_QUOTA_EXCEEDED: local cache quota is insufficient for a full release install.",
-        { failedStep: "quota-precheck" }
-      )
-    }
-
     onStatus(
       createStatus({
         phase: "downloading",
@@ -808,11 +869,20 @@ export const createShowroomReleaseRuntime = ({
       })
     )
 
-    const manifest = await fetchManifest(probe.releaseId, probe.manifestHash)
+    const { manifest, manifestBytes } = await fetchManifest(probe.releaseId, probe.manifestHash)
+    const requiredBytes = await estimateInstallBytesToAdd(manifest, manifestBytes)
+    if (!(await ensureQuotaForInstall(requiredBytes, activeReleaseId))) {
+      throw createRuntimeError(
+        "SHOWROOM_RELEASE_QUOTA_EXCEEDED",
+        "SHOWROOM_RELEASE_QUOTA_EXCEEDED: local cache quota is insufficient for a full release install.",
+        { failedStep: "quota-precheck" }
+      )
+    }
 
     const stagingRecord = {
       ...probe,
       manifest,
+      manifestBytes,
       state: "staging",
       installedAt: nowIso(now),
       lastVerifiedAt: "",
