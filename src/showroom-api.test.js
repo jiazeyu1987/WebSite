@@ -491,4 +491,92 @@ describe("createShowroomReleaseRuntime", () => {
     ])
     expect(assetKeys.filter((key) => key.startsWith("company-home-image::"))).toHaveLength(1)
   })
+
+  it("keeps polling after start and switches to a newer release without a manual reload", async () => {
+    const storage = createMemoryReleaseStorage()
+    const fixtureA = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" }),
+      releaseId: "20260524T101500Z-a1"
+    })
+    const fixtureB = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "B" }),
+      releaseId: "20260524T111500Z-b2"
+    })
+    const scheduledTasks = []
+    const scheduleSync = vi.fn((callback, delayMs) => {
+      const task = { callback, delayMs, cancelled: false }
+      scheduledTasks.push(task)
+      return task
+    })
+    const cancelScheduledSync = vi.fn((task) => {
+      if (task) {
+        task.cancelled = true
+      }
+    })
+    let activeFixture = fixtureA
+    const fetchA = createFixtureFetch(fixtureA)
+    const fetchB = createFixtureFetch(fixtureB)
+    const fetchImpl = vi.fn((url, init) => (activeFixture === fixtureA ? fetchA : fetchB)(url, init))
+    const activations = []
+
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl,
+      storage,
+      pollIntervalMs: 1000,
+      scheduleSync,
+      cancelScheduledSync
+    })
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activations.push(payload)
+      }
+    })
+
+    expect(activations).toHaveLength(1)
+    expect(activations[0].activeReleaseId).toBe(fixtureA.probe.releaseId)
+    expect(scheduledTasks).toHaveLength(1)
+    expect(scheduledTasks[0].delayMs).toBe(1000)
+
+    activeFixture = fixtureB
+    const firstScheduledTask = scheduledTasks.shift()
+    await firstScheduledTask.callback()
+
+    expect(activations).toHaveLength(2)
+    expect(activations[1].activeReleaseId).toBe(fixtureB.probe.releaseId)
+    expect(activations[1].config.company.subtitleZh).toBe("公司中文讲解 B")
+    expect((await runtime.inspectInstalledState()).activeReleaseId).toBe(fixtureB.probe.releaseId)
+  })
+
+  it("cancels the pending poll when runtime is disposed", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+    const scheduledTasks = []
+    const scheduleSync = vi.fn((callback, delayMs) => {
+      const task = { callback, delayMs, cancelled: false }
+      scheduledTasks.push(task)
+      return task
+    })
+    const cancelScheduledSync = vi.fn((task) => {
+      if (task) {
+        task.cancelled = true
+      }
+    })
+
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage: createMemoryReleaseStorage(),
+      pollIntervalMs: 1000,
+      scheduleSync,
+      cancelScheduledSync
+    })
+
+    await runtime.start()
+    runtime.dispose()
+
+    expect(scheduledTasks).toHaveLength(1)
+    expect(cancelScheduledSync).toHaveBeenCalledWith(scheduledTasks[0])
+    expect(scheduledTasks[0].cancelled).toBe(true)
+  })
 })

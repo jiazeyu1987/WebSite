@@ -2,6 +2,7 @@ import {
   ASSET_BASE_URL,
   MAX_LOCAL_CACHE_BYTES,
   MAX_LOCAL_RELEASES,
+  RELEASE_POLL_INTERVAL_MS,
   RELEASE_CURRENT_ENDPOINT,
   RELEASE_MANIFEST_BASE,
   STAGING_TTL_HOURS,
@@ -469,6 +470,9 @@ export const createShowroomReleaseRuntime = ({
   maxLocalReleases = MAX_LOCAL_RELEASES,
   maxLocalCacheBytes = MAX_LOCAL_CACHE_BYTES,
   stagingTtlHours = STAGING_TTL_HOURS,
+  pollIntervalMs = RELEASE_POLL_INTERVAL_MS,
+  scheduleSync = (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
+  cancelScheduledSync = (handle) => globalThis.clearTimeout(handle),
   now = () => Date.now()
 } = {}) => {
   if (typeof fetchImpl !== "function") {
@@ -478,11 +482,55 @@ export const createShowroomReleaseRuntime = ({
     )
   }
 
+  if (!Number.isFinite(pollIntervalMs) || pollIntervalMs < 0) {
+    throw createRuntimeError(
+      "SHOWROOM_RELEASE_POLL_INTERVAL_INVALID",
+      "SHOWROOM_RELEASE_POLL_INTERVAL_INVALID: pollIntervalMs must be a non-negative finite number."
+    )
+  }
+
+  if (typeof scheduleSync !== "function" || typeof cancelScheduledSync !== "function") {
+    throw createRuntimeError(
+      "SHOWROOM_RELEASE_SCHEDULER_UNAVAILABLE",
+      "SHOWROOM_RELEASE_SCHEDULER_UNAVAILABLE: runtime scheduler functions are required."
+    )
+  }
+
   ensureStorageSupport(storage)
+
+  let disposed = false
+  let scheduledSyncHandle = null
+  let syncLoopId = 0
 
   const revokeResolvedAssetUrls = () => {
     storage.revokeResolvedAssetUrls?.()
   }
+
+  const clearScheduledSync = () => {
+    if (scheduledSyncHandle === null) {
+      return
+    }
+
+    cancelScheduledSync(scheduledSyncHandle)
+    scheduledSyncHandle = null
+  }
+
+  const shouldRunLoop = (loopId) => !disposed && loopId === syncLoopId
+
+  const createLoopCallbacks = (loopId, onActiveConfig, onStatus) => ({
+    onActiveConfig(payload) {
+      if (!shouldRunLoop(loopId)) {
+        return
+      }
+      onActiveConfig(payload)
+    },
+    onStatus(status) {
+      if (!shouldRunLoop(loopId)) {
+        return
+      }
+      onStatus(status)
+    }
+  })
 
   const readActiveReleaseId = async () => {
     const activeReleaseId = await storage.getMeta(ACTIVE_RELEASE_META_KEY)
@@ -890,7 +938,7 @@ export const createShowroomReleaseRuntime = ({
           failureCode: failure.failureCode
         })
       )
-      return
+      return activeReleaseId
     }
 
     if (probe.releaseId === activeReleaseId) {
@@ -902,7 +950,7 @@ export const createShowroomReleaseRuntime = ({
           activeReleaseId
         })
       )
-      return
+      return activeReleaseId
     }
 
     try {
@@ -920,6 +968,7 @@ export const createShowroomReleaseRuntime = ({
           activeReleaseId: installedRelease.releaseId
         })
       )
+      return installedRelease.releaseId
     } catch (error) {
       const failure = normalizeFailure(error, "SHOWROOM_RELEASE_INSTALL_FAILED", "install-release")
       const failureRecord = {
@@ -957,31 +1006,69 @@ export const createShowroomReleaseRuntime = ({
           failureCode: failure.failureCode
         })
       )
+
+      return activeReleaseId
     }
+  }
+
+  const scheduleNextSync = (loopId, activeReleaseId, callbacks) => {
+    if (!shouldRunLoop(loopId) || !activeReleaseId) {
+      return
+    }
+
+    clearScheduledSync()
+    scheduledSyncHandle = scheduleSync(async () => {
+      scheduledSyncHandle = null
+      if (!shouldRunLoop(loopId)) {
+        return
+      }
+
+      const nextActiveReleaseId = await syncFromServer({
+        activeReleaseId,
+        onActiveConfig: callbacks.onActiveConfig,
+        onStatus: callbacks.onStatus
+      })
+
+      if (!shouldRunLoop(loopId)) {
+        return
+      }
+
+      scheduleNextSync(loopId, nextActiveReleaseId, callbacks)
+    }, pollIntervalMs)
   }
 
   return {
     dispose() {
+      disposed = true
+      clearScheduledSync()
       revokeResolvedAssetUrls()
     },
     async start({ onActiveConfig = () => {}, onStatus = () => {} } = {}) {
-      const bootState = await loadBootRelease(onStatus)
+      disposed = false
+      syncLoopId += 1
+      clearScheduledSync()
+      const loopId = syncLoopId
+      const callbacks = createLoopCallbacks(loopId, onActiveConfig, onStatus)
+      const bootState = await loadBootRelease(callbacks.onStatus)
+      let activeReleaseId = ""
 
       if (bootState) {
-        onActiveConfig(bootState)
-        return syncFromServer({
+        callbacks.onActiveConfig(bootState)
+        activeReleaseId = await syncFromServer({
           activeReleaseId: bootState.activeReleaseId,
-          onActiveConfig,
-          onStatus
+          onActiveConfig: callbacks.onActiveConfig,
+          onStatus: callbacks.onStatus
+        })
+      } else {
+        callbacks.onStatus(createStatus({ phase: "checking", message: "正在检查新版本" }))
+        activeReleaseId = await syncFromServer({
+          activeReleaseId: "",
+          onActiveConfig: callbacks.onActiveConfig,
+          onStatus: callbacks.onStatus
         })
       }
 
-      onStatus(createStatus({ phase: "checking", message: "正在检查新版本" }))
-      return syncFromServer({
-        activeReleaseId: "",
-        onActiveConfig,
-        onStatus
-      })
+      scheduleNextSync(loopId, activeReleaseId, callbacks)
     },
     async inspectInstalledState() {
       return {

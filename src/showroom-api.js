@@ -27,6 +27,10 @@ export const STAGING_TTL_HOURS = Number(
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_STAGING_TTL_HOURS) || 24
 )
 
+export const RELEASE_POLL_INTERVAL_MS = Number(
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_RELEASE_POLL_INTERVAL_MS) || 60000
+)
+
 const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
 
 const isObjectRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value)
