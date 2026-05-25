@@ -16,3 +16,13 @@ describe("src/main.js", () => {
     expect(content).toContain("createShowroomConsumerApp(root)")
   })
 })
+
+describe("index.html", () => {
+  it("uses 瑛泰展厅 as the browser title", () => {
+    const filePath = resolve(process.cwd(), "index.html")
+    const content = readFileSync(filePath, "utf8")
+
+    expect(content).toContain("<title>瑛泰展厅</title>")
+    expect(content).not.toContain("介入医疗产品切换 Demo")
+  })
+})
