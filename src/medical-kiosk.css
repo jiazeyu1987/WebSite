@@ -14,7 +14,9 @@
   --kiosk-company-detail-title-font-size: 30px;
   --kiosk-company-detail-card-title-font-size: 13px;
   --kiosk-company-detail-body-font-size: 16px;
+  --kiosk-title-strip-text-font-size: 44px;
   --kiosk-product-card-aspect-ratio: 16 / 9;
+  --kiosk-product-card-image-scale: 1.35;
   font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
 }
 
@@ -138,7 +140,7 @@ body::before {
   justify-content: center;
   max-width: 100%;
   color: var(--kiosk-primary);
-  font-size: clamp(26px, 2.8vw, 44px);
+  font-size: var(--kiosk-title-strip-text-font-size, 44px);
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 1.2;
@@ -826,6 +828,8 @@ body::before {
   max-height: none;
   object-fit: cover;
   object-position: center;
+  transform: scale(var(--kiosk-product-card-image-scale));
+  transform-origin: center;
 }
 
 .kiosk-card__label {

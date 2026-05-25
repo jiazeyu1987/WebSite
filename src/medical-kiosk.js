@@ -9,24 +9,31 @@ const KIOSK_LANGUAGES = new Set(["zh", "en"])
 
 const COMPANY_DETAIL_SETTING_DEFINITIONS = {
   titleFontSize: {
-    min: 20,
+    min: 1,
     max: 40,
     defaultValue: 30,
     cssVariable: "--kiosk-company-detail-title-font-size",
     unit: "px"
   },
   cardTitleFontSize: {
-    min: 12,
+    min: 1,
     max: 24,
     defaultValue: 13,
     cssVariable: "--kiosk-company-detail-card-title-font-size",
     unit: "px"
   },
   detailTextFontSize: {
-    min: 14,
+    min: 1,
     max: 28,
     defaultValue: 16,
     cssVariable: "--kiosk-company-detail-body-font-size",
+    unit: "px"
+  },
+  imageTextFontSize: {
+    min: 1,
+    max: 64,
+    defaultValue: 44,
+    cssVariable: "--kiosk-title-strip-text-font-size",
     unit: "px"
   },
   audioVolume: {
@@ -77,6 +84,7 @@ const KIOSK_COPY = {
     companyDetailTitleFontSizeLabel: "标题文字大小",
     companyDetailCardTitleFontSizeLabel: "卡片标题文字大小",
     companyDetailBodyFontSizeLabel: "详情文字大小",
+    companyDetailImageTextFontSizeLabel: "图片文字大小",
     companyDetailAudioVolumeLabel: "语音音量",
     voiceTitle: "公开讲解",
     voiceMuteLabel: "静音",
@@ -125,6 +133,7 @@ const KIOSK_COPY = {
     companyDetailTitleFontSizeLabel: "Title text size",
     companyDetailCardTitleFontSizeLabel: "Card title text size",
     companyDetailBodyFontSizeLabel: "Detail text size",
+    companyDetailImageTextFontSizeLabel: "Image text size",
     companyDetailAudioVolumeLabel: "Narration volume",
     voiceTitle: "Public narration",
     voiceMuteLabel: "Mute audio",
@@ -427,6 +436,10 @@ const getCompanyDetailSettingLabel = (copy, key) => {
 
   if (key === "detailTextFontSize") {
     return copy.companyDetailBodyFontSizeLabel
+  }
+
+  if (key === "imageTextFontSize") {
+    return copy.companyDetailImageTextFontSizeLabel
   }
 
   if (key === "audioVolume") {

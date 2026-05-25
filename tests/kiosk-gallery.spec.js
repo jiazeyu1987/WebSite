@@ -326,6 +326,7 @@ test("portrait non-home gallery keeps landscape card ratio and still opens detai
       const gridNode = document.querySelector(".kiosk-gallery__grid")
       const firstCardNode = document.querySelector("[data-product-card]")
       const firstImageNode = firstCardNode?.querySelector(".kiosk-card__image")
+      const firstImageStyles = firstImageNode ? getComputedStyle(firstImageNode) : null
       const gridColumns = gridNode ? getComputedStyle(gridNode).gridTemplateColumns.split(" ").filter(Boolean).length : 0
       const cardRect = firstCardNode?.getBoundingClientRect()
       const imageRect = firstImageNode?.getBoundingClientRect()
@@ -343,7 +344,10 @@ test("portrait non-home gallery keeps landscape card ratio and still opens detai
         ratio: height > 0 ? width / height : 0,
         imageWidth: imageRect?.width ?? 0,
         imageHeight: imageRect?.height ?? 0,
-        imageObjectFit: firstImageNode ? getComputedStyle(firstImageNode).objectFit : ""
+        imageScaleRatio: contentWidth > 0 ? (imageRect?.width ?? 0) / contentWidth : 0,
+        imageObjectFit: firstImageStyles?.objectFit ?? "",
+        imageTransform: firstImageStyles?.transform ?? "",
+        imageTransformOrigin: firstImageStyles?.transformOrigin ?? ""
       }
     })
 
@@ -353,7 +357,10 @@ test("portrait non-home gallery keeps landscape card ratio and still opens detai
     expect(portraitGalleryMetrics.ratio).toBeCloseTo(16 / 9, 1)
     expect(portraitGalleryMetrics.imageWidth).toBeGreaterThanOrEqual(portraitGalleryMetrics.contentWidth - 1)
     expect(portraitGalleryMetrics.imageHeight).toBeGreaterThanOrEqual(portraitGalleryMetrics.contentHeight - 1)
+    expect(portraitGalleryMetrics.imageScaleRatio).toBeGreaterThanOrEqual(1.3)
     expect(portraitGalleryMetrics.imageObjectFit).toBe("cover")
+    expect(portraitGalleryMetrics.imageTransform).not.toBe("none")
+    expect(portraitGalleryMetrics.imageTransformOrigin).not.toBe("")
   }
 
   await page.locator("[data-product-card]").first().click()
@@ -578,12 +585,16 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator("[data-company-detail-settings-toggle]")).toHaveAttribute("aria-expanded", "false")
   await page.locator("[data-company-detail-settings-toggle]").click()
   await expect(page.locator("[data-company-detail-settings-panel]")).toBeVisible()
-  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(4)
+  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(5)
+  for (const setting of ["titleFontSize", "cardTitleFontSize", "detailTextFontSize", "imageTextFontSize"]) {
+    await expect(page.locator(`[data-company-setting="${setting}"]`)).toHaveAttribute("min", "1")
+  }
 
   for (const [setting, value] of [
     ["titleFontSize", "34"],
     ["cardTitleFontSize", "19"],
     ["detailTextFontSize", "23"],
+    ["imageTextFontSize", "38"],
     ["audioVolume", "45"]
   ]) {
     await page.locator(`[data-company-setting="${setting}"]`).evaluate(
@@ -598,13 +609,15 @@ test("company detail settings sliders update font sizes and narration volume", a
   const sizes = await page.evaluate(() => ({
     title: window.getComputedStyle(document.querySelector("[data-company-detail-title]")).fontSize,
     cardTitle: window.getComputedStyle(document.querySelector("[data-company-detail-field] dt")).fontSize,
-    detailText: window.getComputedStyle(document.querySelector("[data-company-detail-field] dd")).fontSize
+    detailText: window.getComputedStyle(document.querySelector("[data-company-detail-field] dd")).fontSize,
+    imageText: window.getComputedStyle(document.querySelector("[data-active-category-title]")).fontSize
   }))
 
   expect(sizes).toEqual({
     title: "34px",
     cardTitle: "19px",
-    detailText: "23px"
+    detailText: "23px",
+    imageText: "38px"
   })
 
   await page.locator("[data-company-detail-playback-button]").click()
@@ -620,6 +633,7 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator('[data-company-setting="titleFontSize"]')).toHaveValue("34")
   await expect(page.locator('[data-company-setting="cardTitleFontSize"]')).toHaveValue("19")
   await expect(page.locator('[data-company-setting="detailTextFontSize"]')).toHaveValue("23")
+  await expect(page.locator('[data-company-setting="imageTextFontSize"]')).toHaveValue("38")
   await expect(page.locator('[data-company-setting="audioVolume"]')).toHaveValue("45")
 })
 

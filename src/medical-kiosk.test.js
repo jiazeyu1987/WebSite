@@ -475,10 +475,15 @@ describe("createMedicalKioskApp", () => {
     expect(toggle?.getAttribute("aria-expanded")).toBe("true")
     expect(panel).not.toBeNull()
     expect(panel?.hasAttribute("hidden")).toBe(false)
-    expect(sliders).toHaveLength(4)
+    expect(sliders).toHaveLength(5)
     expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="cardTitleFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="cardTitleFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="detailTextFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="detailTextFontSize"]')?.getAttribute("min")).toBe("1")
+    expect(root.querySelector('[data-company-setting="imageTextFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="imageTextFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="audioVolume"]')?.getAttribute("type")).toBe("range")
   })
 
@@ -495,6 +500,7 @@ describe("createMedicalKioskApp", () => {
     setRangeValue(root.querySelector('[data-company-setting="titleFontSize"]'), 34)
     setRangeValue(root.querySelector('[data-company-setting="cardTitleFontSize"]'), 18)
     setRangeValue(root.querySelector('[data-company-setting="detailTextFontSize"]'), 22)
+    setRangeValue(root.querySelector('[data-company-setting="imageTextFontSize"]'), 36)
     setRangeValue(root.querySelector('[data-company-setting="audioVolume"]'), 75)
 
     const appRoot = root.querySelector(".kiosk-app")
@@ -503,10 +509,12 @@ describe("createMedicalKioskApp", () => {
     expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-title-font-size")).toBe("34px")
     expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-card-title-font-size")).toBe("18px")
     expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-body-font-size")).toBe("22px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-title-strip-text-font-size")).toBe("36px")
     expect(savedSettings).toEqual({
       titleFontSize: 34,
       cardTitleFontSize: 18,
       detailTextFontSize: 22,
+      imageTextFontSize: 36,
       audioVolume: 75
     })
 
@@ -527,6 +535,7 @@ describe("createMedicalKioskApp", () => {
     expect(restoredRoot.querySelector('[data-company-setting="titleFontSize"]')?.value).toBe("34")
     expect(restoredRoot.querySelector('[data-company-setting="cardTitleFontSize"]')?.value).toBe("18")
     expect(restoredRoot.querySelector('[data-company-setting="detailTextFontSize"]')?.value).toBe("22")
+    expect(restoredRoot.querySelector('[data-company-setting="imageTextFontSize"]')?.value).toBe("36")
     expect(restoredRoot.querySelector('[data-company-setting="audioVolume"]')?.value).toBe("75")
   })
 
