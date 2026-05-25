@@ -167,6 +167,25 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator("[data-product-description-panel]")).not.toContainText("Product Ownership / Type")
   await expect(page.locator("[data-product-description-panel]")).not.toContainText("Yingtai Product")
   await expect(page.locator(".kiosk-voice")).toBeVisible()
+  const productDetailLayout = await page.evaluate(() => {
+    const productDetail = document.querySelector("[data-product-detail-id]")
+    const voicePanel = document.querySelector("[data-voice-panel]")
+    const descriptionPanel = document.querySelector("[data-product-description-panel]")
+    const voiceBox = voicePanel?.getBoundingClientRect()
+    const descriptionBox = descriptionPanel?.getBoundingClientRect()
+
+    return {
+      voicePanelCount: document.querySelectorAll("[data-voice-panel]").length,
+      sidebarVoicePanelCount: document.querySelectorAll("[data-kiosk-voice-region] [data-voice-panel]").length,
+      voiceInsideProductDetail: Boolean(productDetail && voicePanel && productDetail.contains(voicePanel)),
+      voiceAboveDescription:
+        Boolean(voiceBox && descriptionBox) && voiceBox.bottom <= descriptionBox.top + 1
+    }
+  })
+  expect(productDetailLayout.voicePanelCount).toBe(1)
+  expect(productDetailLayout.sidebarVoicePanelCount).toBe(0)
+  expect(productDetailLayout.voiceInsideProductDetail).toBe(true)
+  expect(productDetailLayout.voiceAboveDescription).toBe(true)
   await expect(audioToggle).toBeVisible()
   await expect(audioToggle).toHaveAttribute("data-audio-state", "unmuted")
   await expect(audioToggle).toHaveAttribute("aria-label", "Mute audio")

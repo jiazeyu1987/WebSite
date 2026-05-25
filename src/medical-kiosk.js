@@ -651,7 +651,7 @@ const createGalleryMarkup = (hall, language) => `
   </section>
 `
 
-const createProductDetailMarkup = (hall, product, state) => {
+const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) => {
   const copy = getUiCopy(state.language)
   const detail = product
   const productName = getProductName(product, state.language)
@@ -684,6 +684,9 @@ const createProductDetailMarkup = (hall, product, state) => {
           </div>
         </div>
       </article>
+      <div class="kiosk-detail__voice-slot" data-product-detail-voice-panel>
+        ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
+      </div>
       <section class="kiosk-detail__description" data-product-description-panel>
         <div class="kiosk-detail__description-header">
           <h3 class="kiosk-detail__description-title" data-product-description-title>${copy.productFieldsTitle}</h3>
@@ -889,11 +892,11 @@ const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, 
   </div>
 `
 
-const createReadyScreenMarkup = (state, { company, hall, product }) =>
+const createReadyScreenMarkup = (state, { company, hall, product, voiceLines, hasAudio }) =>
   state.screen === "company"
     ? createCompanyDetailMarkup(company, state)
     : state.screen === "product" && hall && product
-      ? createProductDetailMarkup(hall, product, state)
+      ? createProductDetailMarkup(hall, product, state, voiceLines, hasAudio)
       : hall
         ? createGalleryMarkup(hall, state.language)
         : createHomeHeroMarkup(company, state.language, getUiCopy(state.language))
@@ -912,11 +915,17 @@ const createReadyMarkup = (state) => {
         <div data-kiosk-screen-region>
           ${createReadyScreenMarkup(state, readyView)}
         </div>
-        <section>
-          <div style="display:grid; gap:16px;" data-kiosk-voice-region>
-            ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
-          </div>
-        </section>
+        ${
+          state.screen === "product"
+            ? ""
+            : `
+              <section>
+                <div style="display:grid; gap:16px;" data-kiosk-voice-region>
+                  ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
+                </div>
+              </section>
+            `
+        }
       </main>
     </div>
   `
@@ -1143,6 +1152,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     const runtimeStatusRegion = root.querySelector("[data-runtime-status-region]")
     const screenRegion = root.querySelector("[data-kiosk-screen-region]")
     const voiceRegion = root.querySelector("[data-kiosk-voice-region]")
+    const requiresSidebarVoiceRegion = state.screen !== "product"
 
     if (
       state.loadState !== "ready" ||
@@ -1151,12 +1161,16 @@ export const createMedicalKioskApp = (root, options = {}) => {
       !(headerRegion instanceof HTMLElement) ||
       !(runtimeStatusRegion instanceof HTMLElement) ||
       !(screenRegion instanceof HTMLElement) ||
-      !(voiceRegion instanceof HTMLElement)
+      (requiresSidebarVoiceRegion && !(voiceRegion instanceof HTMLElement))
     ) {
       return false
     }
 
     const readyView = resolveReadyViewData(state)
+
+    if (kioskShell.getAttribute("data-kiosk-screen") !== readyView.kioskScreen) {
+      return false
+    }
 
     appRoot.setAttribute("data-load-state", state.loadState)
     appRoot.setAttribute("data-language-current", state.language)
@@ -1175,8 +1189,16 @@ export const createMedicalKioskApp = (root, options = {}) => {
       screenRegion.innerHTML = createReadyScreenMarkup(state, readyView)
     }
 
-    if (voice) {
+    if (voice && voiceRegion instanceof HTMLElement) {
       voiceRegion.innerHTML = createVoicePanelMarkup(state, readyView.voiceLines, readyView.hasAudio)
+    }
+
+    if (voice && state.screen === "product") {
+      const productVoiceRegion = root.querySelector("[data-product-detail-voice-panel]")
+
+      if (productVoiceRegion instanceof HTMLElement) {
+        productVoiceRegion.innerHTML = createVoicePanelMarkup(state, readyView.voiceLines, readyView.hasAudio)
+      }
     }
 
     return true

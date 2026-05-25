@@ -709,6 +709,28 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
+  it("places the product narration panel above the product details panel", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const productDetail = root.querySelector("[data-product-detail-id]")
+    const voicePanel = root.querySelector("[data-voice-panel]")
+    const descriptionPanel = root.querySelector("[data-product-description-panel]")
+    const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
+
+    expect(root.querySelectorAll("[data-voice-panel]")).toHaveLength(1)
+    expect(productDetail?.contains(voicePanel)).toBe(true)
+    expect(voicePanel?.compareDocumentPosition(descriptionPanel) & followingPosition).toBe(followingPosition)
+    expect(voicePanel?.textContent).toContain("Chinese product narration")
+  })
+
   it("renders a compact voice panel state that can expand and collapse on demand", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
