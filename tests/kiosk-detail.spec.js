@@ -134,8 +134,12 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator("[data-home-hero-image]")).toHaveCount(1)
 
   await expect(page.locator(".kiosk-header [data-language-toggle-button]")).toHaveCount(0)
+  await expect(page.locator("[data-language-toggle-button]")).toHaveText("中")
+  await expect(page.locator("[data-language-toggle-button] .kiosk-icon-button__icon--language")).toHaveCount(0)
   await page.locator("[data-language-toggle-button]").click()
   await expect(page.locator("[data-language-toggle-button]")).toHaveAttribute("data-language-current", "en")
+  await expect(page.locator("[data-language-toggle-button]")).toHaveText("ENG")
+  await expect(page.locator("[data-language-toggle-button] .kiosk-icon-button__icon--language")).toHaveCount(0)
   await expect(page.locator("[data-active-category-title]")).toContainText("Home")
 
   await page.locator('[data-shift-category="1"]').click()

@@ -356,31 +356,12 @@ const createVoicePreviewMarkup = (lines) => `
   </div>
 `
 
-const createLanguageIconMarkup = (language) => {
-  if (language === "en") {
-    return `
-      <svg class="kiosk-icon-button__icon kiosk-icon-button__icon--language" viewBox="0 0 48 48" aria-hidden="true">
-        <circle class="kiosk-language-icon__disc" cx="24" cy="24" r="17" />
-        <path class="kiosk-language-icon__orbit" d="M12 25c5-6 19-8 27-3" />
-        <path class="kiosk-language-icon__orbit" d="M16 34c7 3 17 2 24-4" />
-        <path class="kiosk-language-icon__spark" d="M35 11l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" />
-        <text x="24" y="28.5" text-anchor="middle" class="kiosk-language-icon__text kiosk-language-icon__text--en">EN</text>
-      </svg>
-    `
-  }
+const createLanguageTextBadgeMarkup = (language) => {
+  const isEnglishLanguage = language === "en"
+  const label = isEnglishLanguage ? "ENG" : "中"
+  const modifier = isEnglishLanguage ? " kiosk-language-text-badge--en" : ""
 
-  return `
-    <svg class="kiosk-icon-button__icon kiosk-icon-button__icon--language" viewBox="0 0 48 48" aria-hidden="true">
-      <circle class="kiosk-language-icon__disc" cx="24" cy="24" r="17" />
-      <path class="kiosk-language-icon__orbit" d="M12 25c5-6 19-8 27-3" />
-      <path class="kiosk-language-icon__orbit" d="M16 34c7 3 17 2 24-4" />
-      <path class="kiosk-language-icon__spark" d="M35 11l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" />
-      <path
-        class="kiosk-language-icon__glyph"
-        d="M17 18h14M24 14v22M18 26h12M20 26c1 4 3 7 4 9M28 26c-1 4-3 7-4 9"
-      />
-    </svg>
-  `
+  return `<span class="kiosk-language-text-badge${modifier}" aria-hidden="true">${label}</span>`
 }
 
 const createSpeakerIconMarkup = (isMuted) => {
@@ -428,7 +409,7 @@ const createLanguageToggleMarkup = (language) => {
       aria-label="${copy.languageLabel}"
       title="${copy.languageLabel}"
     >
-      ${createLanguageIconMarkup(language)}
+      ${createLanguageTextBadgeMarkup(language)}
     </button>
   `
 }

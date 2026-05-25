@@ -803,6 +803,28 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Unmute audio")
   })
 
+  it("renders the language toggle as a text badge", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    const zhButton = root.querySelector("[data-language-toggle-button]")
+
+    expect(zhButton).not.toBeNull()
+    expect(zhButton?.querySelector(".kiosk-icon-button__icon--language")).toBeNull()
+    expect(zhButton?.textContent?.replace(/\s+/g, "")).toBe("中")
+
+    zhButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const enButton = root.querySelector("[data-language-toggle-button]")
+
+    expect(enButton?.querySelector(".kiosk-icon-button__icon--language")).toBeNull()
+    expect(enButton?.textContent?.replace(/\s+/g, "")).toBe("ENG")
+    expect(enButton?.getAttribute("data-language-current")).toBe("en")
+  })
+
   it("restores the gallery scroll position after returning from product detail", async () => {
     const originalGetComputedStyle = window.getComputedStyle.bind(window)
     const getComputedStyleSpy = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
