@@ -475,7 +475,7 @@ describe("createMedicalKioskApp", () => {
     expect(toggle?.getAttribute("aria-expanded")).toBe("true")
     expect(panel).not.toBeNull()
     expect(panel?.hasAttribute("hidden")).toBe(false)
-    expect(sliders).toHaveLength(5)
+    expect(sliders).toHaveLength(6)
     expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="cardTitleFontSize"]')?.getAttribute("type")).toBe("range")
@@ -484,7 +484,10 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector('[data-company-setting="detailTextFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="imageTextFontSize"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="imageTextFontSize"]')?.getAttribute("min")).toBe("1")
+    expect(root.querySelector('[data-company-setting="voiceTextFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="voiceTextFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="audioVolume"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="cardLabelTextColor"]')?.getAttribute("type")).toBe("color")
   })
 
   it("company detail settings persists text sliders and restores CSS variables", async () => {
@@ -501,7 +504,9 @@ describe("createMedicalKioskApp", () => {
     setRangeValue(root.querySelector('[data-company-setting="cardTitleFontSize"]'), 18)
     setRangeValue(root.querySelector('[data-company-setting="detailTextFontSize"]'), 22)
     setRangeValue(root.querySelector('[data-company-setting="imageTextFontSize"]'), 36)
+    setRangeValue(root.querySelector('[data-company-setting="voiceTextFontSize"]'), 21)
     setRangeValue(root.querySelector('[data-company-setting="audioVolume"]'), 75)
+    setRangeValue(root.querySelector('[data-company-setting="cardLabelTextColor"]'), "#ff3344")
 
     const appRoot = root.querySelector(".kiosk-app")
     const savedSettings = JSON.parse(localStorage.getItem("medical-kiosk-company-detail-settings"))
@@ -510,11 +515,15 @@ describe("createMedicalKioskApp", () => {
     expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-card-title-font-size")).toBe("18px")
     expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-body-font-size")).toBe("22px")
     expect(appRoot?.style.getPropertyValue("--kiosk-title-strip-text-font-size")).toBe("36px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-voice-text-font-size")).toBe("21px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-color")).toBe("#ff3344")
     expect(savedSettings).toEqual({
       titleFontSize: 34,
       cardTitleFontSize: 18,
       detailTextFontSize: 22,
       imageTextFontSize: 36,
+      voiceTextFontSize: 21,
+      cardLabelTextColor: "#ff3344",
       audioVolume: 75
     })
 
@@ -536,30 +545,48 @@ describe("createMedicalKioskApp", () => {
     expect(restoredRoot.querySelector('[data-company-setting="cardTitleFontSize"]')?.value).toBe("18")
     expect(restoredRoot.querySelector('[data-company-setting="detailTextFontSize"]')?.value).toBe("22")
     expect(restoredRoot.querySelector('[data-company-setting="imageTextFontSize"]')?.value).toBe("36")
+    expect(restoredRoot.querySelector('[data-company-setting="voiceTextFontSize"]')?.value).toBe("21")
+    expect(restoredRoot.querySelector('[data-company-setting="cardLabelTextColor"]')?.value).toBe("#ff3344")
     expect(restoredRoot.querySelector('[data-company-setting="audioVolume"]')?.value).toBe("75")
   })
 
-  it("company detail settings migrates valid legacy settings by adding image text size", () => {
-    const legacySettings = {
-      titleFontSize: 34,
-      cardTitleFontSize: 18,
-      detailTextFontSize: 22,
-      audioVolume: 75
+  it("company detail settings migrates valid legacy settings by adding current setting defaults", () => {
+    for (const legacySettings of [
+      {
+        titleFontSize: 34,
+        cardTitleFontSize: 18,
+        detailTextFontSize: 22,
+        audioVolume: 75
+      },
+      {
+        titleFontSize: 34,
+        cardTitleFontSize: 18,
+        detailTextFontSize: 22,
+        imageTextFontSize: 36,
+        audioVolume: 75
+      }
+    ]) {
+      localStorage.setItem("medical-kiosk-company-detail-settings", JSON.stringify(legacySettings))
+
+      const root = mountApp({
+        loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+      })
+
+      const appRoot = root.querySelector(".kiosk-app")
+      const persistedSettings = JSON.parse(localStorage.getItem("medical-kiosk-company-detail-settings"))
+
+      expect(appRoot?.style.getPropertyValue("--kiosk-title-strip-text-font-size")).toBe(
+        `${persistedSettings.imageTextFontSize}px`
+      )
+      expect(appRoot?.style.getPropertyValue("--kiosk-voice-text-font-size")).toBe("15px")
+      expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-color")).toBe("#1d59d8")
+      expect(persistedSettings).toEqual({
+        ...legacySettings,
+        imageTextFontSize: legacySettings.imageTextFontSize ?? 44,
+        voiceTextFontSize: 15,
+        cardLabelTextColor: "#1d59d8"
+      })
     }
-    localStorage.setItem("medical-kiosk-company-detail-settings", JSON.stringify(legacySettings))
-
-    const root = mountApp({
-      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
-    })
-
-    const appRoot = root.querySelector(".kiosk-app")
-    const persistedSettings = JSON.parse(localStorage.getItem("medical-kiosk-company-detail-settings"))
-
-    expect(appRoot?.style.getPropertyValue("--kiosk-title-strip-text-font-size")).toBe("44px")
-    expect(persistedSettings).toEqual({
-      ...legacySettings,
-      imageTextFontSize: 44
-    })
   })
 
   it("company detail settings applies audio volume to the current and next audio controller", async () => {
@@ -595,7 +622,19 @@ describe("createMedicalKioskApp", () => {
   })
 
   it("company detail settings fails fast for invalid saved settings", () => {
-    for (const savedSettings of [{ titleFontSize: 999 }, { unknownSetting: 12 }]) {
+    for (const savedSettings of [
+      { titleFontSize: 999 },
+      { unknownSetting: 12 },
+      {
+        titleFontSize: 34,
+        cardTitleFontSize: 18,
+        detailTextFontSize: 22,
+        imageTextFontSize: 36,
+        voiceTextFontSize: 21,
+        cardLabelTextColor: "blue",
+        audioVolume: 75
+      }
+    ]) {
       localStorage.setItem("medical-kiosk-company-detail-settings", JSON.stringify(savedSettings))
 
       expect(() =>

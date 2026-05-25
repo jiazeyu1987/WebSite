@@ -585,16 +585,24 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator("[data-company-detail-settings-toggle]")).toHaveAttribute("aria-expanded", "false")
   await page.locator("[data-company-detail-settings-toggle]").click()
   await expect(page.locator("[data-company-detail-settings-panel]")).toBeVisible()
-  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(5)
-  for (const setting of ["titleFontSize", "cardTitleFontSize", "detailTextFontSize", "imageTextFontSize"]) {
+  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(6)
+  for (const setting of [
+    "titleFontSize",
+    "cardTitleFontSize",
+    "detailTextFontSize",
+    "imageTextFontSize",
+    "voiceTextFontSize"
+  ]) {
     await expect(page.locator(`[data-company-setting="${setting}"]`)).toHaveAttribute("min", "1")
   }
+  await expect(page.locator('[data-company-setting="cardLabelTextColor"]')).toHaveAttribute("type", "color")
 
   for (const [setting, value] of [
     ["titleFontSize", "34"],
     ["cardTitleFontSize", "19"],
     ["detailTextFontSize", "23"],
     ["imageTextFontSize", "38"],
+    ["voiceTextFontSize", "21"],
     ["audioVolume", "45"]
   ]) {
     await page.locator(`[data-company-setting="${setting}"]`).evaluate(
@@ -605,19 +613,25 @@ test("company detail settings sliders update font sizes and narration volume", a
       value
     )
   }
+  await page.locator('[data-company-setting="cardLabelTextColor"]').evaluate((node) => {
+    node.value = "#ff3344"
+    node.dispatchEvent(new Event("input", { bubbles: true }))
+  })
 
   const sizes = await page.evaluate(() => ({
     title: window.getComputedStyle(document.querySelector("[data-company-detail-title]")).fontSize,
     cardTitle: window.getComputedStyle(document.querySelector("[data-company-detail-field] dt")).fontSize,
     detailText: window.getComputedStyle(document.querySelector("[data-company-detail-field] dd")).fontSize,
-    imageText: window.getComputedStyle(document.querySelector("[data-active-category-title]")).fontSize
+    imageText: window.getComputedStyle(document.querySelector("[data-active-category-title]")).fontSize,
+    voiceText: window.getComputedStyle(document.querySelector("[data-voice-copy]")).fontSize
   }))
 
   expect(sizes).toEqual({
     title: "34px",
     cardTitle: "19px",
     detailText: "23px",
-    imageText: "38px"
+    imageText: "38px",
+    voiceText: "21px"
   })
 
   await page.locator("[data-company-detail-playback-button]").click()
@@ -625,6 +639,16 @@ test("company detail settings sliders update font sizes and narration volume", a
   const currentVolume = await page.evaluate(() => window.__kioskAudioInstances.at(-1)?.volume)
 
   expect(currentVolume).toBeCloseTo(0.45)
+
+  await page.locator("[data-company-back]").click()
+  await page.locator('[data-shift-category="1"]').click()
+
+  const cardLabelColor = await page
+    .locator("[data-product-card-label]")
+    .first()
+    .evaluate((node) => window.getComputedStyle(node).color)
+
+  expect(cardLabelColor).toBe("rgb(255, 51, 68)")
 
   await page.reload()
   await page.locator("[data-home-company-entry-card]").click()
@@ -634,6 +658,8 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator('[data-company-setting="cardTitleFontSize"]')).toHaveValue("19")
   await expect(page.locator('[data-company-setting="detailTextFontSize"]')).toHaveValue("23")
   await expect(page.locator('[data-company-setting="imageTextFontSize"]')).toHaveValue("38")
+  await expect(page.locator('[data-company-setting="voiceTextFontSize"]')).toHaveValue("21")
+  await expect(page.locator('[data-company-setting="cardLabelTextColor"]')).toHaveValue("#ff3344")
   await expect(page.locator('[data-company-setting="audioVolume"]')).toHaveValue("45")
 })
 

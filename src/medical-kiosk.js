@@ -36,6 +36,18 @@ const COMPANY_DETAIL_SETTING_DEFINITIONS = {
     cssVariable: "--kiosk-title-strip-text-font-size",
     unit: "px"
   },
+  voiceTextFontSize: {
+    min: 1,
+    max: 36,
+    defaultValue: 15,
+    cssVariable: "--kiosk-voice-text-font-size",
+    unit: "px"
+  },
+  cardLabelTextColor: {
+    defaultValue: "#1d59d8",
+    cssVariable: "--kiosk-product-card-label-color",
+    unit: "color"
+  },
   audioVolume: {
     min: 0,
     max: 100,
@@ -45,10 +57,13 @@ const COMPANY_DETAIL_SETTING_DEFINITIONS = {
 }
 
 const COMPANY_DETAIL_SETTING_KEYS = Object.keys(COMPANY_DETAIL_SETTING_DEFINITIONS)
-const COMPANY_DETAIL_TEXT_SETTING_KEYS = COMPANY_DETAIL_SETTING_KEYS.filter(
-  (key) => COMPANY_DETAIL_SETTING_DEFINITIONS[key].unit === "px"
+const COMPANY_DETAIL_STYLE_SETTING_KEYS = COMPANY_DETAIL_SETTING_KEYS.filter(
+  (key) => Boolean(COMPANY_DETAIL_SETTING_DEFINITIONS[key].cssVariable)
 )
-const LEGACY_COMPANY_DETAIL_SETTING_KEYS = COMPANY_DETAIL_SETTING_KEYS.filter((key) => key !== "imageTextFontSize")
+const LEGACY_COMPANY_DETAIL_SETTING_SCHEMAS = [
+  ["titleFontSize", "cardTitleFontSize", "detailTextFontSize", "audioVolume"],
+  ["titleFontSize", "cardTitleFontSize", "detailTextFontSize", "imageTextFontSize", "audioVolume"]
+]
 
 const SHOWROOM_TITLE_ICON_BY_HALL_CODE = {
   cardiology: "/kiosk-hall-icons/cardiology.svg",
@@ -86,6 +101,8 @@ const KIOSK_COPY = {
     companyDetailCardTitleFontSizeLabel: "卡片标题文字大小",
     companyDetailBodyFontSizeLabel: "详情文字大小",
     companyDetailImageTextFontSizeLabel: "图片文字大小",
+    companyDetailVoiceTextFontSizeLabel: "讲解栏文字大小",
+    companyDetailCardLabelColorLabel: "产品文字颜色",
     companyDetailAudioVolumeLabel: "语音音量",
     voiceTitle: "公开讲解",
     voiceMuteLabel: "静音",
@@ -135,6 +152,8 @@ const KIOSK_COPY = {
     companyDetailCardTitleFontSizeLabel: "Card title text size",
     companyDetailBodyFontSizeLabel: "Detail text size",
     companyDetailImageTextFontSizeLabel: "Image text size",
+    companyDetailVoiceTextFontSizeLabel: "Narration text size",
+    companyDetailCardLabelColorLabel: "Product text color",
     companyDetailAudioVolumeLabel: "Narration volume",
     voiceTitle: "Public narration",
     voiceMuteLabel: "Mute audio",
@@ -186,6 +205,14 @@ const parseCompanyDetailSettingValue = (key, value) => {
     throw new Error(`KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: unknown setting ${key}.`)
   }
 
+  if (definition.unit === "color") {
+    if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) {
+      throw new Error(`KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: ${key} must be a hex color.`)
+    }
+
+    return value.toLowerCase()
+  }
+
   const numberValue = Number(value)
 
   if (!Number.isInteger(numberValue) || numberValue < definition.min || numberValue > definition.max) {
@@ -211,18 +238,19 @@ const normalizeCompanyDetailSettings = (value) => {
   const normalizedValue = { ...value }
   const missingKeys = COMPANY_DETAIL_SETTING_KEYS.filter((key) => !(key in normalizedValue))
 
-  if (missingKeys.length === 1 && missingKeys[0] === "imageTextFontSize") {
-    const legacyKeys = Object.keys(normalizedValue)
-    const isLegacySettings = legacyKeys.length === LEGACY_COMPANY_DETAIL_SETTING_KEYS.length &&
-      LEGACY_COMPANY_DETAIL_SETTING_KEYS.every((key) => key in normalizedValue)
+  if (missingKeys.length > 0) {
+    const savedKeys = Object.keys(normalizedValue)
+    const legacySchema = LEGACY_COMPANY_DETAIL_SETTING_SCHEMAS.find(
+      (schema) => savedKeys.length === schema.length && schema.every((key) => key in normalizedValue)
+    )
 
-    if (!isLegacySettings) {
+    if (!legacySchema) {
       throw new Error("KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: saved detail settings do not match a supported legacy schema.")
     }
 
-    normalizedValue.imageTextFontSize = COMPANY_DETAIL_SETTING_DEFINITIONS.imageTextFontSize.defaultValue
-  } else if (missingKeys.length > 0) {
-    throw new Error(`KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: missing setting ${missingKeys[0]}.`)
+    for (const key of missingKeys) {
+      normalizedValue[key] = COMPANY_DETAIL_SETTING_DEFINITIONS[key].defaultValue
+    }
   }
 
   return Object.fromEntries(
@@ -263,9 +291,10 @@ const persistCompanyDetailSettings = (storage, settings) => {
 }
 
 const createCompanyDetailSettingsStyle = (settings) =>
-  COMPANY_DETAIL_TEXT_SETTING_KEYS.map((key) => {
+  COMPANY_DETAIL_STYLE_SETTING_KEYS.map((key) => {
     const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
-    return `${definition.cssVariable}: ${parseCompanyDetailSettingValue(key, settings[key])}${definition.unit};`
+    const value = parseCompanyDetailSettingValue(key, settings[key])
+    return `${definition.cssVariable}: ${value}${definition.unit === "px" ? definition.unit : ""};`
   }).join(" ")
 
 const getCompanyName = (company, language) => (isEnglish(language) ? company.nameEn : company.name)
@@ -467,6 +496,14 @@ const getCompanyDetailSettingLabel = (copy, key) => {
     return copy.companyDetailImageTextFontSizeLabel
   }
 
+  if (key === "voiceTextFontSize") {
+    return copy.companyDetailVoiceTextFontSizeLabel
+  }
+
+  if (key === "cardLabelTextColor") {
+    return copy.companyDetailCardLabelColorLabel
+  }
+
   if (key === "audioVolume") {
     return copy.companyDetailAudioVolumeLabel
   }
@@ -478,21 +515,28 @@ const createCompanyDetailSettingMarkup = (copy, settings, key) => {
   const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
   const value = parseCompanyDetailSettingValue(key, settings[key])
   const label = getCompanyDetailSettingLabel(copy, key)
+  const inputType = definition.unit === "color" ? "color" : "range"
+  const rangeAttributes =
+    definition.unit === "color"
+      ? "data-company-setting-color"
+      : `
+        min="${definition.min}"
+        max="${definition.max}"
+        step="1"
+        data-company-setting-slider
+      `
 
   return `
     <label class="kiosk-company-detail__setting">
       <span class="kiosk-company-detail__setting-label">
         <span>${label}</span>
-        <output data-company-setting-value="${key}">${value}${definition.unit}</output>
+        <output data-company-setting-value="${key}">${value}${definition.unit === "color" ? "" : definition.unit}</output>
       </span>
       <input
-        class="kiosk-company-detail__setting-slider"
-        type="range"
-        min="${definition.min}"
-        max="${definition.max}"
-        step="1"
+        class="kiosk-company-detail__setting-slider${definition.unit === "color" ? " kiosk-company-detail__setting-color" : ""}"
+        type="${inputType}"
         value="${value}"
-        data-company-setting-slider
+        ${rangeAttributes}
         data-company-setting="${key}"
         aria-label="${label}"
       />
@@ -1002,10 +1046,10 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
-    for (const key of COMPANY_DETAIL_TEXT_SETTING_KEYS) {
+    for (const key of COMPANY_DETAIL_STYLE_SETTING_KEYS) {
       const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
       const value = parseCompanyDetailSettingValue(key, state.companyDetailSettings[key])
-      appRoot.style.setProperty(definition.cssVariable, `${value}${definition.unit}`)
+      appRoot.style.setProperty(definition.cssVariable, `${value}${definition.unit === "px" ? definition.unit : ""}`)
     }
   }
 
@@ -1016,7 +1060,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       const output = root.querySelector(`[data-company-setting-value="${key}"]`)
 
       if (output instanceof HTMLElement) {
-        output.textContent = `${value}${definition.unit}`
+        output.textContent = `${value}${definition.unit === "color" ? "" : definition.unit}`
       }
     }
   }
@@ -1711,7 +1755,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
   root.addEventListener("input", (event) => {
     const target = event.target instanceof Element ? event.target : null
-    const input = target?.closest("[data-company-setting-slider]")
+    const input = target?.closest("[data-company-setting-slider], [data-company-setting-color]")
     const InputElement = root.ownerDocument?.defaultView?.HTMLInputElement
 
     if (!InputElement || !(input instanceof InputElement)) {
