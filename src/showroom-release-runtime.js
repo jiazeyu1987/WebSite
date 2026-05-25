@@ -20,10 +20,11 @@ import {
 } from "./showroom-api.js"
 
 const RELEASE_DB_NAME = "showroom-release-delivery-v1"
-const RELEASE_DB_VERSION = 1
+const RELEASE_DB_VERSION = 2
 const RELEASE_META_STORE = "meta"
 const RELEASE_RECORD_STORE = "releases"
 const RELEASE_DOCUMENT_STORE = "documents"
+const RELEASE_ASSET_STORE = "assets"
 const RELEASE_CACHE_NAME = "showroom-release-assets-v1"
 
 const ACTIVE_RELEASE_META_KEY = "active-release-id"
@@ -57,6 +58,8 @@ const ensureStorageSupport = (storage) => {
 const toDocumentKey = (releaseId, documentId) => `${releaseId}::${documentId}`
 
 const fromDocumentRecord = (record) => record?.document ?? null
+
+const toAssetKey = (assetId, contentHash) => `${assetId}::${contentHash}`
 
 const requestToPromise = (request) =>
   new Promise((resolve, reject) => {
@@ -95,6 +98,10 @@ const openReleaseDatabase = () =>
         const store = database.createObjectStore(RELEASE_DOCUMENT_STORE, { keyPath: "key" })
         store.createIndex("byReleaseId", "releaseId", { unique: false })
       }
+
+      if (!database.objectStoreNames.contains(RELEASE_ASSET_STORE)) {
+        database.createObjectStore(RELEASE_ASSET_STORE, { keyPath: "key" })
+      }
     })
 
     request.addEventListener("success", () => resolve(request.result))
@@ -106,12 +113,13 @@ const createBrowserReleaseStorage = ({
   createObjectUrl = (blob) => URL.createObjectURL(blob),
   revokeObjectUrl = (url) => URL.revokeObjectURL(url)
 } = {}) => {
-  if (!globalThis.indexedDB || !globalThis.caches || !globalThis.crypto?.subtle) {
+  if (!globalThis.indexedDB) {
     return null
   }
 
   let databasePromise = null
   const resolvedAssetUrls = new Set()
+  const hasCacheStorage = Boolean(globalThis.caches?.open)
 
   const getDatabase = () => {
     databasePromise ??= openReleaseDatabase()
@@ -134,7 +142,12 @@ const createBrowserReleaseStorage = ({
     return result
   }
 
-  const getCache = async () => globalThis.caches.open(RELEASE_CACHE_NAME)
+  const getCache = async () => (hasCacheStorage ? globalThis.caches.open(RELEASE_CACHE_NAME) : null)
+
+  const getAssetRecord = async (assetId, contentHash) =>
+    runReadonly([RELEASE_ASSET_STORE], async (transaction) =>
+      requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).get(toAssetKey(assetId, contentHash)))
+    )
 
   return {
     type: "browser",
@@ -207,23 +220,48 @@ const createBrowserReleaseStorage = ({
     },
     async hasAsset(assetId, contentHash) {
       const cache = await getCache()
-      return Boolean(await cache.match(buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl })))
+      if (cache) {
+        return Boolean(await cache.match(buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl })))
+      }
+      return Boolean(await getAssetRecord(assetId, contentHash))
     },
     async putAsset(asset, bytes) {
       const cache = await getCache()
-      const url = buildReleaseAssetUrl(asset.assetId, asset.contentHash, { assetBaseUrl })
-      await cache.put(
-        url,
-        new Response(bytes.slice(0), {
-          headers: {
-            "Content-Type": asset.mimeType
-          }
-        })
+      if (cache) {
+        const url = buildReleaseAssetUrl(asset.assetId, asset.contentHash, { assetBaseUrl })
+        await cache.put(
+          url,
+          new Response(bytes.slice(0), {
+            headers: {
+              "Content-Type": asset.mimeType
+            }
+          })
+        )
+        return
+      }
+
+      await runReadwrite([RELEASE_ASSET_STORE], async (transaction) =>
+        requestToPromise(
+          transaction.objectStore(RELEASE_ASSET_STORE).put({
+            key: toAssetKey(asset.assetId, asset.contentHash),
+            assetId: asset.assetId,
+            contentHash: asset.contentHash,
+            mimeType: asset.mimeType,
+            bytes: bytes.slice(0)
+          })
+        )
       )
     },
     async deleteAsset(assetId, contentHash) {
       const cache = await getCache()
-      await cache.delete(buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl }))
+      if (cache) {
+        await cache.delete(buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl }))
+        return
+      }
+
+      await runReadwrite([RELEASE_ASSET_STORE], async (transaction) =>
+        requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).delete(toAssetKey(assetId, contentHash)))
+      )
     },
     async resolveAssetUrl(assetId, contentHash, mode = "network") {
       const networkUrl = buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl })
@@ -233,15 +271,29 @@ const createBrowserReleaseStorage = ({
       }
 
       const cache = await getCache()
-      const response = await cache.match(networkUrl)
-      if (!response) {
+      if (cache) {
+        const response = await cache.match(networkUrl)
+        if (!response) {
+          throw createRuntimeError(
+            "SHOWROOM_RELEASE_BROKEN",
+            `SHOWROOM_RELEASE_BROKEN: cached asset ${assetId}@${contentHash} is missing.`
+          )
+        }
+
+        const url = createObjectUrl(await response.blob())
+        resolvedAssetUrls.add(url)
+        return url
+      }
+
+      const record = await getAssetRecord(assetId, contentHash)
+      if (!record) {
         throw createRuntimeError(
           "SHOWROOM_RELEASE_BROKEN",
           `SHOWROOM_RELEASE_BROKEN: cached asset ${assetId}@${contentHash} is missing.`
         )
       }
 
-      const url = createObjectUrl(await response.blob())
+      const url = createObjectUrl(new Blob([record.bytes], { type: record.mimeType }))
       resolvedAssetUrls.add(url)
       return url
     },
@@ -689,12 +741,18 @@ export const createShowroomReleaseRuntime = ({
     }
   }
 
-  const pruneExpiredTransientReleases = async () => {
+  const pruneTransientReleases = async ({ expiredOnly = true, activeReleaseId = "" } = {}) => {
     const releases = await listManagedReleases()
     const expireBefore = now() - stagingTtlHours * 60 * 60 * 1000
     const toDelete = releases
       .filter((release) => release.state === "staging" || release.state === "failed")
-      .filter((release) => Date.parse(release.installedAt ?? release.failureAt ?? release.publishedAt ?? 0) < expireBefore)
+      .filter((release) => release.releaseId !== activeReleaseId)
+      .filter((release) => {
+        if (!expiredOnly) {
+          return true
+        }
+        return Date.parse(release.installedAt ?? release.failureAt ?? release.publishedAt ?? 0) < expireBefore
+      })
       .map((release) => release.releaseId)
 
     for (const releaseId of toDelete) {
@@ -756,7 +814,7 @@ export const createShowroomReleaseRuntime = ({
   }
 
   const ensureQuotaForInstall = async (requiredBytes, activeReleaseId) => {
-    await pruneExpiredTransientReleases()
+    await pruneTransientReleases({ expiredOnly: false, activeReleaseId })
     await enforceRetentionLimits()
 
     if ((await getManagedBytes()) + requiredBytes <= maxLocalCacheBytes) {

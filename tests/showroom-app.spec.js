@@ -208,6 +208,26 @@ test("keeps the kiosk homepage on root and renders the bilingual showroom compan
   await expect(page.locator("[data-company-entry-card]")).toContainText("Yingtai Medical")
 })
 
+test("renders the release app without WebCrypto or Cache API on non-secure HTTP origins", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "crypto", {
+      configurable: true,
+      value: {}
+    })
+    Object.defineProperty(window, "caches", {
+      configurable: true,
+      value: undefined
+    })
+  })
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
+
+  await page.goto("/")
+  await expect(page.locator('[data-reference-layout="medical-kiosk"]')).toBeVisible()
+
+  await page.goto("/showroom")
+  await expect(page.locator("[data-showroom-app]")).toBeVisible()
+})
+
 test("mobile showroom landing uses wide controls for language switch and company entry", async ({ page }) => {
   await registerReleaseRoutes(page, createWebsiteConfigPayload())
 

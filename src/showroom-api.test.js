@@ -504,6 +504,41 @@ describe("createShowroomReleaseRuntime", () => {
     })
   })
 
+  it("clears non-active failed install remnants before the quota precheck", async () => {
+    const storage = createMemoryReleaseStorage()
+    const failedFixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "failed" }),
+      releaseId: "20260525T010000Z-failed"
+    })
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "B" }),
+      releaseId: "20260525T020000Z-b2"
+    })
+    await storage.putRelease({
+      ...failedFixture.probe,
+      manifest: failedFixture.manifest,
+      manifestBytes: JSON.stringify(failedFixture.manifest).length,
+      state: "staging",
+      installedAt: "2026-05-25T01:00:00Z",
+      lastVerifiedAt: "",
+      failureAt: "",
+      failureCode: "",
+      failedStep: ""
+    })
+
+    const runtime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage,
+      maxLocalCacheBytes: fixture.probe.installBytes + 1
+    })
+
+    await runtime.start()
+
+    const installedState = await runtime.inspectInstalledState()
+    expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(installedState.releases.map((release) => release.releaseId)).toEqual([fixture.probe.releaseId])
+  })
+
   it("retains at most two verified releases and preserves shared asset hashes during GC", async () => {
     const storage = createMemoryReleaseStorage()
     const fixtureA = await createMockShowroomReleaseFixture({
