@@ -48,6 +48,7 @@ const COMPANY_DETAIL_SETTING_KEYS = Object.keys(COMPANY_DETAIL_SETTING_DEFINITIO
 const COMPANY_DETAIL_TEXT_SETTING_KEYS = COMPANY_DETAIL_SETTING_KEYS.filter(
   (key) => COMPANY_DETAIL_SETTING_DEFINITIONS[key].unit === "px"
 )
+const LEGACY_COMPANY_DETAIL_SETTING_KEYS = COMPANY_DETAIL_SETTING_KEYS.filter((key) => key !== "imageTextFontSize")
 
 const SHOWROOM_TITLE_ICON_BY_HALL_CODE = {
   cardiology: "/kiosk-hall-icons/cardiology.svg",
@@ -207,8 +208,25 @@ const normalizeCompanyDetailSettings = (value) => {
     }
   }
 
+  const normalizedValue = { ...value }
+  const missingKeys = COMPANY_DETAIL_SETTING_KEYS.filter((key) => !(key in normalizedValue))
+
+  if (missingKeys.length === 1 && missingKeys[0] === "imageTextFontSize") {
+    const legacyKeys = Object.keys(normalizedValue)
+    const isLegacySettings = legacyKeys.length === LEGACY_COMPANY_DETAIL_SETTING_KEYS.length &&
+      LEGACY_COMPANY_DETAIL_SETTING_KEYS.every((key) => key in normalizedValue)
+
+    if (!isLegacySettings) {
+      throw new Error("KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: saved detail settings do not match a supported legacy schema.")
+    }
+
+    normalizedValue.imageTextFontSize = COMPANY_DETAIL_SETTING_DEFINITIONS.imageTextFontSize.defaultValue
+  } else if (missingKeys.length > 0) {
+    throw new Error(`KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: missing setting ${missingKeys[0]}.`)
+  }
+
   return Object.fromEntries(
-    COMPANY_DETAIL_SETTING_KEYS.map((key) => [key, parseCompanyDetailSettingValue(key, value[key])])
+    COMPANY_DETAIL_SETTING_KEYS.map((key) => [key, parseCompanyDetailSettingValue(key, normalizedValue[key])])
   )
 }
 
@@ -222,7 +240,14 @@ const readPersistedCompanyDetailSettings = (storage) => {
   }
 
   try {
-    return normalizeCompanyDetailSettings(JSON.parse(rawValue))
+    const savedSettings = JSON.parse(rawValue)
+    const normalizedSettings = normalizeCompanyDetailSettings(savedSettings)
+
+    if (JSON.stringify(savedSettings) !== JSON.stringify(normalizedSettings)) {
+      persistCompanyDetailSettings(storage, normalizedSettings)
+    }
+
+    return normalizedSettings
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("KIOSK_COMPANY_DETAIL_SETTINGS_INVALID")) {
       throw error

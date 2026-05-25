@@ -539,6 +539,29 @@ describe("createMedicalKioskApp", () => {
     expect(restoredRoot.querySelector('[data-company-setting="audioVolume"]')?.value).toBe("75")
   })
 
+  it("company detail settings migrates valid legacy settings by adding image text size", () => {
+    const legacySettings = {
+      titleFontSize: 34,
+      cardTitleFontSize: 18,
+      detailTextFontSize: 22,
+      audioVolume: 75
+    }
+    localStorage.setItem("medical-kiosk-company-detail-settings", JSON.stringify(legacySettings))
+
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+
+    const appRoot = root.querySelector(".kiosk-app")
+    const persistedSettings = JSON.parse(localStorage.getItem("medical-kiosk-company-detail-settings"))
+
+    expect(appRoot?.style.getPropertyValue("--kiosk-title-strip-text-font-size")).toBe("44px")
+    expect(persistedSettings).toEqual({
+      ...legacySettings,
+      imageTextFontSize: 44
+    })
+  })
+
   it("company detail settings applies audio volume to the current and next audio controller", async () => {
     const audioFactory = createAudioFactoryStub()
     const root = mountApp({
