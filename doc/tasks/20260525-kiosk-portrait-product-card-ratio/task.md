@@ -84,7 +84,7 @@
   - 已完成图片铺满 CSS 最小实现：产品图片覆盖卡片内容区并使用 `object-fit: cover`。
   - 已完成 bug regression evidence 校验。
   - 已重新发布包含图片 cover 行为的当前构建到测试服，并通过真实路径验证。
-  - 已完成 closeout 预览，结果为 blocked `<none>`。
+  - 已完成 closeout 预览，结果为 delete `<none>`、blocked `<none>`、warnings `<none>`。
 - 阻塞与影响：
   - 暂无阻塞。
 
