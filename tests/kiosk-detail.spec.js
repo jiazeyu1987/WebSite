@@ -74,6 +74,24 @@ const createWebsiteConfigPayload = () => ({
   ]
 })
 
+test("opens a kiosk product detail page in Chinese with the license holder field", async ({ page }) => {
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/")
+
+  await expect(page.locator('[data-reference-layout="medical-kiosk"]')).toBeVisible()
+  await page.locator('[data-shift-category="1"]').click()
+  await page.locator("[data-product-card]").first().click()
+
+  await expect(page.locator("[data-product-detail-id]")).toBeVisible()
+  await expect(page.locator("[data-product-description-title]")).toContainText("产品详细信息")
+  await expect(page.locator("[data-product-description-panel]")).toContainText("持证人")
+  await expect(page.locator("[data-product-description-panel]")).toContainText("瑛泰医疗")
+  await expect(page.locator("[data-product-description-panel]")).not.toContainText("产品归属/类型")
+  await expect(page.locator("[data-product-description-panel]")).not.toContainText("盈泰产品")
+})
+
 test("opens a kiosk product detail page in English, keeps one voice-header toggle button, and persists the language choice", async ({ page }) => {
   await page.addInitScript(() => {
     const audioMetrics = {

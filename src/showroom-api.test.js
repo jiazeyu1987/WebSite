@@ -455,6 +455,40 @@ describe("createShowroomReleaseRuntime", () => {
     expect((await offlineRuntime.inspectInstalledState()).activeReleaseId).toBe(fixture.probe.releaseId)
   })
 
+  it("normalizes old product owner fields from an already installed release document", async () => {
+    const storage = createMemoryReleaseStorage()
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+
+    await createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    }).start()
+    await storage.putDocument(fixture.probe.releaseId, fixture.documents.get("product-detail-240"))
+
+    const offlineRuntime = createShowroomReleaseRuntime({
+      fetchImpl: createFixtureFetch(fixture, { failCurrent: true }),
+      storage
+    })
+
+    let bootConfig = null
+    await offlineRuntime.start({
+      onActiveConfig: (payload) => {
+        bootConfig = payload.config
+      }
+    })
+
+    const ownerField = bootConfig.showrooms[0].products[0].bilingualPublicFields[2]
+    expect(ownerField).toEqual({
+      fieldCode: "product_owner_type",
+      labelZh: "持证人",
+      labelEn: "License Holder",
+      valueZh: "瑛泰医疗",
+      valueEn: "Yingtai Medical"
+    })
+  })
+
   it("fails fast on the first install when the configured local quota cannot fit the full release", async () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })

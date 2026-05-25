@@ -516,7 +516,12 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
         subtitleEn: detail.subtitleEn,
         audioZh: await resolveAssetUrl(detail.audioZh, assetUrlResolver),
         audioEn: await resolveAssetUrl(detail.audioEn, assetUrlResolver),
-        bilingualPublicFields: detail.bilingualPublicFields
+        bilingualPublicFields: requireArray(
+          detail.bilingualPublicFields,
+          `${product.detailDocumentId}.bilingualPublicFields`
+        ).map((field, fieldIndex) =>
+          mapProductBilingualPublicField(field, `${product.detailDocumentId}.bilingualPublicFields[${fieldIndex}]`)
+        )
       })
     }
 
