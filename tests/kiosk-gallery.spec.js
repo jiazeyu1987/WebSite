@@ -308,29 +308,53 @@ test("mobile title strip hides swipe guidance and slot progress", async ({ page 
   await expect(swipeProgress).toHaveCount(0)
 })
 
-test("mobile non-home gallery restores four rectangular product cards and still opens detail", async ({ page }) => {
+test("portrait non-home gallery keeps landscape card ratio and still opens detail", async ({ page }) => {
   await registerReleaseRoutes(page, createApiPayload())
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto("/")
-
-  await page.locator('[data-shift-category="1"]').click()
-
-  const mobileGalleryMetrics = await page.evaluate(() => {
-    const gridNode = document.querySelector(".kiosk-gallery__grid")
-    const firstCardNode = document.querySelector("[data-product-card]")
-    const gridColumns = gridNode ? getComputedStyle(gridNode).gridTemplateColumns.split(" ").filter(Boolean).length : 0
-    const rect = firstCardNode?.getBoundingClientRect()
-
-    return {
-      gridColumns,
-      width: rect?.width ?? 0,
-      height: rect?.height ?? 0
-    }
+  await page.addInitScript(() => {
+    window.localStorage.clear()
   })
 
-  expect(mobileGalleryMetrics.gridColumns).toBe(4)
-  expect(Math.abs(mobileGalleryMetrics.width - mobileGalleryMetrics.height)).toBeGreaterThanOrEqual(12)
+  for (const viewportCase of [
+    { width: 390, height: 844, expectedColumns: 2 },
+    { width: 768, height: 1024, expectedColumns: 3 }
+  ]) {
+    await page.setViewportSize({ width: viewportCase.width, height: viewportCase.height })
+    await page.goto("/")
+    await page.locator('[data-shift-category="1"]').click()
+
+    const portraitGalleryMetrics = await page.evaluate(() => {
+      const gridNode = document.querySelector(".kiosk-gallery__grid")
+      const firstCardNode = document.querySelector("[data-product-card]")
+      const firstImageNode = firstCardNode?.querySelector(".kiosk-card__image")
+      const gridColumns = gridNode ? getComputedStyle(gridNode).gridTemplateColumns.split(" ").filter(Boolean).length : 0
+      const cardRect = firstCardNode?.getBoundingClientRect()
+      const imageRect = firstImageNode?.getBoundingClientRect()
+      const width = cardRect?.width ?? 0
+      const height = cardRect?.height ?? 0
+      const contentWidth = firstCardNode?.clientWidth ?? 0
+      const contentHeight = firstCardNode?.clientHeight ?? 0
+
+      return {
+        gridColumns,
+        width,
+        height,
+        contentWidth,
+        contentHeight,
+        ratio: height > 0 ? width / height : 0,
+        imageWidth: imageRect?.width ?? 0,
+        imageHeight: imageRect?.height ?? 0,
+        imageObjectFit: firstImageNode ? getComputedStyle(firstImageNode).objectFit : ""
+      }
+    })
+
+    expect(portraitGalleryMetrics.gridColumns).toBe(viewportCase.expectedColumns)
+    expect(portraitGalleryMetrics.width).toBeGreaterThan(0)
+    expect(portraitGalleryMetrics.height).toBeGreaterThan(0)
+    expect(portraitGalleryMetrics.ratio).toBeCloseTo(16 / 9, 1)
+    expect(portraitGalleryMetrics.imageWidth).toBeGreaterThanOrEqual(portraitGalleryMetrics.contentWidth - 1)
+    expect(portraitGalleryMetrics.imageHeight).toBeGreaterThanOrEqual(portraitGalleryMetrics.contentHeight - 1)
+    expect(portraitGalleryMetrics.imageObjectFit).toBe("cover")
+  }
 
   await page.locator("[data-product-card]").first().click()
   await expect(page.locator("[data-product-detail-id]")).toBeVisible()

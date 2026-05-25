@@ -11,6 +11,7 @@
   --kiosk-text: #22314d;
   --kiosk-card-shadow: 0 10px 24px rgba(79, 121, 199, 0.08);
   --kiosk-panel-shadow: 0 16px 40px rgba(68, 107, 182, 0.1);
+  --kiosk-product-card-aspect-ratio: 16 / 9;
   font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
 }
 
@@ -716,21 +717,18 @@ body::before {
 }
 
 .kiosk-card__art {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  align-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 8px 10px 44px;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }
 
 .kiosk-card__image {
   display: block;
   width: 100%;
   height: 100%;
-  max-height: 96px;
-  object-fit: contain;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
 }
 
 .kiosk-card__label {
@@ -1536,15 +1534,19 @@ body::before {
   }
 
   .kiosk-gallery__grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(clamp(140px, 42vw, 220px), 1fr));
     grid-template-rows: auto;
+    grid-auto-rows: auto;
     align-content: start;
+    align-items: start;
     height: auto;
     gap: 12px;
   }
 
   .kiosk-card {
-    min-height: 126px;
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: var(--kiosk-product-card-aspect-ratio);
   }
 
   .kiosk-gallery__hero-stage,
@@ -1681,12 +1683,7 @@ body::before {
   }
 
   .kiosk-gallery__grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
-  }
-
-  .kiosk-card {
-    min-height: 108px;
   }
 
   .kiosk-gallery__hero-stage,
