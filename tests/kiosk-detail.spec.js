@@ -106,6 +106,7 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
         this.src = src
         this.currentTime = 0
         this.muted = false
+        this.volume = 1
         audioMetrics.createdSrcs.push(src)
       }
 

@@ -4,7 +4,43 @@ import { resolveCompanyDetailFields } from "./company-detail-fields.js"
 import { createRuntimePlaybackButtonMarkup } from "./runtime-playback-button.js"
 
 const KIOSK_LANGUAGE_STORAGE_KEY = "medical-kiosk-language"
+const KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY = "medical-kiosk-company-detail-settings"
 const KIOSK_LANGUAGES = new Set(["zh", "en"])
+
+const COMPANY_DETAIL_SETTING_DEFINITIONS = {
+  titleFontSize: {
+    min: 20,
+    max: 40,
+    defaultValue: 30,
+    cssVariable: "--kiosk-company-detail-title-font-size",
+    unit: "px"
+  },
+  cardTitleFontSize: {
+    min: 12,
+    max: 24,
+    defaultValue: 13,
+    cssVariable: "--kiosk-company-detail-card-title-font-size",
+    unit: "px"
+  },
+  detailTextFontSize: {
+    min: 14,
+    max: 28,
+    defaultValue: 16,
+    cssVariable: "--kiosk-company-detail-body-font-size",
+    unit: "px"
+  },
+  audioVolume: {
+    min: 0,
+    max: 100,
+    defaultValue: 100,
+    unit: "%"
+  }
+}
+
+const COMPANY_DETAIL_SETTING_KEYS = Object.keys(COMPANY_DETAIL_SETTING_DEFINITIONS)
+const COMPANY_DETAIL_TEXT_SETTING_KEYS = COMPANY_DETAIL_SETTING_KEYS.filter(
+  (key) => COMPANY_DETAIL_SETTING_DEFINITIONS[key].unit === "px"
+)
 
 const SHOWROOM_TITLE_ICON_BY_HALL_CODE = {
   cardiology: "/kiosk-hall-icons/cardiology.svg",
@@ -36,6 +72,12 @@ const KIOSK_COPY = {
     companyDetailNarrationTitle: "语音讲解文案",
     companyDetailEmptyTitle: "暂无公司公开信息",
     companyDetailEmptyBody: "当前公司未发布可展示的公开字段。",
+    companyDetailSettingsLabel: "详情设置",
+    companyDetailSettingsTitle: "公司详情设置",
+    companyDetailTitleFontSizeLabel: "标题文字大小",
+    companyDetailCardTitleFontSizeLabel: "卡片标题文字大小",
+    companyDetailBodyFontSizeLabel: "详情文字大小",
+    companyDetailAudioVolumeLabel: "语音音量",
     voiceTitle: "公开讲解",
     voiceMuteLabel: "静音",
     voiceUnmuteLabel: "开声",
@@ -78,6 +120,12 @@ const KIOSK_COPY = {
     companyDetailNarrationTitle: "Narration Script",
     companyDetailEmptyTitle: "No public company information",
     companyDetailEmptyBody: "The current company has not published any public fields.",
+    companyDetailSettingsLabel: "Detail settings",
+    companyDetailSettingsTitle: "Company detail settings",
+    companyDetailTitleFontSizeLabel: "Title text size",
+    companyDetailCardTitleFontSizeLabel: "Card title text size",
+    companyDetailBodyFontSizeLabel: "Detail text size",
+    companyDetailAudioVolumeLabel: "Narration volume",
     voiceTitle: "Public narration",
     voiceMuteLabel: "Mute audio",
     voiceUnmuteLabel: "Unmute audio",
@@ -109,6 +157,82 @@ const getUiCopy = (language) => KIOSK_COPY[language] ?? KIOSK_COPY.zh
 
 const readPersistedLanguage = (storage) => resolveLanguage(storage?.getItem(KIOSK_LANGUAGE_STORAGE_KEY) ?? "zh")
 const persistLanguage = (storage, language) => storage?.setItem(KIOSK_LANGUAGE_STORAGE_KEY, language)
+
+const getDefaultCompanyDetailSettings = () =>
+  Object.fromEntries(
+    COMPANY_DETAIL_SETTING_KEYS.map((key) => [key, COMPANY_DETAIL_SETTING_DEFINITIONS[key].defaultValue])
+  )
+
+const assertCompanyDetailSettingsStorage = (storage) => {
+  if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
+    throw new Error("KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_UNAVAILABLE: localStorage is required for detail settings.")
+  }
+}
+
+const parseCompanyDetailSettingValue = (key, value) => {
+  const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
+
+  if (!definition) {
+    throw new Error(`KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: unknown setting ${key}.`)
+  }
+
+  const numberValue = Number(value)
+
+  if (!Number.isInteger(numberValue) || numberValue < definition.min || numberValue > definition.max) {
+    throw new Error(
+      `KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: ${key} must be an integer from ${definition.min} to ${definition.max}.`
+    )
+  }
+
+  return numberValue
+}
+
+const normalizeCompanyDetailSettings = (value) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: saved detail settings must be an object.")
+  }
+
+  for (const key of Object.keys(value)) {
+    if (!COMPANY_DETAIL_SETTING_DEFINITIONS[key]) {
+      throw new Error(`KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: unknown setting ${key}.`)
+    }
+  }
+
+  return Object.fromEntries(
+    COMPANY_DETAIL_SETTING_KEYS.map((key) => [key, parseCompanyDetailSettingValue(key, value[key])])
+  )
+}
+
+const readPersistedCompanyDetailSettings = (storage) => {
+  assertCompanyDetailSettingsStorage(storage)
+
+  const rawValue = storage.getItem(KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY)
+
+  if (rawValue === null) {
+    return getDefaultCompanyDetailSettings()
+  }
+
+  try {
+    return normalizeCompanyDetailSettings(JSON.parse(rawValue))
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("KIOSK_COMPANY_DETAIL_SETTINGS_INVALID")) {
+      throw error
+    }
+
+    throw new Error("KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: saved detail settings JSON is invalid.")
+  }
+}
+
+const persistCompanyDetailSettings = (storage, settings) => {
+  assertCompanyDetailSettingsStorage(storage)
+  storage.setItem(KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY, JSON.stringify(normalizeCompanyDetailSettings(settings)))
+}
+
+const createCompanyDetailSettingsStyle = (settings) =>
+  COMPANY_DETAIL_TEXT_SETTING_KEYS.map((key) => {
+    const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
+    return `${definition.cssVariable}: ${parseCompanyDetailSettingValue(key, settings[key])}${definition.unit};`
+  }).join(" ")
 
 const getCompanyName = (company, language) => (isEnglish(language) ? company.nameEn : company.name)
 const getCompanySubtitle = (company, language) => (isEnglish(language) ? company.subtitleEn : company.subtitleZh)
@@ -214,6 +338,19 @@ const createSpeakerIconMarkup = (isMuted) => {
   `
 }
 
+const createSettingsIconMarkup = () => `
+  <svg class="kiosk-icon-button__icon" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="6" fill="currentColor" />
+    <path
+      d="M24 7v6M24 35v6M11.98 12.6l4.24 4.24M31.78 31.16l4.24 4.24M7 24h6M35 24h6M11.98 35.4l4.24-4.24M31.78 16.84l4.24-4.24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="4"
+      stroke-linecap="round"
+    />
+  </svg>
+`
+
 const createLanguageToggleMarkup = (language) => {
   const copy = getUiCopy(language)
   const nextLanguage = language === "zh" ? "en" : "zh"
@@ -279,6 +416,73 @@ const createCompanyFieldMarkup = (field, index, column) => `
   </div>
 `
 
+const getCompanyDetailSettingLabel = (copy, key) => {
+  if (key === "titleFontSize") {
+    return copy.companyDetailTitleFontSizeLabel
+  }
+
+  if (key === "cardTitleFontSize") {
+    return copy.companyDetailCardTitleFontSizeLabel
+  }
+
+  if (key === "detailTextFontSize") {
+    return copy.companyDetailBodyFontSizeLabel
+  }
+
+  if (key === "audioVolume") {
+    return copy.companyDetailAudioVolumeLabel
+  }
+
+  throw new Error(`KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: unknown setting ${key}.`)
+}
+
+const createCompanyDetailSettingMarkup = (copy, settings, key) => {
+  const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
+  const value = parseCompanyDetailSettingValue(key, settings[key])
+  const label = getCompanyDetailSettingLabel(copy, key)
+
+  return `
+    <label class="kiosk-company-detail__setting">
+      <span class="kiosk-company-detail__setting-label">
+        <span>${label}</span>
+        <output data-company-setting-value="${key}">${value}${definition.unit}</output>
+      </span>
+      <input
+        class="kiosk-company-detail__setting-slider"
+        type="range"
+        min="${definition.min}"
+        max="${definition.max}"
+        step="1"
+        value="${value}"
+        data-company-setting-slider
+        data-company-setting="${key}"
+        aria-label="${label}"
+      />
+    </label>
+  `
+}
+
+const createCompanyDetailSettingsPanelMarkup = (state) => {
+  const copy = getUiCopy(state.language)
+  const hiddenAttribute = state.isCompanyDetailSettingsOpen ? "" : "hidden"
+
+  return `
+    <section
+      class="kiosk-company-detail__settings-panel"
+      id="company-detail-settings-panel"
+      data-company-detail-settings-panel
+      aria-label="${copy.companyDetailSettingsTitle}"
+      ${hiddenAttribute}
+    >
+      <div class="kiosk-company-detail__settings-grid">
+        ${COMPANY_DETAIL_SETTING_KEYS.map((key) =>
+          createCompanyDetailSettingMarkup(copy, state.companyDetailSettings, key)
+        ).join("")}
+      </div>
+    </section>
+  `
+}
+
 const createCompanyDetailMarkup = (company, state) => {
   const copy = getUiCopy(state.language)
   const companyName = getCompanyName(company, state.language)
@@ -289,8 +493,23 @@ const createCompanyDetailMarkup = (company, state) => {
     <section class="kiosk-company-detail" data-company-detail-panel>
       <header class="kiosk-detail__header kiosk-company-detail__headerbar">
         <button class="kiosk-detail__back kiosk-company-detail__back" type="button" data-company-back>${copy.companyDetailBack}</button>
-        <p class="kiosk-detail__state kiosk-company-detail__playback-hint" data-speaking-state>${state.playbackMessage}</p>
+        <h2 class="kiosk-company-detail__title kiosk-company-detail__header-title" data-company-detail-title>${companyName}</h2>
+        <div class="kiosk-company-detail__header-actions">
+          <button
+            class="kiosk-icon-button kiosk-company-detail__settings-toggle"
+            type="button"
+            data-company-detail-settings-toggle
+            aria-expanded="${state.isCompanyDetailSettingsOpen ? "true" : "false"}"
+            aria-controls="company-detail-settings-panel"
+            aria-label="${copy.companyDetailSettingsLabel}"
+            title="${copy.companyDetailSettingsLabel}"
+          >
+            ${createSettingsIconMarkup()}
+          </button>
+          <p class="kiosk-detail__state kiosk-company-detail__playback-hint" data-speaking-state>${state.playbackMessage}</p>
+        </div>
       </header>
+      ${createCompanyDetailSettingsPanelMarkup(state)}
       <div class="kiosk-company-detail__reference-layout" data-company-detail-reference-layout>
         <div class="kiosk-company-detail__reference-column kiosk-company-detail__reference-column--left">
           <article class="kiosk-detail__hero kiosk-company-detail__media-card" data-company-detail-media-card>
@@ -302,7 +521,7 @@ const createCompanyDetailMarkup = (company, state) => {
           <section class="kiosk-detail__description kiosk-company-detail__play-dock" data-company-detail-play-dock>
             <div class="kiosk-company-detail__play-dock-copy" data-company-detail-play-dock-copy hidden>
               <p class="kiosk-detail__eyebrow">${copy.companyDetailEyebrow}</p>
-              <h2 class="kiosk-company-detail__title kiosk-detail__title" data-company-detail-title>${companyName}</h2>
+              <h2 class="kiosk-company-detail__title kiosk-detail__title">${companyName}</h2>
             </div>
             ${createRuntimePlaybackButtonMarkup({
               isPlaying: state.playbackStatus === "playing",
@@ -641,7 +860,12 @@ const createReadyMarkup = (state) => {
 }
 
 const createAppMarkup = (state) => `
-  <div class="kiosk-app" data-load-state="${state.loadState}" data-language-current="${state.language}">
+  <div
+    class="kiosk-app"
+    data-load-state="${state.loadState}"
+    data-language-current="${state.language}"
+    style="${createCompanyDetailSettingsStyle(state.companyDetailSettings)}"
+  >
     ${
       state.loadState === "loading"
         ? createLoadingMarkup(state.language)
@@ -668,6 +892,8 @@ export const createMedicalKioskApp = (root, options = {}) => {
   }
 
   const storage = options.storage ?? root.ownerDocument?.defaultView?.localStorage ?? null
+  const persistedLanguage = readPersistedLanguage(storage)
+  const persistedCompanyDetailSettings = readPersistedCompanyDetailSettings(storage)
   const createAudio = resolveAudioFactory(options)
   const loadWebsiteConfig =
     options.loadWebsiteConfig ??
@@ -695,16 +921,18 @@ export const createMedicalKioskApp = (root, options = {}) => {
     loadState: "loading",
     errorMessage: "",
     config: null,
-    language: readPersistedLanguage(storage),
+    language: persistedLanguage,
     activeHallSlot: 0,
     activeCategoryId: "home",
     screen: "home",
     selectedProductId: null,
+    isCompanyDetailSettingsOpen: false,
+    companyDetailSettings: persistedCompanyDetailSettings,
     isMuted: false,
     isVoicePanelExpanded: false,
     playbackStatus: "idle",
     playbackErrorMessage: "",
-    playbackMessage: getUiCopy(readPersistedLanguage(storage)).voiceIdle,
+    playbackMessage: getUiCopy(persistedLanguage).voiceIdle,
     audioSource: "",
     activeAudio: null,
     runtimeStatus: null
@@ -729,6 +957,62 @@ export const createMedicalKioskApp = (root, options = {}) => {
   const resetPlaybackState = () => {
     state.playbackStatus = "idle"
     state.playbackErrorMessage = ""
+  }
+
+  const applyCompanyDetailSettingsToAppRoot = (appRoot) => {
+    if (!(appRoot instanceof HTMLElement)) {
+      return
+    }
+
+    for (const key of COMPANY_DETAIL_TEXT_SETTING_KEYS) {
+      const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
+      const value = parseCompanyDetailSettingValue(key, state.companyDetailSettings[key])
+      appRoot.style.setProperty(definition.cssVariable, `${value}${definition.unit}`)
+    }
+  }
+
+  const updateCompanyDetailSettingOutputs = () => {
+    for (const key of COMPANY_DETAIL_SETTING_KEYS) {
+      const definition = COMPANY_DETAIL_SETTING_DEFINITIONS[key]
+      const value = parseCompanyDetailSettingValue(key, state.companyDetailSettings[key])
+      const output = root.querySelector(`[data-company-setting-value="${key}"]`)
+
+      if (output instanceof HTMLElement) {
+        output.textContent = `${value}${definition.unit}`
+      }
+    }
+  }
+
+  const applyCompanyDetailSettingsToView = () => {
+    applyCompanyDetailSettingsToAppRoot(root.querySelector(".kiosk-app"))
+    updateCompanyDetailSettingOutputs()
+  }
+
+  const getConfiguredAudioVolume = () =>
+    parseCompanyDetailSettingValue("audioVolume", state.companyDetailSettings.audioVolume) / 100
+
+  const applyAudioVolume = (audio) => {
+    if (!audio || !("volume" in audio)) {
+      throw new Error("KIOSK_AUDIO_VOLUME_UNAVAILABLE: audio controller must expose writable volume.")
+    }
+
+    audio.volume = getConfiguredAudioVolume()
+  }
+
+  const updateCompanyDetailSetting = (key, rawValue) => {
+    const nextValue = parseCompanyDetailSettingValue(key, rawValue)
+
+    state.companyDetailSettings = {
+      ...state.companyDetailSettings,
+      [key]: nextValue
+    }
+
+    persistCompanyDetailSettings(storage, state.companyDetailSettings)
+    applyCompanyDetailSettingsToView()
+
+    if (key === "audioVolume" && state.activeAudio) {
+      applyAudioVolume(state.activeAudio)
+    }
   }
 
 
@@ -813,6 +1097,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     appRoot.setAttribute("data-load-state", state.loadState)
     appRoot.setAttribute("data-language-current", state.language)
+    applyCompanyDetailSettingsToAppRoot(appRoot)
     kioskShell.setAttribute("data-kiosk-screen", readyView.kioskScreen)
 
     if (header) {
@@ -994,6 +1279,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       if ("muted" in state.activeAudio) {
         state.activeAudio.muted = state.isMuted
       }
+      applyAudioVolume(state.activeAudio)
       return state.activeAudio
     }
 
@@ -1012,6 +1298,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       audio.muted = state.isMuted
     }
 
+    applyAudioVolume(audio)
     state.activeAudio = audio
     return audio
   }
@@ -1049,6 +1336,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     state.errorMessage = ""
     state.activeHallSlot = 0
     state.screen = "home"
+    state.isCompanyDetailSettingsOpen = false
     state.isVoicePanelExpanded = false
     state.runtimeStatus = null
     resetInteractiveState()
@@ -1087,6 +1375,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     const totalSlots = state.config.showrooms.length + 1
     state.activeHallSlot = (state.activeHallSlot + delta + totalSlots) % totalSlots
     state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
+    state.isCompanyDetailSettingsOpen = false
     state.isVoicePanelExpanded = false
     resetInteractiveState()
     render()
@@ -1098,6 +1387,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     }
 
     state.isVoicePanelExpanded = false
+    state.isCompanyDetailSettingsOpen = false
     saveBrowseScrollPosition()
     destroyAudio()
     resetPlaybackState()
@@ -1119,6 +1409,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     }
 
     state.isVoicePanelExpanded = false
+    state.isCompanyDetailSettingsOpen = false
     saveBrowseScrollPosition()
     destroyAudio()
     resetPlaybackState()
@@ -1136,6 +1427,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     resetPlaybackState()
     state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
     state.isVoicePanelExpanded = false
+    state.isCompanyDetailSettingsOpen = false
     state.selectedProductId = null
     render()
     restoreBrowseScrollPosition()
@@ -1176,6 +1468,31 @@ export const createMedicalKioskApp = (root, options = {}) => {
     updateDerivedState()
 
     if (syncReadyView({ header: false, screen: false, voice: true })) {
+      return
+    }
+
+    rerenderPreservingBrowseScroll()
+  }
+
+  const toggleCompanyDetailSettings = () => {
+    if (state.screen !== "company") {
+      return
+    }
+
+    state.isCompanyDetailSettingsOpen = !state.isCompanyDetailSettingsOpen
+
+    const toggle = root.querySelector("[data-company-detail-settings-toggle]")
+    const panel = root.querySelector("[data-company-detail-settings-panel]")
+
+    if (toggle instanceof HTMLElement && panel instanceof HTMLElement) {
+      toggle.setAttribute("aria-expanded", state.isCompanyDetailSettingsOpen ? "true" : "false")
+
+      if (state.isCompanyDetailSettingsOpen) {
+        panel.removeAttribute("hidden")
+      } else {
+        panel.setAttribute("hidden", "")
+      }
+
       return
     }
 
@@ -1354,6 +1671,18 @@ export const createMedicalKioskApp = (root, options = {}) => {
     }
   })
 
+  root.addEventListener("input", (event) => {
+    const target = event.target instanceof Element ? event.target : null
+    const input = target?.closest("[data-company-setting-slider]")
+    const InputElement = root.ownerDocument?.defaultView?.HTMLInputElement
+
+    if (!InputElement || !(input instanceof InputElement)) {
+      return
+    }
+
+    updateCompanyDetailSetting(input.dataset.companySetting, input.value)
+  })
+
   root.addEventListener("click", (event) => {
     if (swipeState.suppressClick) {
       swipeState.suppressClick = false
@@ -1395,6 +1724,11 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     if (target.closest("[data-company-back]")) {
       backToGallery()
+      return
+    }
+
+    if (target.closest("[data-company-detail-settings-toggle]")) {
+      toggleCompanyDetailSettings()
       return
     }
 

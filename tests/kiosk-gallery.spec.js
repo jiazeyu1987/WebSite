@@ -542,6 +542,87 @@ test("clicking the home hero opens company detail loaded from IntRuoyi and retur
   await expect(page.locator("[data-home-hero-image]")).toHaveCount(1)
 })
 
+test("company detail settings sliders update font sizes and narration volume", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.sessionStorage.getItem("kiosk-settings-test-storage-ready") !== "true") {
+      window.localStorage.clear()
+      window.sessionStorage.setItem("kiosk-settings-test-storage-ready", "true")
+    }
+    window.__kioskAudioInstances = []
+
+    class MockAudio {
+      constructor(src = "") {
+        this.src = src
+        this.currentTime = 0
+        this.muted = false
+        this.volume = 1
+        window.__kioskAudioInstances.push(this)
+      }
+
+      play() {
+        return Promise.resolve()
+      }
+
+      pause() {}
+    }
+
+    window.Audio = MockAudio
+  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
+
+  await page.setViewportSize({ width: 1920, height: 911 })
+  await page.goto("/")
+  await page.locator("[data-home-company-entry-card]").click()
+
+  await expect(page.locator("[data-company-detail-settings-toggle]")).toBeVisible()
+  await expect(page.locator("[data-company-detail-settings-toggle]")).toHaveAttribute("aria-expanded", "false")
+  await page.locator("[data-company-detail-settings-toggle]").click()
+  await expect(page.locator("[data-company-detail-settings-panel]")).toBeVisible()
+  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(4)
+
+  for (const [setting, value] of [
+    ["titleFontSize", "34"],
+    ["cardTitleFontSize", "19"],
+    ["detailTextFontSize", "23"],
+    ["audioVolume", "45"]
+  ]) {
+    await page.locator(`[data-company-setting="${setting}"]`).evaluate(
+      (node, nextValue) => {
+        node.value = nextValue
+        node.dispatchEvent(new Event("input", { bubbles: true }))
+      },
+      value
+    )
+  }
+
+  const sizes = await page.evaluate(() => ({
+    title: window.getComputedStyle(document.querySelector("[data-company-detail-title]")).fontSize,
+    cardTitle: window.getComputedStyle(document.querySelector("[data-company-detail-field] dt")).fontSize,
+    detailText: window.getComputedStyle(document.querySelector("[data-company-detail-field] dd")).fontSize
+  }))
+
+  expect(sizes).toEqual({
+    title: "34px",
+    cardTitle: "19px",
+    detailText: "23px"
+  })
+
+  await page.locator("[data-company-detail-playback-button]").click()
+
+  const currentVolume = await page.evaluate(() => window.__kioskAudioInstances.at(-1)?.volume)
+
+  expect(currentVolume).toBeCloseTo(0.45)
+
+  await page.reload()
+  await page.locator("[data-home-company-entry-card]").click()
+  await page.locator("[data-company-detail-settings-toggle]").click()
+
+  await expect(page.locator('[data-company-setting="titleFontSize"]')).toHaveValue("34")
+  await expect(page.locator('[data-company-setting="cardTitleFontSize"]')).toHaveValue("19")
+  await expect(page.locator('[data-company-setting="detailTextFontSize"]')).toHaveValue("23")
+  await expect(page.locator('[data-company-setting="audioVolume"]')).toHaveValue("45")
+})
+
 test("desktop dual-column bottom gap keeps the home hero and voice panel above the viewport bottom while the narration scrolls internally", async ({ page }) => {
   await registerReleaseRoutes(
     page,
@@ -627,6 +708,7 @@ test("company detail touch snap keeps the playback dock filled and the company c
         this.src = src
         this.currentTime = 0
         this.muted = false
+        this.volume = 1
       }
 
       play() {
@@ -756,6 +838,7 @@ test("reference polish keeps company detail as left image plus playback and righ
         this.src = src
         this.currentTime = 0
         this.muted = false
+        this.volume = 1
       }
 
       play() {

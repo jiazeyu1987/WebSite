@@ -173,6 +173,7 @@ const createAudioController = (src = "") => {
     src,
     currentTime: 0,
     muted: false,
+    volume: 1,
     play: vi.fn(async () => {
       listeners.get("play")?.forEach((listener) => listener())
     }),
@@ -237,6 +238,11 @@ const createPointerGestureEvent = (type, init = {}) => {
   }
 
   return event
+}
+
+const setRangeValue = (rangeInput, value) => {
+  rangeInput.value = String(value)
+  rangeInput.dispatchEvent(new Event("input", { bubbles: true }))
 }
 
 const mountApp = (options = {}) => {
@@ -444,6 +450,150 @@ describe("createMedicalKioskApp", () => {
 
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Unmute audio")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("data-audio-state")).toBe("muted")
+  })
+
+  it("company detail settings opens a slider panel from the detail header", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const toggle = root.querySelector("[data-company-detail-settings-toggle]")
+
+    expect(toggle).not.toBeNull()
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false")
+    expect(root.querySelector("[data-company-detail-settings-panel]")?.hasAttribute("hidden")).toBe(true)
+
+    toggle?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const panel = root.querySelector("[data-company-detail-settings-panel]")
+    const sliders = root.querySelectorAll("[data-company-setting-slider]")
+
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true")
+    expect(panel).not.toBeNull()
+    expect(panel?.hasAttribute("hidden")).toBe(false)
+    expect(sliders).toHaveLength(4)
+    expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="cardTitleFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="detailTextFontSize"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="audioVolume"]')?.getAttribute("type")).toBe("range")
+  })
+
+  it("company detail settings persists text sliders and restores CSS variables", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-company-detail-settings-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    setRangeValue(root.querySelector('[data-company-setting="titleFontSize"]'), 34)
+    setRangeValue(root.querySelector('[data-company-setting="cardTitleFontSize"]'), 18)
+    setRangeValue(root.querySelector('[data-company-setting="detailTextFontSize"]'), 22)
+    setRangeValue(root.querySelector('[data-company-setting="audioVolume"]'), 75)
+
+    const appRoot = root.querySelector(".kiosk-app")
+    const savedSettings = JSON.parse(localStorage.getItem("medical-kiosk-company-detail-settings"))
+
+    expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-title-font-size")).toBe("34px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-card-title-font-size")).toBe("18px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-body-font-size")).toBe("22px")
+    expect(savedSettings).toEqual({
+      titleFontSize: 34,
+      cardTitleFontSize: 18,
+      detailTextFontSize: 22,
+      audioVolume: 75
+    })
+
+    const restoredRoot = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    restoredRoot.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    restoredRoot
+      .querySelector("[data-company-detail-settings-toggle]")
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    expect(restoredRoot.querySelector(".kiosk-app")?.style.getPropertyValue("--kiosk-company-detail-title-font-size")).toBe(
+      "34px"
+    )
+    expect(restoredRoot.querySelector('[data-company-setting="titleFontSize"]')?.value).toBe("34")
+    expect(restoredRoot.querySelector('[data-company-setting="cardTitleFontSize"]')?.value).toBe("18")
+    expect(restoredRoot.querySelector('[data-company-setting="detailTextFontSize"]')?.value).toBe("22")
+    expect(restoredRoot.querySelector('[data-company-setting="audioVolume"]')?.value).toBe("75")
+  })
+
+  it("company detail settings applies audio volume to the current and next audio controller", async () => {
+    const audioFactory = createAudioFactoryStub()
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      createAudio: audioFactory.factory
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-company-detail-settings-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    setRangeValue(root.querySelector('[data-company-setting="audioVolume"]'), 40)
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(1)
+    expect(audioFactory.controllers[0].volume).toBeCloseTo(0.4)
+
+    setRangeValue(root.querySelector('[data-company-setting="audioVolume"]'), 65)
+
+    expect(audioFactory.controllers[0].volume).toBeCloseTo(0.65)
+
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(2)
+    expect(audioFactory.controllers[1].volume).toBeCloseTo(0.65)
+  })
+
+  it("company detail settings fails fast for invalid saved settings", () => {
+    for (const savedSettings of [{ titleFontSize: 999 }, { unknownSetting: 12 }]) {
+      localStorage.setItem("medical-kiosk-company-detail-settings", JSON.stringify(savedSettings))
+
+      expect(() =>
+        mountApp({
+          loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+        })
+      ).toThrow("KIOSK_COMPANY_DETAIL_SETTINGS_INVALID")
+    }
+  })
+
+  it("company detail settings surfaces an audio volume contract failure", async () => {
+    const createAudioWithoutVolume = vi.fn((src) => ({
+      src,
+      currentTime: 0,
+      muted: false,
+      play: vi.fn(async () => {}),
+      pause: vi.fn()
+    }))
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      createAudio: createAudioWithoutVolume
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-speaking-state]")?.textContent).toContain("KIOSK_AUDIO_VOLUME_UNAVAILABLE")
   })
 
   it("loads product detail from the backend, renders mapped fields, and plays English product audio", async () => {
