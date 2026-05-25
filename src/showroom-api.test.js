@@ -75,6 +75,13 @@ const createWebsiteConfigPayload = ({
               labelEn: "Owner Company",
               valueZh: "瑛泰",
               valueEn: "int-medical"
+            },
+            {
+              fieldCode: "product_owner_type",
+              labelZh: "产品归属/类型",
+              labelEn: "Product Ownership / Type",
+              valueZh: "盈泰产品",
+              valueEn: "Yingtai Product"
             }
           ]
         }
@@ -181,6 +188,13 @@ describe("mapShowroomWebsiteConfig", () => {
       ]
     })
     expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].fieldCode).toBe("name")
+    expect(mapped.showrooms[0].products[0].bilingualPublicFields[2]).toEqual({
+      fieldCode: "product_owner_type",
+      labelZh: "持证人",
+      labelEn: "License Holder",
+      valueZh: "瑛泰医疗",
+      valueEn: "Yingtai Medical"
+    })
     expect(mapped.showrooms[0].code).toBe("hall_01")
     expect(mapped.showrooms[0].description).toBe("")
   })
@@ -321,6 +335,13 @@ describe("createShowroomReleaseRuntime", () => {
     expect(activeReleaseId).toBe(fixture.probe.releaseId)
     expect(activeConfig.company.subtitleZh).toBe("公司中文讲解 A")
     expect(activeConfig.showrooms[0].products[0].subtitleEn).toBe("Presentation script for the launch entrance A")
+    expect(activeConfig.showrooms[0].products[0].bilingualPublicFields[2]).toEqual({
+      fieldCode: "product_owner_type",
+      labelZh: "持证人",
+      labelEn: "License Holder",
+      valueZh: "瑛泰医疗",
+      valueEn: "Yingtai Medical"
+    })
     expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
     expect(installedState.releases).toHaveLength(1)
     expect(installedState.releases[0].state).toBe("active")

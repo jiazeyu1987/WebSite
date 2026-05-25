@@ -35,6 +35,20 @@ const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
 
 const isObjectRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value)
 
+const PRODUCT_OWNER_TYPE_FIELD_CODE = "product_owner_type"
+const PRODUCT_LICENSE_HOLDER_LABEL_ZH = "持证人"
+const PRODUCT_LICENSE_HOLDER_LABEL_EN = "License Holder"
+const PRODUCT_LICENSE_HOLDER_VALUE_ZH = "瑛泰医疗"
+const PRODUCT_LICENSE_HOLDER_VALUE_EN = "Yingtai Medical"
+const PRODUCT_LICENSE_HOLDER_VALUE_ALIASES_ZH = new Set(["YINGTAI", "SUBSIDIARY", "盈泰产品", "子公司产品", "瑛泰医疗"])
+const PRODUCT_LICENSE_HOLDER_VALUE_ALIASES_EN = new Set([
+  "YINGTAI",
+  "SUBSIDIARY",
+  "Yingtai Product",
+  "Subsidiary Product",
+  "Yingtai Medical"
+])
+
 const firstNonBlankString = (...values) => {
   for (const value of values) {
     if (typeof value === "string" && value.trim() !== "") {
@@ -211,6 +225,33 @@ const mapBilingualPublicField = (field, label) => {
   }
 }
 
+const normalizeProductLicenseHolderValue = (value, language) => {
+  const normalized = value.trim()
+  if (normalized === "") {
+    return ""
+  }
+  const aliases = language === "en" ? PRODUCT_LICENSE_HOLDER_VALUE_ALIASES_EN : PRODUCT_LICENSE_HOLDER_VALUE_ALIASES_ZH
+  if (aliases.has(normalized)) {
+    return language === "en" ? PRODUCT_LICENSE_HOLDER_VALUE_EN : PRODUCT_LICENSE_HOLDER_VALUE_ZH
+  }
+  return normalized
+}
+
+const mapProductBilingualPublicField = (field, label) => {
+  const mapped = mapBilingualPublicField(field, label)
+  if (mapped.fieldCode !== PRODUCT_OWNER_TYPE_FIELD_CODE) {
+    return mapped
+  }
+
+  return {
+    ...mapped,
+    labelZh: PRODUCT_LICENSE_HOLDER_LABEL_ZH,
+    labelEn: PRODUCT_LICENSE_HOLDER_LABEL_EN,
+    valueZh: normalizeProductLicenseHolderValue(mapped.valueZh, "zh"),
+    valueEn: normalizeProductLicenseHolderValue(mapped.valueEn, "en")
+  }
+}
+
 const mapReleaseAssetRef = (asset, label) => {
   const assetObject = requireObject(asset, label)
 
@@ -270,7 +311,7 @@ const mapShowroomProduct = (product, label) => {
     audioZh: requireString(productObject.audioZhUrl, `${label}.audioZhUrl`),
     audioEn: requireString(productObject.audioEnUrl, `${label}.audioEnUrl`),
     bilingualPublicFields: requireArray(productObject.bilingualPublicFields, `${label}.bilingualPublicFields`).map(
-      (field, fieldIndex) => mapBilingualPublicField(field, `${label}.bilingualPublicFields[${fieldIndex}]`)
+      (field, fieldIndex) => mapProductBilingualPublicField(field, `${label}.bilingualPublicFields[${fieldIndex}]`)
     )
   }
 }
@@ -407,7 +448,7 @@ const mapProductDetailDocument = (payload) => {
     audioZh: mapReleaseAssetRef(document.audioZh, "audioZh"),
     audioEn: mapReleaseAssetRef(document.audioEn, "audioEn"),
     bilingualPublicFields: requireArray(document.bilingualPublicFields, "bilingualPublicFields").map((field, index) =>
-      mapBilingualPublicField(field, `bilingualPublicFields[${index}]`)
+      mapProductBilingualPublicField(field, `bilingualPublicFields[${index}]`)
     )
   }
 }

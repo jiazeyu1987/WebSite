@@ -59,6 +59,13 @@ const createWebsiteConfigPayload = () => ({
               labelEn: "Core Selling Points",
               valueZh: "更顺滑",
               valueEn: "Smoother delivery"
+            },
+            {
+              fieldCode: "product_owner_type",
+              labelZh: "产品归属/类型",
+              labelEn: "Product Ownership / Type",
+              valueZh: "盈泰产品",
+              valueEn: "Yingtai Product"
             }
           ]
         }
@@ -132,6 +139,10 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator("[data-product-description-panel]")).toContainText("Cardiology")
   await expect(page.locator("[data-product-description-panel]")).toContainText("Core Selling Points")
   await expect(page.locator("[data-product-description-panel]")).toContainText("Smoother delivery")
+  await expect(page.locator("[data-product-description-panel]")).toContainText("License Holder")
+  await expect(page.locator("[data-product-description-panel]")).toContainText("Yingtai Medical")
+  await expect(page.locator("[data-product-description-panel]")).not.toContainText("Product Ownership / Type")
+  await expect(page.locator("[data-product-description-panel]")).not.toContainText("Yingtai Product")
   await expect(page.locator(".kiosk-voice")).toBeVisible()
   await expect(audioToggle).toBeVisible()
   await expect(audioToggle).toHaveAttribute("data-audio-state", "unmuted")

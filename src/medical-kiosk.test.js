@@ -112,6 +112,13 @@ const createMappedWebsiteConfig = () => ({
               labelEn: "Core Selling Points",
               valueZh: "更顺滑",
               valueEn: "Smoother delivery"
+            },
+            {
+              fieldCode: "product_owner_type",
+              labelZh: "持证人",
+              labelEn: "License Holder",
+              valueZh: "瑛泰医疗",
+              valueEn: "Yingtai Medical"
             }
           ]
         }
@@ -455,11 +462,14 @@ describe("createMedicalKioskApp", () => {
 
     expect(root.querySelector("[data-product-detail-id]")).not.toBeNull()
     expect(root.querySelector("[data-product-detail-title]")?.textContent).toContain("Guidewire System")
-    expect(root.querySelectorAll("[data-product-description-line]")).toHaveLength(2)
+    expect(root.querySelectorAll("[data-product-description-line]")).toHaveLength(3)
     expect(root.textContent).toContain("Target Market")
     expect(root.textContent).toContain("Cardiology")
     expect(root.textContent).toContain("Core Selling Points")
     expect(root.textContent).toContain("Smoother delivery")
+    expect(root.textContent).toContain("License Holder")
+    expect(root.textContent).toContain("Yingtai Medical")
+    expect(root.textContent).not.toContain("Product Ownership / Type")
     expect(root.querySelector("[data-speech-toggle]")?.classList.contains("runtime-playback-button")).toBe(true)
     expect(root.querySelector("[data-speech-toggle]")?.getAttribute("aria-label")).toBe("Play narration")
     expect(root.querySelector("[data-speech-toggle]")?.getAttribute("title")).toBe("Play narration")
