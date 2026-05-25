@@ -658,13 +658,20 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
   const productSubtitle = getProductSubtitle(product, state.language)
   const hallTitle = getHallName(hall, state.language)
   const visibleFields = getVisibleBilingualFields(detail?.bilingualPublicFields, state.language)
+  const playbackFailureMarkup =
+    state.playbackStatus === "failed"
+      ? `<p class="kiosk-detail__state" data-speaking-state>${state.playbackMessage}</p>`
+      : ""
 
   return `
     <section class="kiosk-detail" data-product-detail-id="${product.id}">
       <header class="kiosk-detail__header">
         <button class="kiosk-detail__back" type="button" data-back-to-gallery>${copy.productBackLabel}</button>
-        <p class="kiosk-detail__state" data-speaking-state>${state.playbackMessage}</p>
+        ${playbackFailureMarkup}
       </header>
+      <div class="kiosk-detail__voice-slot" data-product-detail-voice-panel>
+        ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
+      </div>
       <article class="kiosk-detail__hero">
         <div class="kiosk-detail__hero-stage">
           <div class="kiosk-detail__hero-glow"></div>
@@ -684,9 +691,6 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
           </div>
         </div>
       </article>
-      <div class="kiosk-detail__voice-slot" data-product-detail-voice-panel>
-        ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
-      </div>
       <section class="kiosk-detail__description" data-product-description-panel>
         <div class="kiosk-detail__description-header">
           <h3 class="kiosk-detail__description-title" data-product-description-title>${copy.productFieldsTitle}</h3>

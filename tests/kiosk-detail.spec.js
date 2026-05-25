@@ -127,7 +127,7 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
 
   await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
-  await page.setViewportSize({ width: 1920, height: 911 })
+  await page.setViewportSize({ width: 459, height: 720 })
   await page.goto("/")
 
   await expect(page.locator('[data-reference-layout="medical-kiosk"]')).toBeVisible()
@@ -156,7 +156,8 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator("[data-product-detail-id]")).toBeVisible()
   await expect(page.locator("[data-back-to-gallery]")).toContainText("Back to hall")
   await expect(page.locator("[data-product-description-title]")).toContainText("Product Details")
-  await expect(page.locator("[data-speaking-state]")).toContainText("Press to play narration")
+  await expect(page.locator("[data-product-detail-id] [data-speaking-state]")).toHaveCount(0)
+  await expect(page.locator("[data-product-detail-id]")).not.toContainText("Press to play narration")
   await expect(page.locator("[data-product-tag]")).toHaveCount(2)
   await expect(page.locator("[data-product-description-panel]")).toContainText("Target Market")
   await expect(page.locator("[data-product-description-panel]")).toContainText("Cardiology")
@@ -170,14 +171,18 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   const productDetailLayout = await page.evaluate(() => {
     const productDetail = document.querySelector("[data-product-detail-id]")
     const voicePanel = document.querySelector("[data-voice-panel]")
+    const heroPanel = document.querySelector(".kiosk-detail__hero")
     const descriptionPanel = document.querySelector("[data-product-description-panel]")
     const voiceBox = voicePanel?.getBoundingClientRect()
+    const heroBox = heroPanel?.getBoundingClientRect()
     const descriptionBox = descriptionPanel?.getBoundingClientRect()
 
     return {
       voicePanelCount: document.querySelectorAll("[data-voice-panel]").length,
       sidebarVoicePanelCount: document.querySelectorAll("[data-kiosk-voice-region] [data-voice-panel]").length,
       voiceInsideProductDetail: Boolean(productDetail && voicePanel && productDetail.contains(voicePanel)),
+      voiceAboveHero:
+        Boolean(voiceBox && heroBox) && voiceBox.bottom <= heroBox.top + 1,
       voiceAboveDescription:
         Boolean(voiceBox && descriptionBox) && voiceBox.bottom <= descriptionBox.top + 1
     }
@@ -185,6 +190,7 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   expect(productDetailLayout.voicePanelCount).toBe(1)
   expect(productDetailLayout.sidebarVoicePanelCount).toBe(0)
   expect(productDetailLayout.voiceInsideProductDetail).toBe(true)
+  expect(productDetailLayout.voiceAboveHero).toBe(true)
   expect(productDetailLayout.voiceAboveDescription).toBe(true)
   await expect(audioToggle).toBeVisible()
   await expect(audioToggle).toHaveAttribute("data-audio-state", "unmuted")
@@ -198,7 +204,6 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator("[data-speech-toggle] [data-playback-icon]")).toHaveAttribute("data-icon-state", "play")
 
   await page.locator("[data-speech-toggle]").click()
-  await expect(page.locator("[data-speaking-state]")).toContainText("Playing narration")
   await expect(page.locator("[data-speech-toggle]")).toHaveAttribute("aria-label", "Pause narration")
   await expect(page.locator("[data-speech-toggle]")).toHaveAttribute("title", "Pause narration")
   await expect(page.locator("[data-speech-toggle]")).toHaveText("")
