@@ -907,28 +907,30 @@ body::before {
   width: 46px;
   height: 46px;
   padding: 0;
-  border: 1px solid rgba(78, 125, 221, 0.18);
-  border-radius: 12px;
-  background: rgba(245, 249, 255, 0.94);
-  color: #28b36a;
+  border: 2px solid #2558a7;
+  border-radius: 999px;
+  border-top-left-radius: 999px;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+  border-bottom-left-radius: 999px;
+  background: #ffffff;
+  color: #2558a7;
   cursor: pointer;
-  transition: border-color 160ms ease, box-shadow 160ms ease, color 160ms ease, transform 160ms ease, background 160ms ease;
+  box-shadow: none;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
 }
 
 .kiosk-icon-button:hover {
-  border-color: rgba(43, 98, 216, 0.34);
-  box-shadow: 0 10px 22px rgba(76, 120, 201, 0.12);
-  transform: translateY(-1px);
+  border-color: #2558a7;
+  background: #f8fbff;
 }
 
 .kiosk-icon-button--language {
-  color: #172033;
-  border-color: rgba(23, 32, 51, 0.12);
-  border-radius: 6px;
-  background: #fff8ed;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 8px 18px rgba(76, 120, 201, 0.08);
+  color: #2558a7;
+  border-color: #2558a7;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: none;
 }
 
 .kiosk-language-text-badge {
@@ -939,8 +941,8 @@ body::before {
   height: 100%;
   color: currentColor;
   font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: 0;
   white-space: nowrap;
@@ -948,23 +950,25 @@ body::before {
 }
 
 .kiosk-language-text-badge--en {
-  font-size: 12px;
+  font-size: 17px;
   font-weight: 700;
 }
 
 .kiosk-icon-button--audio.is-muted {
-  color: #d74d53;
-  background: rgba(255, 244, 244, 0.95);
+  color: #2558a7;
+  border-color: #2558a7;
+  background: #ffffff;
 }
 
 .kiosk-icon-button--audio.is-unmuted {
-  color: #28b36a;
-  background: rgba(242, 255, 248, 0.95);
+  color: #2558a7;
+  border-color: #2558a7;
+  background: #ffffff;
 }
 
 .kiosk-icon-button__icon {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
 }
 
 .kiosk-voice__panel-toggle {
@@ -1852,7 +1856,20 @@ body::before {
   .kiosk-icon-button {
     width: 40px;
     height: 40px;
-    border-radius: 10px;
+    border-radius: 999px;
+  }
+
+  .kiosk-icon-button__icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .kiosk-language-text-badge {
+    font-size: 21px;
+  }
+
+  .kiosk-language-text-badge--en {
+    font-size: 15px;
   }
 
   .kiosk-detail__title {

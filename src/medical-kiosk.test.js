@@ -872,6 +872,30 @@ describe("createMedicalKioskApp", () => {
     expect(enButton?.getAttribute("data-language-current")).toBe("en")
   })
 
+  it("renders kiosk voice controls as round blue outline buttons", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    const languageButton = root.querySelector("[data-language-toggle-button]")
+    const audioButton = root.querySelector("[data-speech-mute-toggle]")
+
+    expect(languageButton).not.toBeNull()
+    expect(audioButton).not.toBeNull()
+
+    for (const button of [languageButton, audioButton]) {
+      const style = window.getComputedStyle(button)
+
+      expect(style.width).toBe(style.height)
+      expect(style.borderTopWidth).toBe("2px")
+      expect(style.borderTopColor).toBe("rgb(37, 88, 167)")
+      expect(style.backgroundColor).toBe("rgb(255, 255, 255)")
+      expect(style.color).toBe("rgb(37, 88, 167)")
+      expect(parseFloat(style.borderTopLeftRadius)).toBeGreaterThanOrEqual(parseFloat(style.width) / 2)
+    }
+  })
+
   it("restores the gallery scroll position after returning from product detail", async () => {
     const originalGetComputedStyle = window.getComputedStyle.bind(window)
     const getComputedStyleSpy = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
