@@ -3,20 +3,25 @@ import {
   MAX_LOCAL_CACHE_BYTES,
   MAX_LOCAL_RELEASES,
   RELEASE_POLL_INTERVAL_MS,
-  RELEASE_CURRENT_ENDPOINT,
-  RELEASE_MANIFEST_BASE,
+  SHOWROOM_SITE_KEY,
+  SHOWROOM_STAGE,
   STAGING_TTL_HOURS,
   SYNC_CONCURRENCY,
+  assertEndpointMatchesScope,
+  assertPayloadScopeMatches,
   buildReleaseAssetUrl,
   buildReleaseDocumentUrl,
   buildReleaseManifestUrl,
+  createScopedShowroomRouteOptions,
+  createShowroomScopeKey,
   createSha256Hex,
   createDocumentIntegrityPayload,
   inspectShowroomBackendPayload,
   mapInstalledReleaseDocumentsToShowroomConfig,
   mapReleaseCurrentProbe,
   mapReleaseDocumentPayload,
-  mapReleaseManifest
+  mapReleaseManifest,
+  resolveShowroomPublicScope
 } from "./showroom-api.js"
 
 const RELEASE_DB_NAME = "showroom-release-delivery-v1"
@@ -48,6 +53,44 @@ const createRuntimeError = (code, message, details = {}) => {
 }
 
 const nowIso = (now) => new Date(now()).toISOString()
+
+const normalizeStorageScopeKey = (scopeKey) => (typeof scopeKey === "string" && scopeKey.trim() !== "" ? scopeKey.trim() : "")
+
+const createScopedStorageKey = (scopeKey, key) => {
+  const normalizedScopeKey = normalizeStorageScopeKey(scopeKey)
+  return normalizedScopeKey ? `${normalizedScopeKey}::${key}` : key
+}
+
+const createScopedDocumentKey = (scopeKey, releaseId, documentId) =>
+  createScopedStorageKey(scopeKey, toDocumentKey(releaseId, documentId))
+
+const createScopedAssetKey = (scopeKey, assetId, contentHash) =>
+  createScopedStorageKey(scopeKey, toAssetKey(assetId, contentHash))
+
+const toPublicReleaseRecord = (record) => {
+  if (!record) {
+    return record
+  }
+
+  if (typeof record.publicReleaseId === "string" && record.publicReleaseId.trim() !== "") {
+    const publicRecord = structuredClone(record)
+    publicRecord.releaseId = record.publicReleaseId
+    delete publicRecord.publicReleaseId
+    return publicRecord
+  }
+
+  return structuredClone(record)
+}
+
+const toStoredReleaseRecord = (record, scopeKey) => {
+  const storedReleaseId = createScopedStorageKey(scopeKey, record.releaseId)
+  return {
+    ...record,
+    releaseId: storedReleaseId,
+    publicReleaseId: record.releaseId,
+    scopeKey: normalizeStorageScopeKey(scopeKey)
+  }
+}
 
 const ensureStorageSupport = (storage) => {
   if (!storage) {
@@ -111,19 +154,25 @@ const openReleaseDatabase = () =>
 const createBrowserReleaseStorage = ({
   assetBaseUrl = ASSET_BASE_URL,
   createObjectUrl = (blob) => URL.createObjectURL(blob),
-  revokeObjectUrl = (url) => URL.revokeObjectURL(url)
+  revokeObjectUrl = (url) => URL.revokeObjectURL(url),
+  scopeKey = "",
+  backing = null
 } = {}) => {
   if (!globalThis.indexedDB) {
     return null
   }
 
-  let databasePromise = null
-  const resolvedAssetUrls = new Set()
-  const hasCacheStorage = Boolean(globalThis.caches?.open)
+  const activeScopeKey = normalizeStorageScopeKey(scopeKey)
+  const backingState =
+    backing ?? {
+      databasePromise: null,
+      resolvedAssetUrls: new Set(),
+      hasCacheStorage: Boolean(globalThis.caches?.open)
+    }
 
   const getDatabase = () => {
-    databasePromise ??= openReleaseDatabase()
-    return databasePromise
+    backingState.databasePromise ??= openReleaseDatabase()
+    return backingState.databasePromise
   }
 
   const runReadonly = async (stores, handler) => {
@@ -142,50 +191,64 @@ const createBrowserReleaseStorage = ({
     return result
   }
 
-  const getCache = async () => (hasCacheStorage ? globalThis.caches.open(RELEASE_CACHE_NAME) : null)
+  const getCache = async () => (backingState.hasCacheStorage ? globalThis.caches.open(RELEASE_CACHE_NAME) : null)
 
   const getAssetRecord = async (assetId, contentHash) =>
     runReadonly([RELEASE_ASSET_STORE], async (transaction) =>
-      requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).get(toAssetKey(assetId, contentHash)))
+      requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).get(createScopedAssetKey(activeScopeKey, assetId, contentHash)))
     )
 
   return {
     type: "browser",
+    withScope(nextScopeKey, overrides = {}) {
+      return createBrowserReleaseStorage({
+        assetBaseUrl: overrides.assetBaseUrl ?? assetBaseUrl,
+        createObjectUrl,
+        revokeObjectUrl,
+        scopeKey: nextScopeKey,
+        backing: backingState
+      })
+    },
     async getMeta(key) {
       return runReadonly([RELEASE_META_STORE], async (transaction) =>
-        requestToPromise(transaction.objectStore(RELEASE_META_STORE).get(key))
+        requestToPromise(transaction.objectStore(RELEASE_META_STORE).get(createScopedStorageKey(activeScopeKey, key)))
       )
     },
     async setMeta(key, value) {
       await runReadwrite([RELEASE_META_STORE], async (transaction) =>
-        requestToPromise(transaction.objectStore(RELEASE_META_STORE).put(value, key))
+        requestToPromise(transaction.objectStore(RELEASE_META_STORE).put(value, createScopedStorageKey(activeScopeKey, key)))
       )
     },
     async deleteMeta(key) {
       await runReadwrite([RELEASE_META_STORE], async (transaction) =>
-        requestToPromise(transaction.objectStore(RELEASE_META_STORE).delete(key))
+        requestToPromise(transaction.objectStore(RELEASE_META_STORE).delete(createScopedStorageKey(activeScopeKey, key)))
       )
     },
     async getRelease(releaseId) {
       return runReadonly([RELEASE_RECORD_STORE], async (transaction) =>
-        requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).get(releaseId))
+        toPublicReleaseRecord(
+          await requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).get(createScopedStorageKey(activeScopeKey, releaseId)))
+        )
       )
     },
     async listReleases() {
       return runReadonly([RELEASE_RECORD_STORE], async (transaction) =>
-        requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).getAll())
+        (await requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).getAll()))
+          .filter((record) => normalizeStorageScopeKey(record?.scopeKey) === activeScopeKey)
+          .map((record) => toPublicReleaseRecord(record))
       )
     },
     async putRelease(record) {
       await runReadwrite([RELEASE_RECORD_STORE], async (transaction) =>
-        requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).put(record))
+        requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).put(toStoredReleaseRecord(record, activeScopeKey)))
       )
     },
     async deleteRelease(releaseId) {
       await runReadwrite([RELEASE_RECORD_STORE, RELEASE_DOCUMENT_STORE], async (transaction) => {
-        await requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).delete(releaseId))
+        const scopedReleaseId = createScopedStorageKey(activeScopeKey, releaseId)
+        await requestToPromise(transaction.objectStore(RELEASE_RECORD_STORE).delete(scopedReleaseId))
         const index = transaction.objectStore(RELEASE_DOCUMENT_STORE).index("byReleaseId")
-        const documents = await requestToPromise(index.getAll(IDBKeyRange.only(releaseId)))
+        const documents = await requestToPromise(index.getAll(IDBKeyRange.only(scopedReleaseId)))
         for (const record of documents) {
           await requestToPromise(transaction.objectStore(RELEASE_DOCUMENT_STORE).delete(record.key))
         }
@@ -195,8 +258,9 @@ const createBrowserReleaseStorage = ({
       await runReadwrite([RELEASE_DOCUMENT_STORE], async (transaction) =>
         requestToPromise(
           transaction.objectStore(RELEASE_DOCUMENT_STORE).put({
-            key: toDocumentKey(releaseId, document.documentId),
-            releaseId,
+            key: createScopedDocumentKey(activeScopeKey, releaseId, document.documentId),
+            releaseId: createScopedStorageKey(activeScopeKey, releaseId),
+            publicReleaseId: releaseId,
             documentId: document.documentId,
             document
           })
@@ -206,14 +270,17 @@ const createBrowserReleaseStorage = ({
     async getDocument(releaseId, documentId) {
       return runReadonly([RELEASE_DOCUMENT_STORE], async (transaction) =>
         fromDocumentRecord(
-          await requestToPromise(transaction.objectStore(RELEASE_DOCUMENT_STORE).get(toDocumentKey(releaseId, documentId)))
+          await requestToPromise(transaction.objectStore(RELEASE_DOCUMENT_STORE).get(createScopedDocumentKey(activeScopeKey, releaseId, documentId)))
         )
       )
     },
     async listDocumentsByRelease(releaseId) {
       return runReadonly([RELEASE_DOCUMENT_STORE], async (transaction) => {
         const records = await requestToPromise(
-          transaction.objectStore(RELEASE_DOCUMENT_STORE).index("byReleaseId").getAll(IDBKeyRange.only(releaseId))
+          transaction
+            .objectStore(RELEASE_DOCUMENT_STORE)
+            .index("byReleaseId")
+            .getAll(IDBKeyRange.only(createScopedStorageKey(activeScopeKey, releaseId)))
         )
         return records.map((record) => record.document)
       })
@@ -243,7 +310,7 @@ const createBrowserReleaseStorage = ({
       await runReadwrite([RELEASE_ASSET_STORE], async (transaction) =>
         requestToPromise(
           transaction.objectStore(RELEASE_ASSET_STORE).put({
-            key: toAssetKey(asset.assetId, asset.contentHash),
+            key: createScopedAssetKey(activeScopeKey, asset.assetId, asset.contentHash),
             assetId: asset.assetId,
             contentHash: asset.contentHash,
             mimeType: asset.mimeType,
@@ -260,7 +327,7 @@ const createBrowserReleaseStorage = ({
       }
 
       await runReadwrite([RELEASE_ASSET_STORE], async (transaction) =>
-        requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).delete(toAssetKey(assetId, contentHash)))
+        requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).delete(createScopedAssetKey(activeScopeKey, assetId, contentHash)))
       )
     },
     async resolveAssetUrl(assetId, contentHash, mode = "network") {
@@ -281,7 +348,7 @@ const createBrowserReleaseStorage = ({
         }
 
         const url = createObjectUrl(await response.blob())
-        resolvedAssetUrls.add(url)
+        backingState.resolvedAssetUrls.add(url)
         return url
       }
 
@@ -294,85 +361,107 @@ const createBrowserReleaseStorage = ({
       }
 
       const url = createObjectUrl(new Blob([record.bytes], { type: record.mimeType }))
-      resolvedAssetUrls.add(url)
+      backingState.resolvedAssetUrls.add(url)
       return url
     },
     revokeResolvedAssetUrls() {
-      for (const url of resolvedAssetUrls) {
+      for (const url of backingState.resolvedAssetUrls) {
         revokeObjectUrl(url)
       }
-      resolvedAssetUrls.clear()
+      backingState.resolvedAssetUrls.clear()
     }
   }
 }
 
 export const createMemoryReleaseStorage = ({
-  assetBaseUrl = ASSET_BASE_URL
+  assetBaseUrl = ASSET_BASE_URL,
+  scopeKey = "",
+  backing = null
 } = {}) => {
-  const meta = new Map()
-  const releases = new Map()
-  const documents = new Map()
-  const assets = new Map()
+  const activeScopeKey = normalizeStorageScopeKey(scopeKey)
+  const backingState =
+    backing ?? {
+      meta: new Map(),
+      releases: new Map(),
+      documents: new Map(),
+      assets: new Map()
+    }
 
   return {
     type: "memory",
+    withScope(nextScopeKey, overrides = {}) {
+      return createMemoryReleaseStorage({
+        assetBaseUrl: overrides.assetBaseUrl ?? assetBaseUrl,
+        scopeKey: nextScopeKey,
+        backing: backingState
+      })
+    },
     async getMeta(key) {
-      return meta.has(key) ? structuredClone(meta.get(key)) : undefined
+      const scopedKey = createScopedStorageKey(activeScopeKey, key)
+      return backingState.meta.has(scopedKey) ? structuredClone(backingState.meta.get(scopedKey)) : undefined
     },
     async setMeta(key, value) {
-      meta.set(key, structuredClone(value))
+      backingState.meta.set(createScopedStorageKey(activeScopeKey, key), structuredClone(value))
     },
     async deleteMeta(key) {
-      meta.delete(key)
+      backingState.meta.delete(createScopedStorageKey(activeScopeKey, key))
     },
     async getRelease(releaseId) {
-      return releases.has(releaseId) ? structuredClone(releases.get(releaseId)) : undefined
+      const scopedKey = createScopedStorageKey(activeScopeKey, releaseId)
+      return backingState.releases.has(scopedKey) ? structuredClone(backingState.releases.get(scopedKey)) : undefined
     },
     async listReleases() {
-      return Array.from(releases.values(), (record) => structuredClone(record))
+      const scopedPrefix = activeScopeKey ? `${activeScopeKey}::` : ""
+      return Array.from(backingState.releases.entries())
+        .filter(([key]) => !scopedPrefix || key.startsWith(scopedPrefix))
+        .map(([, record]) => structuredClone(record))
     },
     async putRelease(record) {
-      releases.set(record.releaseId, structuredClone(record))
+      backingState.releases.set(createScopedStorageKey(activeScopeKey, record.releaseId), structuredClone(record))
     },
     async deleteRelease(releaseId) {
-      releases.delete(releaseId)
-      for (const key of Array.from(documents.keys())) {
-        if (key.startsWith(`${releaseId}::`)) {
-          documents.delete(key)
+      backingState.releases.delete(createScopedStorageKey(activeScopeKey, releaseId))
+      const documentPrefix = createScopedStorageKey(activeScopeKey, `${releaseId}::`)
+      for (const key of Array.from(backingState.documents.keys())) {
+        if (key.startsWith(documentPrefix)) {
+          backingState.documents.delete(key)
         }
       }
     },
     async putDocument(releaseId, document) {
-      documents.set(toDocumentKey(releaseId, document.documentId), structuredClone(document))
+      backingState.documents.set(createScopedDocumentKey(activeScopeKey, releaseId, document.documentId), structuredClone(document))
     },
     async getDocument(releaseId, documentId) {
-      const key = toDocumentKey(releaseId, documentId)
-      return documents.has(key) ? structuredClone(documents.get(key)) : undefined
+      const key = createScopedDocumentKey(activeScopeKey, releaseId, documentId)
+      return backingState.documents.has(key) ? structuredClone(backingState.documents.get(key)) : undefined
     },
     async listDocumentsByRelease(releaseId) {
-      const prefix = `${releaseId}::`
-      return Array.from(documents.entries())
+      const prefix = createScopedStorageKey(activeScopeKey, `${releaseId}::`)
+      return Array.from(backingState.documents.entries())
         .filter(([key]) => key.startsWith(prefix))
         .map(([, document]) => structuredClone(document))
     },
     async hasAsset(assetId, contentHash) {
-      return assets.has(`${assetId}::${contentHash}`)
+      return backingState.assets.has(createScopedAssetKey(activeScopeKey, assetId, contentHash))
     },
     async putAsset(asset, bytes) {
-      assets.set(`${asset.assetId}::${asset.contentHash}`, {
+      backingState.assets.set(createScopedAssetKey(activeScopeKey, asset.assetId, asset.contentHash), {
         asset: structuredClone(asset),
         bytes: bytes.slice(0)
       })
     },
     async deleteAsset(assetId, contentHash) {
-      assets.delete(`${assetId}::${contentHash}`)
+      backingState.assets.delete(createScopedAssetKey(activeScopeKey, assetId, contentHash))
     },
     async resolveAssetUrl(assetId, contentHash) {
       return buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl })
     },
     revokeResolvedAssetUrls() {},
     async inspectAssetKeys() {
-      return Array.from(assets.keys()).sort()
+      return Array.from(backingState.assets.keys())
+        .filter((key) => !activeScopeKey || key.startsWith(`${activeScopeKey}::`))
+        .map((key) => (activeScopeKey ? key.slice(`${activeScopeKey}::`.length) : key))
+        .sort()
     }
   }
 }
@@ -383,7 +472,11 @@ const normalizeFailure = (error, fallbackCode, fallbackStep) => ({
   failedStep:
     typeof error?.details?.failedStep === "string" && error.details.failedStep.trim() !== ""
       ? error.details.failedStep.trim()
-      : fallbackStep
+      : fallbackStep,
+  failureDetails: {
+    ...(error?.details && typeof error.details === "object" ? error.details : {}),
+    errorCode: typeof error?.code === "string" && error.code.trim() !== "" ? error.code.trim() : fallbackCode
+  }
 })
 
 const createBackendPayloadRuntimeError = ({ payloadInfo, fallbackCode, fallbackStep, endpoint, status }) => {
@@ -393,50 +486,94 @@ const createBackendPayloadRuntimeError = ({ payloadInfo, fallbackCode, fallbackS
   return createRuntimeError(
     code,
     `${fallbackCode}: backend returned code ${code} (${message}) from ${endpoint}.`,
-    { failedStep: fallbackStep, status, backendCode: payloadInfo.code || "" }
+    {
+      ...(payloadInfo.details && typeof payloadInfo.details === "object" ? payloadInfo.details : {}),
+      failedStep: fallbackStep,
+      status,
+      backendCode: payloadInfo.code || "",
+      endpoint,
+      errorCode: code
+    }
   )
 }
 
-const verifyTextHash = async (text, expectedHash, fallbackCode, fallbackStep) => {
+const verifyTextHash = async (text, expectedHash, fallbackCode, fallbackStep, details = {}) => {
   const actualHash = await createSha256Hex(text)
   if (actualHash !== expectedHash) {
     throw createRuntimeError(
       fallbackCode,
       `${fallbackCode}: expected ${expectedHash} but received ${actualHash}.`,
-      { failedStep: fallbackStep }
+      { ...details, failedStep: fallbackStep, expectedHash, actualHash, errorCode: fallbackCode }
     )
   }
 }
 
-const verifyDeclaredHash = (actualHash, expectedHash, fallbackCode, fallbackStep) => {
+const verifyDeclaredHash = (actualHash, expectedHash, fallbackCode, fallbackStep, details = {}) => {
   if (actualHash !== expectedHash) {
     throw createRuntimeError(
       fallbackCode,
       `${fallbackCode}: expected ${expectedHash} but received ${actualHash}.`,
-      { failedStep: fallbackStep }
+      { ...details, failedStep: fallbackStep, expectedHash, actualHash, errorCode: fallbackCode }
     )
   }
 }
 
-const verifyBytesHash = async (bytes, expectedHash, fallbackCode, fallbackStep) => {
+const verifyBytesHash = async (bytes, expectedHash, fallbackCode, fallbackStep, details = {}) => {
   const actualHash = await createSha256Hex(bytes)
   if (actualHash !== expectedHash) {
     throw createRuntimeError(
       fallbackCode,
       `${fallbackCode}: expected ${expectedHash} but received ${actualHash}.`,
-      { failedStep: fallbackStep }
+      { ...details, failedStep: fallbackStep, expectedHash, actualHash, errorCode: fallbackCode }
     )
   }
 }
 
-const createStatus = ({ phase, message, tone = "info", activeReleaseId = "", targetReleaseId = "", failureCode = "" }) => ({
+const createStatus = ({
+  phase,
+  message,
+  tone = "info",
+  activeReleaseId = "",
+  targetReleaseId = "",
+  failureCode = "",
+  failureDetails = null
+}) => ({
   phase,
   message,
   tone,
   activeReleaseId,
   targetReleaseId,
-  failureCode
+  failureCode,
+  failureDetails
 })
+
+const createFailureStatusMessage = ({ activeReleaseId, targetReleaseId, failure }) => {
+  const parts = [`更新失败，当前仍运行 release ${activeReleaseId}`]
+  if (targetReleaseId) {
+    parts.push(`目标 release ${targetReleaseId}`)
+  }
+
+  const details = failure?.failureDetails ?? {}
+  const documentId = details.documentId ?? ""
+  const assetId = details.assetId ?? ""
+  const contentHash = details.contentHash ?? details.expectedHash ?? ""
+  const errorCode = details.errorCode ?? failure?.failureCode ?? ""
+
+  if (documentId) {
+    parts.push(`documentId=${documentId}`)
+  }
+  if (assetId) {
+    parts.push(`assetId=${assetId}`)
+  }
+  if (contentHash) {
+    parts.push(`contentHash=${contentHash}`)
+  }
+  if (errorCode) {
+    parts.push(`errorCode=${errorCode}`)
+  }
+
+  return parts.join("；")
+}
 
 const parseJsonText = (text, fallbackCode, fallbackStep) => {
   try {
@@ -523,9 +660,11 @@ const mapWithConcurrency = async (items, limit, iteratee) => {
 export const createShowroomReleaseRuntime = ({
   fetchImpl = globalThis.fetch,
   storage = createBrowserReleaseStorage(),
-  currentEndpoint = RELEASE_CURRENT_ENDPOINT,
-  manifestBaseUrl = RELEASE_MANIFEST_BASE,
-  assetBaseUrl = ASSET_BASE_URL,
+  siteKey = SHOWROOM_SITE_KEY,
+  stage = SHOWROOM_STAGE,
+  currentEndpoint,
+  manifestBaseUrl,
+  assetBaseUrl,
   syncConcurrency = SYNC_CONCURRENCY,
   maxLocalReleases = MAX_LOCAL_RELEASES,
   maxLocalCacheBytes = MAX_LOCAL_CACHE_BYTES,
@@ -535,6 +674,37 @@ export const createShowroomReleaseRuntime = ({
   cancelScheduledSync = (handle) => globalThis.clearTimeout(handle),
   now = () => Date.now()
 } = {}) => {
+  let runtimeScope = null
+  let runtimeSetupError = null
+
+  try {
+    runtimeScope = resolveShowroomPublicScope({ siteKey, stage })
+    const routeOptions = createScopedShowroomRouteOptions(runtimeScope)
+    currentEndpoint = currentEndpoint ?? routeOptions.currentEndpoint
+    manifestBaseUrl = manifestBaseUrl ?? routeOptions.manifestBaseUrl
+    assetBaseUrl = assetBaseUrl ?? routeOptions.assetBaseUrl
+    assertEndpointMatchesScope(currentEndpoint, runtimeScope, "release/current")
+    assertEndpointMatchesScope(manifestBaseUrl, runtimeScope, "release manifest")
+    assertEndpointMatchesScope(assetBaseUrl, runtimeScope, "release asset")
+
+    if (!storage || typeof storage.withScope !== "function") {
+      throw createRuntimeError(
+        "SHOWROOM_RELEASE_STORAGE_SCOPE_UNAVAILABLE",
+        "SHOWROOM_RELEASE_STORAGE_SCOPE_UNAVAILABLE: release storage must support site/stage scoped caches."
+      )
+    }
+
+    storage = storage.withScope(createShowroomScopeKey(runtimeScope), { assetBaseUrl })
+  } catch (error) {
+    runtimeSetupError = error
+  }
+
+  const ensureRuntimeSetup = () => {
+    if (runtimeSetupError) {
+      throw runtimeSetupError
+    }
+  }
+
   if (typeof fetchImpl !== "function") {
     throw createRuntimeError(
       "SHOWROOM_RELEASE_FETCH_UNAVAILABLE",
@@ -842,9 +1012,9 @@ export const createShowroomReleaseRuntime = ({
     const response = await fetchImpl(currentEndpoint, {
       headers: REQUEST_ACCEPT_JSON
     })
-    const probe = mapReleaseCurrentProbe(
-      await readJsonResponsePayload(response, "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE", "probe-current", currentEndpoint)
-    )
+    const payload = await readJsonResponsePayload(response, "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE", "probe-current", currentEndpoint)
+    assertPayloadScopeMatches(payload, runtimeScope, "release current payload")
+    const probe = mapReleaseCurrentProbe(payload)
     await storage.setMeta(CURRENT_PROBE_META_KEY, probe)
     return probe
   }
@@ -860,7 +1030,33 @@ export const createShowroomReleaseRuntime = ({
       "download-manifest",
       url
     )
-    verifyDeclaredHash(parsed?.manifestHash, manifestHash, "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH", "verify-manifest")
+    assertPayloadScopeMatches(parsed, runtimeScope, "release manifest payload")
+    if (parsed?.releaseId !== releaseId) {
+      throw createRuntimeError(
+        "SHOWROOM_RELEASE_SCOPE_MISMATCH",
+        `SHOWROOM_RELEASE_SCOPE_MISMATCH: manifest returned release ${parsed?.releaseId ?? "<missing>"} for ${releaseId}.`,
+        {
+          releaseId,
+          actualReleaseId: parsed?.releaseId ?? "",
+          siteKey: runtimeScope.siteKey,
+          stage: runtimeScope.stage,
+          failedStep: "download-manifest",
+          errorCode: "SHOWROOM_RELEASE_SCOPE_MISMATCH"
+        }
+      )
+    }
+    verifyDeclaredHash(
+      parsed?.manifestHash,
+      manifestHash,
+      "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH",
+      "verify-manifest",
+      {
+        releaseId,
+        siteKey: runtimeScope.siteKey,
+        stage: runtimeScope.stage,
+        errorCode: "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH"
+      }
+    )
     return {
       manifest: mapReleaseManifest(parsed),
       manifestBytes: textEncoder.encode(text).byteLength
@@ -878,16 +1074,41 @@ export const createShowroomReleaseRuntime = ({
       `download-${documentEntry.documentId}`,
       url
     )
+    assertPayloadScopeMatches(parsed, runtimeScope, "release document payload")
+    if (parsed?.releaseId !== releaseId || parsed?.documentId !== documentEntry.documentId) {
+      throw createRuntimeError(
+        "SHOWROOM_RELEASE_SCOPE_MISMATCH",
+        `SHOWROOM_RELEASE_SCOPE_MISMATCH: document ${parsed?.documentId ?? "<missing>"} belongs to release ${parsed?.releaseId ?? "<missing>"} instead of ${releaseId}.`,
+        {
+          releaseId,
+          documentId: documentEntry.documentId,
+          actualReleaseId: parsed?.releaseId ?? "",
+          actualDocumentId: parsed?.documentId ?? "",
+          siteKey: runtimeScope.siteKey,
+          stage: runtimeScope.stage,
+          failedStep: `download-${documentEntry.documentId}`,
+          errorCode: "SHOWROOM_RELEASE_SCOPE_MISMATCH"
+        }
+      )
+    }
     await verifyTextHash(
       createDocumentIntegrityPayload(parsed),
       documentEntry.contentHash,
       "SHOWROOM_RELEASE_DOCUMENT_HASH_MISMATCH",
-      `verify-${documentEntry.documentId}`
+      `verify-${documentEntry.documentId}`,
+      {
+        releaseId,
+        documentId: documentEntry.documentId,
+        contentHash: documentEntry.contentHash,
+        siteKey: runtimeScope.siteKey,
+        stage: runtimeScope.stage,
+        errorCode: "SHOWROOM_RELEASE_DOCUMENT_HASH_MISMATCH"
+      }
     )
     return mapReleaseDocumentPayload(parsed)
   }
 
-  const fetchAndStoreAsset = async (asset) => {
+  const fetchAndStoreAsset = async (releaseId, asset) => {
     if (await storage.hasAsset(asset.assetId, asset.contentHash)) {
       return
     }
@@ -900,10 +1121,51 @@ export const createShowroomReleaseRuntime = ({
     })
 
     if (!response.ok) {
+      const errorText = typeof response.text === "function" ? await response.text() : ""
+      const parsed = errorText.trim() === "" ? null : (() => {
+        try {
+          return JSON.parse(errorText)
+        } catch {
+          return null
+        }
+      })()
+
+      if (parsed) {
+        const inspected = inspectShowroomBackendPayload(parsed)
+        if (inspected.kind === "error") {
+          throw createBackendPayloadRuntimeError({
+            payloadInfo: {
+              ...inspected,
+              details: {
+                ...(inspected.details ?? {}),
+                releaseId,
+                assetId: asset.assetId,
+                contentHash: asset.contentHash,
+                siteKey: runtimeScope.siteKey,
+                stage: runtimeScope.stage
+              }
+            },
+            fallbackCode: "SHOWROOM_RELEASE_ASSET_UNAVAILABLE",
+            fallbackStep: `download-asset-${asset.assetId}`,
+            endpoint: url,
+            status: response.status
+          })
+        }
+      }
+
       throw createRuntimeError(
         "SHOWROOM_RELEASE_ASSET_UNAVAILABLE",
         `SHOWROOM_RELEASE_ASSET_UNAVAILABLE: ${asset.assetId}@${asset.contentHash} failed with ${response.status}.`,
-        { failedStep: `download-asset-${asset.assetId}`, status: response.status }
+        {
+          releaseId,
+          assetId: asset.assetId,
+          contentHash: asset.contentHash,
+          siteKey: runtimeScope.siteKey,
+          stage: runtimeScope.stage,
+          failedStep: `download-asset-${asset.assetId}`,
+          status: response.status,
+          errorCode: "SHOWROOM_RELEASE_ASSET_UNAVAILABLE"
+        }
       )
     }
 
@@ -912,7 +1174,15 @@ export const createShowroomReleaseRuntime = ({
       bytes,
       asset.contentHash,
       "SHOWROOM_RELEASE_ASSET_HASH_MISMATCH",
-      `verify-asset-${asset.assetId}`
+      `verify-asset-${asset.assetId}`,
+      {
+        releaseId,
+        assetId: asset.assetId,
+        contentHash: asset.contentHash,
+        siteKey: runtimeScope.siteKey,
+        stage: runtimeScope.stage,
+        errorCode: "SHOWROOM_RELEASE_ASSET_HASH_MISMATCH"
+      }
     )
     await storage.putAsset(asset, bytes)
   }
@@ -967,7 +1237,7 @@ export const createShowroomReleaseRuntime = ({
       })
     )
 
-    await mapWithConcurrency(manifest.assets, syncConcurrency, (asset) => fetchAndStoreAsset(asset))
+    await mapWithConcurrency(manifest.assets, syncConcurrency, (asset) => fetchAndStoreAsset(probe.releaseId, asset))
 
     const verifiedRecord = {
       ...stagingRecord,
@@ -1018,10 +1288,18 @@ export const createShowroomReleaseRuntime = ({
         createStatus({
           phase: "update-failed",
           tone: "error",
-          message: `更新失败，当前仍运行 release ${activeReleaseId}`,
+          message: createFailureStatusMessage({
+            activeReleaseId,
+            targetReleaseId: failure.targetReleaseId ?? "",
+            failure: {
+              failureCode: failure.failureCode ?? "",
+              failureDetails: failure.failureDetails ?? {}
+            }
+          }),
           activeReleaseId,
           targetReleaseId: failure.targetReleaseId ?? "",
-          failureCode: failure.failureCode ?? ""
+          failureCode: failure.failureCode ?? "",
+          failureDetails: failure.failureDetails ?? null
         })
       )
     } else {
@@ -1055,15 +1333,17 @@ export const createShowroomReleaseRuntime = ({
         activeReleaseId,
         failureCode: failure.failureCode,
         failedStep: failure.failedStep,
-        failureAt: nowIso(now)
+        failureAt: nowIso(now),
+        failureDetails: failure.failureDetails
       })
       onStatus(
         createStatus({
           phase: "update-failed",
           tone: "error",
-          message: `更新失败，当前仍运行 release ${activeReleaseId}`,
+          message: createFailureStatusMessage({ activeReleaseId, targetReleaseId: "", failure }),
           activeReleaseId,
-          failureCode: failure.failureCode
+          failureCode: failure.failureCode,
+          failureDetails: failure.failureDetails
         })
       )
       return activeReleaseId
@@ -1104,7 +1384,11 @@ export const createShowroomReleaseRuntime = ({
         activeReleaseId,
         failureCode: failure.failureCode,
         failedStep: failure.failedStep,
-        failureAt: nowIso(now)
+        failureAt: nowIso(now),
+        failureDetails: {
+          releaseId: probe.releaseId,
+          ...failure.failureDetails
+        }
       }
 
       await writeSyncFailure(failureRecord)
@@ -1120,7 +1404,8 @@ export const createShowroomReleaseRuntime = ({
           state: "failed",
           failureCode: failure.failureCode,
           failedStep: failure.failedStep,
-          failureAt: failureRecord.failureAt
+          failureAt: failureRecord.failureAt,
+          failureDetails: failureRecord.failureDetails
         })
       }
 
@@ -1128,10 +1413,18 @@ export const createShowroomReleaseRuntime = ({
         createStatus({
           phase: "update-failed",
           tone: "error",
-          message: `更新失败，当前仍运行 release ${activeReleaseId}`,
+          message: createFailureStatusMessage({
+            activeReleaseId,
+            targetReleaseId: probe.releaseId,
+            failure: {
+              ...failure,
+              failureDetails: failureRecord.failureDetails
+            }
+          }),
           activeReleaseId,
           targetReleaseId: probe.releaseId,
-          failureCode: failure.failureCode
+          failureCode: failure.failureCode,
+          failureDetails: failureRecord.failureDetails
         })
       )
 
@@ -1172,6 +1465,7 @@ export const createShowroomReleaseRuntime = ({
       revokeResolvedAssetUrls()
     },
     async start({ onActiveConfig = () => {}, onStatus = () => {} } = {}) {
+      ensureRuntimeSetup()
       disposed = false
       syncLoopId += 1
       clearScheduledSync()
@@ -1199,6 +1493,7 @@ export const createShowroomReleaseRuntime = ({
       scheduleNextSync(loopId, activeReleaseId, callbacks)
     },
     async inspectInstalledState() {
+      ensureRuntimeSetup()
       return {
         activeReleaseId: await readActiveReleaseId(),
         releases: await listManagedReleases(),

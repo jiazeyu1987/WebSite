@@ -346,6 +346,8 @@ export const createShowroomConsumerApp = (root, options = {}) => {
     options.loadWebsiteConfig ??
     (() =>
       fetchShowroomWebsiteConfig({
+        siteKey: options.siteKey,
+        stage: options.stage,
         endpoint: options.endpoint,
         fetchImpl: options.fetchImpl
       }))

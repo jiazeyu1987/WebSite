@@ -211,7 +211,9 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
 
   const playedMetrics = await page.evaluate(() => window.__audioMetrics)
   expect(playedMetrics.playCalls).toBe(1)
-  expect(playedMetrics.createdSrcs).toContainEqual(expect.stringContaining("/showroom/assets/product-101-audio-en/"))
+  expect(playedMetrics.createdSrcs).toContainEqual(
+    expect.stringContaining("/showroom/sites/yingtai-showroom/stages/TEST/assets/product-101-audio-en/")
+  )
 
   await audioToggle.click()
   await expect(audioToggle).toHaveAttribute("data-audio-state", "muted")

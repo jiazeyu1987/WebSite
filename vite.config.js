@@ -1,17 +1,24 @@
 import { defineConfig, loadEnv } from "vite"
 import { createMockShowroomWebsiteConfig } from "./src/showroom-website-config.mock.js"
 import { createMockShowroomReleaseFixture } from "./src/showroom-release-fixture.js"
+import { createScopedShowroomRouteOptions } from "./src/showroom-api.js"
 
 export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
   const backendOrigin = env.VITE_SHOWROOM_BACKEND_ORIGIN || "http://127.0.0.1:48081"
   const useMockShowroom = env.VITE_SHOWROOM_USE_MOCK === "true"
+  const mockRouteOptions = useMockShowroom
+    ? createScopedShowroomRouteOptions({
+        siteKey: env.VITE_SHOWROOM_SITE_KEY,
+        stage: env.VITE_SHOWROOM_STAGE
+      })
+    : null
   const mockFixture = useMockShowroom
     ? await createMockShowroomReleaseFixture({
         websiteConfig: createMockShowroomWebsiteConfig()
       })
     : null
-  const mockRoutes = mockFixture?.buildRoutes()
+  const mockRoutes = mockFixture?.buildRoutes(mockRouteOptions)
   const proxy = {
     "/admin-api/infra/file": {
       target: backendOrigin,
@@ -20,15 +27,7 @@ export default defineConfig(async ({ mode }) => {
   }
 
   if (!useMockShowroom) {
-    proxy["/showroom/release"] = {
-      target: backendOrigin,
-      changeOrigin: true
-    }
-    proxy["/showroom/assets"] = {
-      target: backendOrigin,
-      changeOrigin: true
-    }
-    proxy["/showroom/display"] = {
+    proxy["/showroom/sites"] = {
       target: backendOrigin,
       changeOrigin: true
     }

@@ -1,12 +1,49 @@
 import { describe, expect, it, vi } from "vitest"
 import {
   SHOWROOM_WEBSITE_CONFIG_ENDPOINT,
+  createShowroomScopeKey,
   fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
   mapShowroomWebsiteConfig
 } from "./showroom-api.js"
 import { createMockShowroomReleaseFixture } from "./showroom-release-fixture.js"
 import { createMemoryReleaseStorage, createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
+
+const TEST_SCOPE = {
+  siteKey: "yingtai-showroom",
+  stage: "TEST"
+}
+
+const PROD_SCOPE = {
+  siteKey: "yingtai-showroom",
+  stage: "PROD"
+}
+
+const createScopedRouteOptions = ({ siteKey, stage }) => {
+  const scopeBase = `/showroom/sites/${encodeURIComponent(siteKey)}/stages/${encodeURIComponent(stage)}`
+
+  return {
+    currentEndpoint: `${scopeBase}/release/current`,
+    manifestBaseUrl: `${scopeBase}/release`,
+    assetBaseUrl: `${scopeBase}/assets`,
+    websiteConfigEndpoint: `${scopeBase}/display/website-config`
+  }
+}
+
+const TEST_ROUTES = createScopedRouteOptions(TEST_SCOPE)
+
+const createTestStorage = () =>
+  createMemoryReleaseStorage({
+    assetBaseUrl: TEST_ROUTES.assetBaseUrl,
+    scopeKey: createShowroomScopeKey(TEST_SCOPE)
+  })
+
+const createTestRuntime = (options = {}) =>
+  createShowroomReleaseRuntime({
+    ...TEST_SCOPE,
+    assetBaseUrl: TEST_ROUTES.assetBaseUrl,
+    ...options
+  })
 
 const createWebsiteConfigPayload = ({
   releaseLabel = "A",
@@ -91,7 +128,7 @@ const createWebsiteConfigPayload = ({
 })
 
 const createFixtureFetch = (fixture, options = {}) => {
-  const routes = fixture.buildRoutes()
+  const routes = fixture.buildRoutes(options.routeOptions ?? TEST_ROUTES)
   const corruptAssetKey = options.corruptAssetKey ?? ""
   const failCurrent = options.failCurrent ?? false
 
@@ -217,7 +254,23 @@ describe("mapShowroomWebsiteConfig", () => {
 })
 
 describe("fetchShowroomWebsiteConfig", () => {
-  it("loads and maps the legacy compatibility payload only when explicitly requested", async () => {
+  it("requires an explicit public site scope before requesting website-config", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ code: 0, data: createWebsiteConfigPayload() }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json"
+        }
+      })
+    )
+
+    await expect(fetchShowroomWebsiteConfigPayload({ fetchImpl })).rejects.toMatchObject({
+      code: "SHOWROOM_SITE_SELECTOR_REQUIRED"
+    })
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it("loads and maps the scoped active release projection only when explicitly requested", async () => {
     const payload = createWebsiteConfigPayload()
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
@@ -227,14 +280,32 @@ describe("fetchShowroomWebsiteConfig", () => {
       })
     })
 
-    const mapped = await fetchShowroomWebsiteConfig({ fetchImpl })
+    const mapped = await fetchShowroomWebsiteConfig({
+      ...TEST_SCOPE,
+      fetchImpl
+    })
 
-    expect(fetchImpl).toHaveBeenCalledWith(SHOWROOM_WEBSITE_CONFIG_ENDPOINT, {
+    expect(fetchImpl).toHaveBeenCalledWith(TEST_ROUTES.websiteConfigEndpoint, {
       headers: {
         Accept: "application/json"
       }
     })
     expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].fieldCode).toBe("name")
+  })
+
+  it("rejects a custom website-config endpoint that does not match the public site scope", async () => {
+    const fetchImpl = vi.fn()
+
+    await expect(
+      fetchShowroomWebsiteConfigPayload({
+        ...TEST_SCOPE,
+        endpoint: "/showroom/display/website-config",
+        fetchImpl
+      })
+    ).rejects.toMatchObject({
+      code: "SHOWROOM_RELEASE_SCOPE_MISMATCH"
+    })
+    expect(fetchImpl).not.toHaveBeenCalled()
   })
 
   it("accepts the live success envelope when the backend returns result instead of data", async () => {
@@ -254,15 +325,117 @@ describe("fetchShowroomWebsiteConfig", () => {
         })
     })
 
-    const resolved = await fetchShowroomWebsiteConfigPayload({ fetchImpl })
+    const resolved = await fetchShowroomWebsiteConfigPayload({
+      ...TEST_SCOPE,
+      fetchImpl
+    })
 
     expect(resolved).toEqual(payload)
   })
 })
 
 describe("createShowroomReleaseRuntime", () => {
-  it("surfaces the backend envelope message when current probe returns a 200 error payload", async () => {
+  it("fails before network access when the public site scope is missing", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ code: 0, data: {} }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json"
+        }
+      })
+    )
     const runtime = createShowroomReleaseRuntime({
+      fetchImpl,
+      storage: createMemoryReleaseStorage()
+    })
+
+    await expect(runtime.start()).rejects.toMatchObject({
+      code: "SHOWROOM_SITE_SELECTOR_REQUIRED"
+    })
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it("uses site and stage scoped release, document, and asset endpoints", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "TEST" })
+    })
+    const fetchImpl = createFixtureFetch(fixture, {
+      routeOptions: TEST_ROUTES
+    })
+    const runtime = createTestRuntime({
+      fetchImpl,
+      storage: createTestStorage()
+    })
+    let activeConfig = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      }
+    })
+
+    const requestedUrls = fetchImpl.mock.calls.map(([url]) => url)
+    expect(requestedUrls).toContain(TEST_ROUTES.currentEndpoint)
+    expect(requestedUrls).toContain(`${TEST_ROUTES.manifestBaseUrl}/${fixture.probe.releaseId}/manifest`)
+    expect(requestedUrls).toContain(`${TEST_ROUTES.manifestBaseUrl}/${fixture.probe.releaseId}/documents/website-index.json`)
+    expect(requestedUrls.some((url) => url === "/showroom/release/current")).toBe(false)
+    expect(requestedUrls.every((url) => String(url).includes("/showroom/sites/yingtai-showroom/stages/TEST/"))).toBe(true)
+    expect(activeConfig.company.homeImage).toContain("/showroom/sites/yingtai-showroom/stages/TEST/assets/company-home-image/")
+  })
+
+  it("keeps TEST and PROD release metadata isolated even when releaseId matches", async () => {
+    const sharedStorage = createMemoryReleaseStorage()
+    const releaseId = "20260526T010203Z-shared"
+    const testFixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "TEST" }),
+      releaseId
+    })
+    const prodFixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "PROD" }),
+      releaseId
+    })
+    const prodRoutes = createScopedRouteOptions(PROD_SCOPE)
+
+    const testRuntime = createTestRuntime({
+      fetchImpl: createFixtureFetch(testFixture, {
+        routeOptions: TEST_ROUTES
+      }),
+      storage: sharedStorage
+    })
+    await testRuntime.start()
+
+    const prodRuntime = createShowroomReleaseRuntime({
+      ...PROD_SCOPE,
+      assetBaseUrl: prodRoutes.assetBaseUrl,
+      fetchImpl: createFixtureFetch(prodFixture, {
+        routeOptions: prodRoutes
+      }),
+      storage: sharedStorage
+    })
+    await prodRuntime.start()
+
+    let testBootConfig = null
+    await testRuntime.start({
+      onActiveConfig: (payload) => {
+        testBootConfig = payload.config
+      }
+    })
+
+    let prodBootConfig = null
+    await prodRuntime.start({
+      onActiveConfig: (payload) => {
+        prodBootConfig = payload.config
+      }
+    })
+
+    expect(testBootConfig.company.subtitleZh).toBe("公司中文讲解 TEST")
+    expect(prodBootConfig.company.subtitleZh).toBe("公司中文讲解 PROD")
+    expect((await testRuntime.inspectInstalledState()).activeReleaseId).toBe(releaseId)
+    expect((await prodRuntime.inspectInstalledState()).activeReleaseId).toBe(releaseId)
+  })
+
+  it("surfaces the backend envelope message when current probe returns a 200 error payload", async () => {
+    const runtime = createTestRuntime({
       fetchImpl: vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ code: 401, msg: "账号未登录", data: null }), {
           status: 200,
@@ -271,17 +444,17 @@ describe("createShowroomReleaseRuntime", () => {
           }
         })
       ),
-      storage: createMemoryReleaseStorage()
+      storage: createTestStorage()
     })
 
     await expect(runtime.start()).rejects.toMatchObject({
       message:
-        "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE: backend returned code 401 (账号未登录) from /showroom/release/current."
+        `SHOWROOM_RELEASE_CURRENT_UNAVAILABLE: backend returned code 401 (账号未登录) from ${TEST_ROUTES.currentEndpoint}.`
     })
   })
 
   it("surfaces the backend JSON error body when current probe returns HTTP 500", async () => {
-    const runtime = createShowroomReleaseRuntime({
+    const runtime = createTestRuntime({
       fetchImpl: vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
@@ -298,12 +471,40 @@ describe("createShowroomReleaseRuntime", () => {
           }
         )
       ),
-      storage: createMemoryReleaseStorage()
+      storage: createTestStorage()
     })
 
     await expect(runtime.start()).rejects.toMatchObject({
       message:
-        "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE: backend returned code SHOWROOM_RELEASE_BROKEN (SHOWROOM_RELEASE_BROKEN: current pointer is unreadable.) from /showroom/release/current."
+        `SHOWROOM_RELEASE_CURRENT_UNAVAILABLE: backend returned code SHOWROOM_RELEASE_BROKEN (SHOWROOM_RELEASE_BROKEN: current pointer is unreadable.) from ${TEST_ROUTES.currentEndpoint}.`
+    })
+  })
+
+  it("fails when the current probe returns a release from another public stage", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "PROD" })
+    })
+    const runtime = createTestRuntime({
+      fetchImpl: vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            ...fixture.probe,
+            siteKey: TEST_SCOPE.siteKey,
+            stage: "PROD"
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json"
+            }
+          }
+        )
+      ),
+      storage: createTestStorage()
+    })
+
+    await expect(runtime.start()).rejects.toMatchObject({
+      code: "SHOWROOM_RELEASE_SCOPE_MISMATCH"
     })
   })
 
@@ -311,8 +512,8 @@ describe("createShowroomReleaseRuntime", () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
     })
-    const storage = createMemoryReleaseStorage()
-    const runtime = createShowroomReleaseRuntime({
+    const storage = createTestStorage()
+    const runtime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture),
       storage
     })
@@ -358,9 +559,9 @@ describe("createShowroomReleaseRuntime", () => {
       assets: [...fixture.manifest.assets].reverse()
     }
 
-    const runtime = createShowroomReleaseRuntime({
+    const runtime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture),
-      storage: createMemoryReleaseStorage()
+      storage: createTestStorage()
     })
 
     let activeReleaseId = ""
@@ -374,7 +575,7 @@ describe("createShowroomReleaseRuntime", () => {
   })
 
   it("keeps the current active release and records the failure when a new asset fails verification", async () => {
-    const storage = createMemoryReleaseStorage()
+    const storage = createTestStorage()
     const fixtureA = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" }),
       releaseId: "20260523T101500Z-a1b2c3d4e5f6"
@@ -384,16 +585,16 @@ describe("createShowroomReleaseRuntime", () => {
       releaseId: "20260523T111500Z-f6e5d4c3b2a1"
     })
 
-    const runtimeA = createShowroomReleaseRuntime({
+    const runtimeA = createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureA),
       storage
     })
     await runtimeA.start()
 
-    const corruptAssetKey = Array.from(fixtureB.buildRoutes().assetUrls.keys()).find((key) =>
+    const corruptAssetKey = Array.from(fixtureB.buildRoutes(TEST_ROUTES).assetUrls.keys()).find((key) =>
       key.startsWith("product-240-audio-en::")
     )
-    const runtimeB = createShowroomReleaseRuntime({
+    const runtimeB = createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureB, { corruptAssetKey }),
       storage
     })
@@ -415,24 +616,36 @@ describe("createShowroomReleaseRuntime", () => {
 
     expect(readyConfig.company.subtitleZh).toBe("公司中文讲解 A")
     expect(failureStatus.failureCode).toBe("SHOWROOM_RELEASE_ASSET_HASH_MISMATCH")
+    expect(failureStatus.message).toContain(`当前仍运行 release ${fixtureA.probe.releaseId}`)
+    expect(failureStatus.message).toContain(`目标 release ${fixtureB.probe.releaseId}`)
+    expect(failureStatus.message).toContain("assetId=product-240-audio-en")
+    expect(failureStatus.message).toContain("contentHash=")
+    expect(failureStatus.failureDetails).toMatchObject({
+      releaseId: fixtureB.probe.releaseId,
+      assetId: "product-240-audio-en"
+    })
     expect(installedState.activeReleaseId).toBe(fixtureA.probe.releaseId)
     expect(installedState.syncFailure?.targetReleaseId).toBe(fixtureB.probe.releaseId)
     expect(installedState.syncFailure?.failureCode).toBe("SHOWROOM_RELEASE_ASSET_HASH_MISMATCH")
+    expect(installedState.syncFailure?.failureDetails).toMatchObject({
+      releaseId: fixtureB.probe.releaseId,
+      assetId: "product-240-audio-en"
+    })
   })
 
   it("boots offline from the verified active release and keeps the active pointer unchanged", async () => {
-    const storage = createMemoryReleaseStorage()
+    const storage = createTestStorage()
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
     })
 
-    const installerRuntime = createShowroomReleaseRuntime({
+    const installerRuntime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture),
       storage
     })
     await installerRuntime.start()
 
-    const offlineRuntime = createShowroomReleaseRuntime({
+    const offlineRuntime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture, { failCurrent: true }),
       storage
     })
@@ -456,18 +669,18 @@ describe("createShowroomReleaseRuntime", () => {
   })
 
   it("normalizes old product owner fields from an already installed release document", async () => {
-    const storage = createMemoryReleaseStorage()
+    const storage = createTestStorage()
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
     })
 
-    await createShowroomReleaseRuntime({
+    await createTestRuntime({
       fetchImpl: createFixtureFetch(fixture),
       storage
     }).start()
     await storage.putDocument(fixture.probe.releaseId, fixture.documents.get("product-detail-240"))
 
-    const offlineRuntime = createShowroomReleaseRuntime({
+    const offlineRuntime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture, { failCurrent: true }),
       storage
     })
@@ -493,9 +706,9 @@ describe("createShowroomReleaseRuntime", () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
     })
-    const runtime = createShowroomReleaseRuntime({
+    const runtime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture),
-      storage: createMemoryReleaseStorage(),
+      storage: createTestStorage(),
       maxLocalCacheBytes: fixture.probe.installBytes - 1
     })
 
@@ -505,7 +718,7 @@ describe("createShowroomReleaseRuntime", () => {
   })
 
   it("clears non-active failed install remnants before the quota precheck", async () => {
-    const storage = createMemoryReleaseStorage()
+    const storage = createTestStorage()
     const failedFixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "failed" }),
       releaseId: "20260525T010000Z-failed"
@@ -526,7 +739,7 @@ describe("createShowroomReleaseRuntime", () => {
       failedStep: ""
     })
 
-    const runtime = createShowroomReleaseRuntime({
+    const runtime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture),
       storage,
       maxLocalCacheBytes: fixture.probe.installBytes + 1
@@ -540,7 +753,7 @@ describe("createShowroomReleaseRuntime", () => {
   })
 
   it("retains at most two verified releases and preserves shared asset hashes during GC", async () => {
-    const storage = createMemoryReleaseStorage()
+    const storage = createTestStorage()
     const fixtureA = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A", sharedCompanyImage: true }),
       releaseId: "20260523T101500Z-a1"
@@ -554,20 +767,20 @@ describe("createShowroomReleaseRuntime", () => {
       releaseId: "20260523T121500Z-c3"
     })
 
-    await createShowroomReleaseRuntime({
+    await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureA),
       storage
     }).start()
-    await createShowroomReleaseRuntime({
+    await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureB),
       storage
     }).start()
-    await createShowroomReleaseRuntime({
+    await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureC),
       storage
     }).start()
 
-    const installedState = await createShowroomReleaseRuntime({
+    const installedState = await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureC),
       storage
     }).inspectInstalledState()
@@ -583,7 +796,7 @@ describe("createShowroomReleaseRuntime", () => {
   })
 
   it("keeps polling after start and switches to a newer release without a manual reload", async () => {
-    const storage = createMemoryReleaseStorage()
+    const storage = createTestStorage()
     const fixtureA = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" }),
       releaseId: "20260524T101500Z-a1"
@@ -609,7 +822,7 @@ describe("createShowroomReleaseRuntime", () => {
     const fetchImpl = vi.fn((url, init) => (activeFixture === fixtureA ? fetchA : fetchB)(url, init))
     const activations = []
 
-    const runtime = createShowroomReleaseRuntime({
+    const runtime = createTestRuntime({
       fetchImpl,
       storage,
       pollIntervalMs: 1000,
@@ -639,7 +852,7 @@ describe("createShowroomReleaseRuntime", () => {
   })
 
   it("installs a new release with shared cached assets when only documents add disk usage", async () => {
-    const storage = createMemoryReleaseStorage()
+    const storage = createTestStorage()
     const websiteConfigA = createWebsiteConfigPayload({ releaseLabel: "A" })
     const websiteConfigB = structuredClone(websiteConfigA)
     websiteConfigB.company.subtitleZh = "公司中文讲解 B"
@@ -658,7 +871,7 @@ describe("createShowroomReleaseRuntime", () => {
     const fixtureBNonAssetBytes = fixtureB.probe.installBytes - fixtureBAssetBytes
     const maxLocalCacheBytes = fixtureA.probe.installBytes + fixtureBNonAssetBytes + 1
 
-    await createShowroomReleaseRuntime({
+    await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureA),
       storage,
       maxLocalCacheBytes
@@ -666,7 +879,7 @@ describe("createShowroomReleaseRuntime", () => {
 
     let activeConfig = null
     let activeReleaseId = ""
-    const updatedRuntime = createShowroomReleaseRuntime({
+    const updatedRuntime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureB),
       storage,
       maxLocalCacheBytes
@@ -699,9 +912,9 @@ describe("createShowroomReleaseRuntime", () => {
       }
     })
 
-    const runtime = createShowroomReleaseRuntime({
+    const runtime = createTestRuntime({
       fetchImpl: createFixtureFetch(fixture),
-      storage: createMemoryReleaseStorage(),
+      storage: createTestStorage(),
       pollIntervalMs: 1000,
       scheduleSync,
       cancelScheduledSync

@@ -2,6 +2,12 @@ export const SHOWROOM_WEBSITE_CONFIG_ENDPOINT =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SHOWROOM_WEBSITE_CONFIG_ENDPOINT) ||
   "/showroom/display/website-config"
 
+export const SHOWROOM_SITE_KEY =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_SHOWROOM_SITE_KEY) || ""
+
+export const SHOWROOM_STAGE =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_SHOWROOM_STAGE) || ""
+
 export const RELEASE_CURRENT_ENDPOINT =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_RELEASE_CURRENT_ENDPOINT) || "/showroom/release/current"
 
@@ -35,6 +41,8 @@ const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key)
 
 const isObjectRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value)
 
+const SHOWROOM_STAGES = new Set(["TEST", "PROD"])
+
 const PRODUCT_OWNER_TYPE_FIELD_CODE = "product_owner_type"
 const PRODUCT_LICENSE_HOLDER_LABEL_ZH = "持证人"
 const PRODUCT_LICENSE_HOLDER_LABEL_EN = "License Holder"
@@ -59,6 +67,129 @@ const firstNonBlankString = (...values) => {
   return ""
 }
 
+const createShowroomApiError = (code, message, details = {}) => {
+  const error = new Error(message)
+  error.code = code
+  error.details = details
+  return error
+}
+
+const normalizeScopeString = (value) => (typeof value === "string" ? value.trim() : "")
+
+const normalizeStage = (value) => normalizeScopeString(value).toUpperCase()
+
+export const createShowroomScopeKey = ({ siteKey, stage }) => `${siteKey}::${stage}`
+
+export const resolveShowroomPublicScope = ({
+  siteKey = SHOWROOM_SITE_KEY,
+  stage = SHOWROOM_STAGE
+} = {}) => {
+  const normalizedSiteKey = normalizeScopeString(siteKey)
+  const normalizedStage = normalizeStage(stage)
+
+  if (!normalizedSiteKey || !normalizedStage) {
+    throw createShowroomApiError(
+      "SHOWROOM_SITE_SELECTOR_REQUIRED",
+      "SHOWROOM_SITE_SELECTOR_REQUIRED: siteKey and stage are required for public showroom requests.",
+      {
+        siteKey: normalizedSiteKey,
+        stage: normalizedStage
+      }
+    )
+  }
+
+  if (!SHOWROOM_STAGES.has(normalizedStage)) {
+    throw createShowroomApiError(
+      "SHOWROOM_STAGE_INVALID",
+      `SHOWROOM_STAGE_INVALID: stage ${normalizedStage} is not supported.`,
+      {
+        siteKey: normalizedSiteKey,
+        stage: normalizedStage
+      }
+    )
+  }
+
+  return {
+    siteKey: normalizedSiteKey,
+    stage: normalizedStage,
+    scopeKey: createShowroomScopeKey({
+      siteKey: normalizedSiteKey,
+      stage: normalizedStage
+    })
+  }
+}
+
+export const createScopedShowroomRouteOptions = (scope) => {
+  const resolvedScope = resolveShowroomPublicScope(scope)
+  const scopeBase = `/showroom/sites/${encodeURIComponent(resolvedScope.siteKey)}/stages/${encodeURIComponent(resolvedScope.stage)}`
+
+  return {
+    scope: resolvedScope,
+    scopeBase,
+    currentEndpoint: `${scopeBase}/release/current`,
+    manifestBaseUrl: `${scopeBase}/release`,
+    assetBaseUrl: `${scopeBase}/assets`,
+    websiteConfigEndpoint: `${scopeBase}/display/website-config`
+  }
+}
+
+const getEndpointPath = (endpoint) => {
+  try {
+    return new URL(endpoint, "http://showroom.local").pathname
+  } catch {
+    return ""
+  }
+}
+
+export const assertEndpointMatchesScope = (endpoint, scope, endpointLabel) => {
+  const routeOptions = createScopedShowroomRouteOptions(scope)
+  const endpointPath = getEndpointPath(endpoint)
+
+  if (endpointPath !== routeOptions.scopeBase && !endpointPath.startsWith(`${routeOptions.scopeBase}/`)) {
+    throw createShowroomApiError(
+      "SHOWROOM_RELEASE_SCOPE_MISMATCH",
+      `SHOWROOM_RELEASE_SCOPE_MISMATCH: ${endpointLabel} endpoint ${endpoint} is outside ${routeOptions.scopeBase}.`,
+      {
+        endpoint,
+        endpointLabel,
+        siteKey: routeOptions.scope.siteKey,
+        stage: routeOptions.scope.stage
+      }
+    )
+  }
+
+  return endpoint
+}
+
+export const assertPayloadScopeMatches = (payload, scope, payloadLabel) => {
+  if (!isObjectRecord(payload)) {
+    return
+  }
+
+  const resolvedScope = resolveShowroomPublicScope(scope)
+  const payloadSiteKey = normalizeScopeString(payload.siteKey)
+  const payloadStage = normalizeStage(payload.stage)
+  const siteKeyMismatch = payloadSiteKey && payloadSiteKey !== resolvedScope.siteKey
+  const stageMismatch = payloadStage && payloadStage !== resolvedScope.stage
+
+  if (!siteKeyMismatch && !stageMismatch) {
+    return
+  }
+
+  throw createShowroomApiError(
+    "SHOWROOM_RELEASE_SCOPE_MISMATCH",
+    `SHOWROOM_RELEASE_SCOPE_MISMATCH: ${payloadLabel} returned ${payloadSiteKey || "<missing>"}/${payloadStage || "<missing>"} for ${resolvedScope.siteKey}/${resolvedScope.stage}.`,
+    {
+      payloadLabel,
+      expectedSiteKey: resolvedScope.siteKey,
+      expectedStage: resolvedScope.stage,
+      actualSiteKey: payloadSiteKey,
+      actualStage: payloadStage,
+      releaseId: payload.releaseId ?? ""
+    }
+  )
+}
+
 const normalizeBackendEnvelopeCode = (value) => {
   if (typeof value === "number" && Number.isFinite(value)) {
     return String(value)
@@ -69,6 +200,16 @@ const normalizeBackendEnvelopeCode = (value) => {
   }
 
   return ""
+}
+
+const normalizeBackendDetails = (...values) => {
+  for (const value of values) {
+    if (isObjectRecord(value)) {
+      return value
+    }
+  }
+
+  return {}
 }
 
 const parseJsonMaybe = (text) => {
@@ -98,7 +239,8 @@ export const inspectShowroomBackendPayload = (payload) => {
       return {
         kind: "error",
         code,
-        message
+        message,
+        details: normalizeBackendDetails(payload.error.details, payload.details)
       }
     }
   }
@@ -145,7 +287,8 @@ export const inspectShowroomBackendPayload = (payload) => {
   return {
     kind: "error",
     code,
-    message: firstNonBlankString(payload.msg, payload.message)
+    message: firstNonBlankString(payload.msg, payload.message),
+    details: normalizeBackendDetails(payload.details)
   }
 }
 
@@ -153,7 +296,20 @@ const createBackendResponseError = (errorPrefix, endpoint, payloadInfo, status) 
   const code = payloadInfo.code || (typeof status === "number" ? String(status) : "unknown")
   const message =
     payloadInfo.message || (typeof status === "number" ? `request failed with ${status}.` : "unknown error")
-  return new Error(`${errorPrefix}: backend returned code ${code} (${message}) from ${endpoint}.`)
+  const details = {
+    ...(isObjectRecord(payloadInfo.details) ? payloadInfo.details : {}),
+    backendCode: code,
+    endpoint
+  }
+  if (typeof status === "number") {
+    details.status = status
+  }
+
+  return createShowroomApiError(
+    code,
+    `${errorPrefix}: backend returned code ${code} (${message}) from ${endpoint}.`,
+    details
+  )
 }
 
 const unwrapShowroomBackendPayload = (payload, { endpoint, errorPrefix }) => {
@@ -718,14 +874,20 @@ export const createSha256Hex = async (input) => {
 }
 
 export const fetchShowroomWebsiteConfigPayload = async ({
-  endpoint = SHOWROOM_WEBSITE_CONFIG_ENDPOINT,
+  siteKey = SHOWROOM_SITE_KEY,
+  stage = SHOWROOM_STAGE,
+  endpoint,
   fetchImpl = globalThis.fetch
 } = {}) => {
   if (typeof fetchImpl !== "function") {
     throw new Error("SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE: fetch implementation is required.")
   }
 
-  const response = await fetchImpl(endpoint, {
+  const scope = resolveShowroomPublicScope({ siteKey, stage })
+  const scopedEndpoint = endpoint ?? createScopedShowroomRouteOptions(scope).websiteConfigEndpoint
+  assertEndpointMatchesScope(scopedEndpoint, scope, "website-config")
+
+  const response = await fetchImpl(scopedEndpoint, {
     headers: {
       Accept: "application/json"
     }
@@ -742,7 +904,7 @@ export const fetchShowroomWebsiteConfigPayload = async ({
     if (payload) {
       const inspected = inspectShowroomBackendPayload(payload)
       if (inspected.kind === "error") {
-        throw createBackendResponseError("SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE", endpoint, inspected, response.status)
+        throw createBackendResponseError("SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE", scopedEndpoint, inspected, response.status)
       }
     }
 
@@ -754,7 +916,7 @@ export const fetchShowroomWebsiteConfigPayload = async ({
   }
 
   return unwrapShowroomBackendPayload(payload, {
-    endpoint,
+    endpoint: scopedEndpoint,
     errorPrefix: "SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE"
   })
 }
