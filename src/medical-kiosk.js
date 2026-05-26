@@ -551,6 +551,10 @@ const createCompanyDetailMarkup = (company, state) => {
   const companyName = getCompanyName(company, state.language)
   const visibleFields = resolveCompanyDetailFields(company, state.language)
   const playbackLabel = state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel
+  const playbackFailureMarkup =
+    state.playbackStatus === "failed"
+      ? `<p class="kiosk-detail__state kiosk-company-detail__playback-hint" data-speaking-state>${state.playbackMessage}</p>`
+      : ""
 
   return `
     <section class="kiosk-company-detail" data-company-detail-panel>
@@ -569,7 +573,7 @@ const createCompanyDetailMarkup = (company, state) => {
           >
             ${createSettingsIconMarkup()}
           </button>
-          <p class="kiosk-detail__state kiosk-company-detail__playback-hint" data-speaking-state>${state.playbackMessage}</p>
+          ${playbackFailureMarkup}
         </div>
       </header>
       ${createCompanyDetailSettingsPanelMarkup(state)}

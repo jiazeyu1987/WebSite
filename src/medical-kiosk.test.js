@@ -467,6 +467,8 @@ describe("createMedicalKioskApp", () => {
     expect(root.textContent).not.toContain("Honors and Awards")
     expect(root.textContent).not.toContain("Core Manufacturing Capability")
     expect(root.querySelector("[data-company-detail-transcript]")).toBeNull()
+    expect(root.querySelector("[data-speaking-state]")).toBeNull()
+    expect(root.textContent).not.toContain("点击播放语音讲解")
 
     root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
@@ -479,6 +481,8 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-company-detail-playback-label]")).toBeNull()
     expect(root.querySelector("[data-company-detail-playback-button]")?.textContent?.trim()).toBe("")
     expect(root.querySelector("[data-company-detail-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
+    expect(root.querySelector("[data-speaking-state]")).toBeNull()
+    expect(root.textContent).not.toContain("正在播放语音讲解")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Mute audio")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("data-audio-state")).toBe("unmuted")
 
@@ -486,6 +490,29 @@ describe("createMedicalKioskApp", () => {
 
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Unmute audio")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("data-audio-state")).toBe("muted")
+  })
+
+  it("keeps company detail idle and playing narration status text hidden", async () => {
+    const audioFactory = createAudioFactoryStub()
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      createAudio: audioFactory.factory
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-speaking-state]")).toBeNull()
+    expect(root.textContent).not.toContain("点击播放语音讲解")
+
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(1)
+    expect(root.querySelector("[data-speaking-state]")).toBeNull()
+    expect(root.textContent).not.toContain("正在播放语音讲解")
+    expect(root.querySelector("[data-speech-toggle]")?.getAttribute("aria-label")).toBe("暂停讲解")
   })
 
   it("company detail settings opens a slider panel from the detail header", async () => {
@@ -884,6 +911,29 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-voice-panel]")).not.toBeNull()
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("data-audio-state")).toBe("muted")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Unmute audio")
+  })
+
+  it("keeps the public narration playing status hidden outside the icon-only playback button", async () => {
+    const audioFactory = createAudioFactoryStub()
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      createAudio: audioFactory.factory
+    })
+    await flush()
+
+    expect(root.querySelector("[data-voice-playback-state]")).toBeNull()
+
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const playbackState = root.querySelector("[data-voice-playback-state]")
+    const playbackButton = root.querySelector("[data-speech-toggle]")
+
+    expect(audioFactory.controllers).toHaveLength(1)
+    expect(playbackState).toBeNull()
+    expect(root.textContent).not.toContain("正在播放语音讲解")
+    expect(playbackButton?.textContent?.trim()).toBe("")
+    expect(playbackButton?.getAttribute("aria-label")).toBe("暂停讲解")
   })
 
   it("renders the language toggle as a text badge", async () => {
