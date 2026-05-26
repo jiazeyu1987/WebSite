@@ -355,6 +355,39 @@ describe("createMedicalKioskApp", () => {
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
   })
 
+  it("renders product card names in a centered white label on a blue bottom strip", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const firstProductCard = root.querySelector("[data-product-card]")
+    const productArt = firstProductCard?.querySelector(".kiosk-card__art")
+    const productLabel = firstProductCard?.querySelector("[data-product-card-label]")
+
+    expect(firstProductCard).not.toBeNull()
+    expect(productArt).not.toBeNull()
+    expect(productLabel).not.toBeNull()
+
+    const artStyle = getComputedStyle(productArt)
+    const labelStyle = getComputedStyle(productLabel)
+
+    expect(artStyle.bottom).toBe("48px")
+    expect(labelStyle.left).toBe("0px")
+    expect(labelStyle.right).toBe("0px")
+    expect(labelStyle.bottom).toBe("0px")
+    expect(labelStyle.minHeight).toBe("48px")
+    expect(labelStyle.display).toBe("flex")
+    expect(labelStyle.alignItems).toBe("center")
+    expect(labelStyle.justifyContent).toBe("center")
+    expect(labelStyle.textAlign).toBe("center")
+    expect(labelStyle.backgroundColor).toBe("rgb(37, 88, 167)")
+    expect(labelStyle.color).toBe("rgb(255, 255, 255)")
+    expect(labelStyle.textShadow).toBe("none")
+  })
+
   it("shows drag feedback during a horizontal pointer swipe and clears it on cancel", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

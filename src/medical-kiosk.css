@@ -828,7 +828,10 @@ body::before {
 
 .kiosk-card__art {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 48px;
+  left: 0;
   z-index: 0;
 }
 
@@ -845,15 +848,23 @@ body::before {
 
 .kiosk-card__label {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 10px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 1;
-  color: var(--kiosk-product-card-label-color, var(--kiosk-primary));
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 14px;
+  background: #2558a7;
+  color: #ffffff;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.4;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: none;
+  overflow-wrap: anywhere;
 }
 
 .kiosk-product-art {
