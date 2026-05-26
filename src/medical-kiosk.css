@@ -830,7 +830,7 @@ body::before {
   position: absolute;
   top: 0;
   right: 0;
-  bottom: 56px;
+  bottom: 35px;
   left: 0;
   z-index: 0;
 }
@@ -855,13 +855,13 @@ body::before {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 56px;
-  padding: 9px 16px;
+  min-height: 35px;
+  padding: 6px 16px;
   background: #2558a7;
   color: #ffffff;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 22.5px;
+  line-height: 20px;
   text-align: center;
   text-shadow: none;
   overflow-wrap: anywhere;
