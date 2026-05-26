@@ -50,11 +50,16 @@ BDD: kiosk 控制按钮匹配目标圆形按钮风格 -> Given 用户在 kiosk �
   - 已记录 BDD 场景。
   - 已新增按钮圆形蓝描边风格测试，并确认 RED 失败。
   - 已最小修改 `src/medical-kiosk.css`，将 kiosk 图标按钮改为白底蓝色圆形描边风格。
-  - 已完成 focused test、完整 `src/medical-kiosk.test.js` 和生产构建验证。
+  - 已完成 focused GREEN、完整单元回归和生产构建验证。
   - 已完成 task-closeout-cleanup 预览，确认无可清理临时文件。
 - 阻塞与影响：
-  - 暂无阻塞。
+  - 真实浏览器数据验证前置缺失：`http://127.0.0.1:48081/showroom/release/current` 当前无法连接。影响：本轮未用真实后端数据打开根路径做浏览器截图验证；未切换到 mock 数据替代。
 
-## Current Status
+## 最终验证结果
 
-completed
+- `npm test -- --run src/medical-kiosk.test.js -t "round blue outline"` -> PASS
+- `npm test -- --run src/medical-kiosk.test.js` -> PASS，31 tests passed
+- `npm test -- --run` -> PASS，66 tests passed
+- `npm run build` -> PASS
+- 真实后端探测：`http://127.0.0.1:48081/showroom/release/current` -> FAIL，无法连接到远程服务器；按 no-fallback 规则未使用 mock 页面冒充真实浏览器验证。
+- closeout 预览：ready，delete `<none>`、blocked `<none>`、warnings `<none>`。
