@@ -383,7 +383,7 @@ describe("createMedicalKioskApp", () => {
     expect(labelStyle.alignItems).toBe("center")
     expect(labelStyle.justifyContent).toBe("center")
     expect(labelStyle.textAlign).toBe("center")
-    expect(labelStyle.backgroundColor).toBe("rgba(37, 88, 167, 0.7)")
+    expect(labelStyle.backgroundColor).toBe("rgb(37, 88, 167)")
     expect(labelStyle.color).toBe("rgb(255, 255, 255)")
     expect(labelStyle.fontSize).toBe("12px")
     expect(labelStyle.fontWeight).toBe("700")

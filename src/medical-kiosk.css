@@ -857,7 +857,7 @@ body::before {
   justify-content: center;
   min-height: 35px;
   padding: 6px 16px;
-  background: rgba(37, 88, 167, 0.7);
+  background: #2558a7;
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
