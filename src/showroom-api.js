@@ -128,8 +128,7 @@ export const createScopedShowroomRouteOptions = (scope) => {
     scopeBase,
     currentEndpoint: `${scopeBase}/release/current`,
     manifestBaseUrl: `${scopeBase}/release`,
-    assetBaseUrl: `${scopeBase}/assets`,
-    websiteConfigEndpoint: `${scopeBase}/display/website-config`
+    assetBaseUrl: `${scopeBase}/assets`
   }
 }
 
@@ -699,6 +698,42 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
   }
 }
 
+const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
+  company: {
+    companyId: config.company.id,
+    name: config.company.name,
+    nameEn: config.company.nameEn,
+    homeImageUrl: config.company.homeImage,
+    subtitleZh: config.company.subtitleZh,
+    subtitleEn: config.company.subtitleEn,
+    audioZhUrl: config.company.audioZh,
+    audioEnUrl: config.company.audioEn,
+    bilingualPublicFields: config.company.bilingualPublicFields
+  },
+  showrooms: config.showrooms.map((showroom) => ({
+    hallId: showroom.id,
+    hallCode: showroom.code,
+    name: showroom.name,
+    nameEn: showroom.nameEn,
+    description: showroom.description,
+    descriptionEn: showroom.descriptionEn,
+    previewImageUrl: showroom.previewImageUrl,
+    products: showroom.products.map((product) => ({
+      productId: product.id,
+      productCode: product.code,
+      nameCn: product.nameCn,
+      nameEn: product.nameEn,
+      incompleteFlag: product.incompleteFlag,
+      previewImageUrl: product.previewImageUrl,
+      subtitleZh: product.subtitleZh,
+      subtitleEn: product.subtitleEn,
+      audioZhUrl: product.audioZh,
+      audioEnUrl: product.audioEn,
+      bilingualPublicFields: product.bilingualPublicFields
+    }))
+  }))
+})
+
 export const createManifestIntegrityPayload = (manifest) =>
   JSON.stringify({
     releaseId: manifest.releaseId,
@@ -877,6 +912,9 @@ export const fetchShowroomWebsiteConfigPayload = async ({
   siteKey = SHOWROOM_SITE_KEY,
   stage = SHOWROOM_STAGE,
   endpoint,
+  currentEndpoint,
+  manifestBaseUrl,
+  assetBaseUrl,
   fetchImpl = globalThis.fetch
 } = {}) => {
   if (typeof fetchImpl !== "function") {
@@ -884,41 +922,127 @@ export const fetchShowroomWebsiteConfigPayload = async ({
   }
 
   const scope = resolveShowroomPublicScope({ siteKey, stage })
-  const scopedEndpoint = endpoint ?? createScopedShowroomRouteOptions(scope).websiteConfigEndpoint
-  assertEndpointMatchesScope(scopedEndpoint, scope, "website-config")
+  const routeOptions = createScopedShowroomRouteOptions(scope)
+  const resolvedCurrentEndpoint = currentEndpoint ?? endpoint ?? routeOptions.currentEndpoint
+  const resolvedManifestBaseUrl = manifestBaseUrl ?? routeOptions.manifestBaseUrl
+  const resolvedAssetBaseUrl = assetBaseUrl ?? routeOptions.assetBaseUrl
+  assertEndpointMatchesScope(resolvedCurrentEndpoint, scope, "release/current")
+  assertEndpointMatchesScope(resolvedManifestBaseUrl, scope, "release manifest")
+  assertEndpointMatchesScope(resolvedAssetBaseUrl, scope, "release asset")
 
-  const response = await fetchImpl(scopedEndpoint, {
-    headers: {
-      Accept: "application/json"
-    }
-  })
-
-  const payload =
-    typeof response.text === "function"
-      ? parseJsonMaybe(await response.text())
-      : typeof response.json === "function"
-        ? await response.json()
-        : null
-
-  if (!response.ok) {
-    if (payload) {
-      const inspected = inspectShowroomBackendPayload(payload)
-      if (inspected.kind === "error") {
-        throw createBackendResponseError("SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE", scopedEndpoint, inspected, response.status)
+  const fetchJsonPayload = async (url, errorPrefix) => {
+    const response = await fetchImpl(url, {
+      headers: {
+        Accept: "application/json"
       }
+    })
+
+    const payload =
+      typeof response.text === "function"
+        ? parseJsonMaybe(await response.text())
+        : typeof response.json === "function"
+          ? await response.json()
+          : null
+
+    if (response.ok === false) {
+      if (payload) {
+        const inspected = inspectShowroomBackendPayload(payload)
+        if (inspected.kind === "error") {
+          throw createBackendResponseError(errorPrefix, url, inspected, response.status)
+        }
+      }
+
+      throw new Error(`${errorPrefix}: request failed with ${response.status}.`)
     }
 
-    throw new Error(`SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE: request failed with ${response.status}.`)
+    if (!payload) {
+      throw new Error(`${errorPrefix}: response is not valid JSON.`)
+    }
+
+    return unwrapShowroomBackendPayload(payload, {
+      endpoint: url,
+      errorPrefix
+    })
   }
 
-  if (!payload) {
-    throw new Error("SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE: response is not valid JSON.")
-  }
+  const currentPayload = await fetchJsonPayload(resolvedCurrentEndpoint, "SHOWROOM_RELEASE_CURRENT_UNAVAILABLE")
+  assertPayloadScopeMatches(currentPayload, scope, "release current payload")
+  const current = mapReleaseCurrentProbe(currentPayload)
 
-  return unwrapShowroomBackendPayload(payload, {
-    endpoint: scopedEndpoint,
-    errorPrefix: "SHOWROOM_WEBSITE_CONFIG_UNAVAILABLE"
+  const manifestUrl = buildReleaseManifestUrl(current.releaseId, {
+    manifestBaseUrl: resolvedManifestBaseUrl
   })
+  const manifestPayload = await fetchJsonPayload(manifestUrl, "SHOWROOM_RELEASE_MANIFEST_UNAVAILABLE")
+  assertPayloadScopeMatches(manifestPayload, scope, "release manifest payload")
+  const manifest = mapReleaseManifest(manifestPayload)
+
+  if (manifest.releaseId !== current.releaseId) {
+    throw createShowroomApiError(
+      "SHOWROOM_RELEASE_SCOPE_MISMATCH",
+      `SHOWROOM_RELEASE_SCOPE_MISMATCH: manifest returned release ${manifest.releaseId} for ${current.releaseId}.`,
+      {
+        releaseId: current.releaseId,
+        actualReleaseId: manifest.releaseId,
+        siteKey: scope.siteKey,
+        stage: scope.stage
+      }
+    )
+  }
+
+  if (manifest.manifestHash !== current.manifestHash) {
+    throw createShowroomApiError(
+      "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH",
+      "SHOWROOM_RELEASE_MANIFEST_HASH_MISMATCH: manifest hash does not match current release.",
+      {
+        releaseId: current.releaseId,
+        expectedHash: current.manifestHash,
+        actualHash: manifest.manifestHash,
+        siteKey: scope.siteKey,
+        stage: scope.stage
+      }
+    )
+  }
+
+  const documents = {}
+  for (const documentEntry of manifest.documents) {
+    const documentUrl = buildReleaseDocumentUrl(current.releaseId, documentEntry.documentId, {
+      manifestBaseUrl: resolvedManifestBaseUrl
+    })
+    const documentPayload = await fetchJsonPayload(documentUrl, "SHOWROOM_RELEASE_DOCUMENT_UNAVAILABLE")
+    assertPayloadScopeMatches(documentPayload, scope, "release document payload")
+    const documentHash = await createSha256Hex(createDocumentIntegrityPayload(documentPayload))
+    if (documentHash !== documentEntry.contentHash) {
+      throw createShowroomApiError(
+        "SHOWROOM_RELEASE_DOCUMENT_HASH_MISMATCH",
+        `SHOWROOM_RELEASE_DOCUMENT_HASH_MISMATCH: ${documentEntry.documentId} content hash does not match manifest.`,
+        {
+          releaseId: current.releaseId,
+          documentId: documentEntry.documentId,
+          expectedHash: documentEntry.contentHash,
+          actualHash: documentHash,
+          siteKey: scope.siteKey,
+          stage: scope.stage
+        }
+      )
+    }
+
+    documents[documentEntry.documentId] = mapReleaseDocumentPayload(documentPayload)
+  }
+
+  const websiteIndex = documents[manifest.rootDocumentId]
+  const productDetails = Object.fromEntries(
+    Object.entries(documents).filter(([, document]) => document.kind === "product-detail")
+  )
+
+  const config = await mapInstalledReleaseDocumentsToShowroomConfig({
+    websiteIndex,
+    productDetails,
+    assetUrlResolver: (asset) => buildReleaseAssetUrl(asset.assetId, asset.contentHash, {
+      assetBaseUrl: resolvedAssetBaseUrl
+    })
+  })
+
+  return mapShowroomConfigToWebsiteConfigPayload(config)
 }
 
 export const fetchShowroomWebsiteConfig = async (options) =>

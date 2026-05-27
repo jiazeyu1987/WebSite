@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
 import {
-  SHOWROOM_WEBSITE_CONFIG_ENDPOINT,
   createShowroomScopeKey,
   fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
@@ -25,8 +24,7 @@ const createScopedRouteOptions = ({ siteKey, stage }) => {
   return {
     currentEndpoint: `${scopeBase}/release/current`,
     manifestBaseUrl: `${scopeBase}/release`,
-    assetBaseUrl: `${scopeBase}/assets`,
-    websiteConfigEndpoint: `${scopeBase}/display/website-config`
+    assetBaseUrl: `${scopeBase}/assets`
   }
 }
 
@@ -264,42 +262,41 @@ describe("fetchShowroomWebsiteConfig", () => {
       })
     )
 
-    await expect(fetchShowroomWebsiteConfigPayload({ fetchImpl })).rejects.toMatchObject({
+    await expect(fetchShowroomWebsiteConfigPayload({ siteKey: "", stage: "", fetchImpl })).rejects.toMatchObject({
       code: "SHOWROOM_SITE_SELECTOR_REQUIRED"
     })
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
-  it("loads and maps the scoped active release projection only when explicitly requested", async () => {
-    const payload = createWebsiteConfigPayload()
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        code: 0,
-        data: payload
-      })
+  it("loads and maps the scoped active release documents only when explicitly requested", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "TEST" })
     })
+    const fetchImpl = createFixtureFetch(fixture)
 
     const mapped = await fetchShowroomWebsiteConfig({
       ...TEST_SCOPE,
       fetchImpl
     })
 
-    expect(fetchImpl).toHaveBeenCalledWith(TEST_ROUTES.websiteConfigEndpoint, {
-      headers: {
-        Accept: "application/json"
-      }
-    })
+    const requestedUrls = fetchImpl.mock.calls.map(([url]) => url)
+    expect(requestedUrls).toContain(TEST_ROUTES.currentEndpoint)
+    expect(requestedUrls).toContain(`${TEST_ROUTES.manifestBaseUrl}/${fixture.probe.releaseId}/manifest`)
+    expect(requestedUrls).toContain(`${TEST_ROUTES.manifestBaseUrl}/${fixture.probe.releaseId}/documents/website-index.json`)
+    expect(requestedUrls.some((url) => url === "/showroom/display/website-config")).toBe(false)
+    expect(requestedUrls.every((url) => String(url).includes("/showroom/sites/yingtai-showroom/stages/TEST/"))).toBe(true)
+    expect(mapped.company.homeImage).toContain("/showroom/sites/yingtai-showroom/stages/TEST/assets/company-home-image/")
+    expect(mapped.company.subtitleZh).toBe("公司中文讲解 TEST")
     expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].fieldCode).toBe("name")
   })
 
-  it("rejects a custom website-config endpoint that does not match the public site scope", async () => {
+  it("rejects a custom release current endpoint that does not match the public site scope", async () => {
     const fetchImpl = vi.fn()
 
     await expect(
       fetchShowroomWebsiteConfigPayload({
         ...TEST_SCOPE,
-        endpoint: "/showroom/display/website-config",
+        endpoint: "/showroom/release/current",
         fetchImpl
       })
     ).rejects.toMatchObject({
@@ -308,21 +305,29 @@ describe("fetchShowroomWebsiteConfig", () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
-  it("accepts the live success envelope when the backend returns result instead of data", async () => {
-    const payload = createWebsiteConfigPayload()
-    const fetchImpl = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        success: true,
-        code: 0,
-        result: payload
-      }),
-      text: async () =>
-        JSON.stringify({
-          success: true,
-          code: 0,
-          result: payload
-        })
+  it("accepts the live success envelope when the scoped release current returns result instead of a raw payload", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "ENVELOPE" })
+    })
+    const routeFetch = createFixtureFetch(fixture)
+    const fetchImpl = vi.fn(async (url, options) => {
+      if (url === TEST_ROUTES.currentEndpoint) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            code: 0,
+            result: fixture.probe
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json"
+            }
+          }
+        )
+      }
+
+      return routeFetch(url, options)
     })
 
     const resolved = await fetchShowroomWebsiteConfigPayload({
@@ -330,8 +335,32 @@ describe("fetchShowroomWebsiteConfig", () => {
       fetchImpl
     })
 
-    expect(resolved).toEqual(payload)
+    expect(fetchImpl).toHaveBeenCalledWith(TEST_ROUTES.currentEndpoint, {
+      headers: {
+        Accept: "application/json"
+      }
+    })
+    expect(resolved.company.subtitleZh).toBe("公司中文讲解 ENVELOPE")
   })
+
+  it("accepts the live backend manifest when the declared manifestHash matches current but entry order differs", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "ORDER" })
+    })
+    fixture.manifest = {
+      ...fixture.manifest,
+      documents: [...fixture.manifest.documents].reverse(),
+      assets: [...fixture.manifest.assets].reverse()
+    }
+
+    const mapped = await fetchShowroomWebsiteConfig({
+      ...TEST_SCOPE,
+      fetchImpl: createFixtureFetch(fixture)
+    })
+
+    expect(mapped.company.subtitleZh).toBe("公司中文讲解 ORDER")
+  })
+
 })
 
 describe("createShowroomReleaseRuntime", () => {
@@ -345,6 +374,8 @@ describe("createShowroomReleaseRuntime", () => {
       })
     )
     const runtime = createShowroomReleaseRuntime({
+      siteKey: "",
+      stage: "",
       fetchImpl,
       storage: createMemoryReleaseStorage()
     })
