@@ -4,6 +4,8 @@ export const registerReleaseRoutes = async (
   page,
   websiteConfig,
   {
+    siteKey = "yingtai-showroom",
+    stage = "TEST",
     releaseId = "20260523T101500Z-a1b2c3d4e5f6",
     publishedAt = "2026-05-23T10:15:00Z",
     overrideAsset = null,
@@ -16,9 +18,14 @@ export const registerReleaseRoutes = async (
     releaseId,
     publishedAt
   })
-  const routes = fixture.buildRoutes()
+  const scopeBase = `/showroom/sites/${encodeURIComponent(siteKey)}/stages/${encodeURIComponent(stage)}`
+  const routes = fixture.buildRoutes({
+    currentEndpoint: `${scopeBase}/release/current`,
+    manifestBaseUrl: `${scopeBase}/release`,
+    assetBaseUrl: `${scopeBase}/assets`
+  })
 
-  await page.route("**/showroom/release/current", async (route) => {
+  await page.route("**/showroom/sites/*/stages/*/release/current", async (route) => {
     if (failCurrent) {
       await route.fulfill({
         status: 503,
@@ -41,7 +48,7 @@ export const registerReleaseRoutes = async (
     })
   })
 
-  await page.route("**/showroom/release/*/manifest", async (route) => {
+  await page.route("**/showroom/sites/*/stages/*/release/*/manifest", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -49,7 +56,7 @@ export const registerReleaseRoutes = async (
     })
   })
 
-  await page.route("**/showroom/release/*/documents/*.json", async (route) => {
+  await page.route("**/showroom/sites/*/stages/*/release/*/documents/*.json", async (route) => {
     const requestUrl = route.request().url()
     for (const [documentId, documentUrl] of routes.documentUrls.entries()) {
       if (requestUrl.endsWith(documentUrl)) {
@@ -67,7 +74,7 @@ export const registerReleaseRoutes = async (
     await route.continue()
   })
 
-  await page.route("**/showroom/assets/*/*", async (route) => {
+  await page.route("**/showroom/sites/*/stages/*/assets/*/*", async (route) => {
     const requestUrl = route.request().url()
 
     for (const [assetKey, assetUrl] of routes.assetUrls.entries()) {

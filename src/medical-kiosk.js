@@ -979,6 +979,8 @@ export const createMedicalKioskApp = (root, options = {}) => {
     options.loadWebsiteConfig ??
     (() =>
       fetchShowroomWebsiteConfig({
+        siteKey: options.siteKey,
+        stage: options.stage,
         endpoint: options.websiteConfigEndpoint,
         fetchImpl: options.fetchImpl
       }))
