@@ -7,6 +7,11 @@ export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
   const backendOrigin = env.VITE_SHOWROOM_BACKEND_ORIGIN || "http://127.0.0.1:48081"
   const useMockShowroom = env.VITE_SHOWROOM_USE_MOCK === "true"
+  const entryShellHeaders = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    Pragma: "no-cache",
+    Expires: "0"
+  }
   const mockRouteOptions = useMockShowroom
     ? createScopedShowroomRouteOptions({
         siteKey: env.VITE_SHOWROOM_SITE_KEY,
@@ -35,6 +40,7 @@ export default defineConfig(async ({ mode }) => {
 
   return {
     server: {
+      headers: entryShellHeaders,
       middlewareMode: false,
       configureServer(server) {
         if (!useMockShowroom) {
@@ -80,6 +86,9 @@ export default defineConfig(async ({ mode }) => {
         })
       },
       proxy
+    },
+    preview: {
+      headers: entryShellHeaders
     }
   }
 })

@@ -81,6 +81,11 @@
 
 ## Cache Semantics
 
+- `GET /` and SPA fallback `index.html`
+  - `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`
+  - `Pragma: no-cache`
+  - `Expires: 0`
+  - Purpose: the Website entry shell must always revalidate so browsers do not continue rendering an older app shell against a newer showroom release contract.
 - `GET /showroom/release/current`
   - `Cache-Control: public, max-age=15, must-revalidate`
   - `ETag: "<releaseId>:<manifestHash>"`
