@@ -1,7 +1,8 @@
 import { fetchShowroomWebsiteConfig } from "./showroom-api.js"
 import { createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
-import { resolveCompanyDetailFields } from "./company-detail-fields.js"
+import { formatCompanyIntroductionSections, resolveCompanyDetailFields } from "./company-detail-fields.js"
 import { createRuntimePlaybackButtonMarkup } from "./runtime-playback-button.js"
+import { createButtonControlIconMarkup, createButtonControlIconOnlyMarkup } from "./button-control-icons.js"
 
 const SHOWROOM_LANGUAGE_STORAGE_KEY = "showroom-language"
 const SHOWROOM_LANGUAGES = new Set(["zh", "en"])
@@ -19,7 +20,7 @@ const SHOWROOM_COPY = {
     landingCta: "\u70b9\u51fb\u8fdb\u5165\u516c\u53f8\u8be6\u60c5",
     headerBody: "\u516c\u5f00\u5165\u53e3\u4ec5\u5c55\u793a\u516c\u53f8\u4e3b\u89c6\u89c9\u3001\u516c\u53f8\u8be6\u60c5\u548c\u8bb2\u89e3\u64ad\u653e\u3002",
     detailEyebrow: "\u516c\u53f8\u8be6\u60c5",
-    detailCardsTitle: "\u516c\u53f8\u4ecb\u7ecd\u5361\u7247",
+    detailCardsTitle: "\u516c\u53f8\u4ecb\u7ecd",
     detailNarrationTitle: "\u8bed\u97f3\u8bb2\u89e3\u6587\u6848",
     backLabel: "\u8fd4\u56de\u9996\u9875",
     playLabel: "\u64ad\u653e\u8bb2\u89e3",
@@ -43,7 +44,7 @@ const SHOWROOM_COPY = {
     landingCta: "View company profile",
     headerBody: "The public entry shows the company hero, company detail, and synchronized narration playback.",
     detailEyebrow: "Company Detail",
-    detailCardsTitle: "Company Profile Cards",
+    detailCardsTitle: "Company Profile",
     detailNarrationTitle: "Narration Script",
     backLabel: "Back to home",
     playLabel: "Play narration",
@@ -93,6 +94,17 @@ const getPlaybackMessage = (state) => {
   return copy.playbackIdle
 }
 
+const createCompanyIntroductionSectionMarkup = (section, index) => `
+  <section
+    class="showroom-company-introduction-section"
+    data-company-introduction-section
+    data-company-introduction-section-index="${index}"
+  >
+    <h4 class="showroom-company-introduction-section__title" data-company-introduction-section-title>${section.label}</h4>
+    <p class="showroom-company-introduction-section__body" data-company-introduction-section-body>${section.value}</p>
+  </section>
+`
+
 const createLanguageToggleMarkup = (language) => {
   const copy = getShowroomCopy(language)
 
@@ -104,7 +116,9 @@ const createLanguageToggleMarkup = (language) => {
         data-language-option="zh"
         aria-pressed="${language === "zh" ? "true" : "false"}"
       >
-        ${copy.languageZh}
+        ${createButtonControlIconOnlyMarkup("showroom-segment-cn", copy.languageZh, {
+          className: "showroom-language-toggle__icon"
+        })}
       </button>
       <button
         class="showroom-language-toggle__button"
@@ -112,7 +126,9 @@ const createLanguageToggleMarkup = (language) => {
         data-language-option="en"
         aria-pressed="${language === "en" ? "true" : "false"}"
       >
-        ${copy.languageEn}
+        ${createButtonControlIconOnlyMarkup("showroom-segment-en", copy.languageEn, {
+          className: "showroom-language-toggle__icon"
+        })}
       </button>
     </div>
   `
@@ -156,7 +172,17 @@ const createErrorMarkup = (language, errorMessage) => {
       <p class="showroom-eyebrow">${copy.shellEyebrow}</p>
       <h2>${copy.errorTitle}</h2>
       <p class="showroom-state__message" data-error-message>${errorMessage}</p>
-      <button class="showroom-action" type="button" data-retry-load>${copy.retryLabel}</button>
+      <button
+        class="showroom-action"
+        type="button"
+        data-retry-load
+        aria-label="${copy.retryLabel}"
+        title="${copy.retryLabel}"
+      >
+        ${createButtonControlIconOnlyMarkup(language === "en" ? "retry-en" : "retry-cn", copy.retryLabel, {
+          className: "showroom-action__icon"
+        })}
+      </button>
     </section>
   `
 }
@@ -177,20 +203,17 @@ const createLandingMarkup = (company, language) => {
           />
           <span class="showroom-company-card__caption">
             <strong>${companyName}</strong>
-            <span>${copy.landingCta}</span>
+            <span class="showroom-company-card__cta">
+              ${createButtonControlIconOnlyMarkup(language === "en" ? "company-profile-en" : "company-profile-cn", copy.landingCta, {
+                className: "showroom-company-card__cta-icon"
+              })}
+            </span>
           </span>
         </button>
       </div>
     </section>
   `
 }
-
-const createCompanyFieldMarkup = (field, index) => `
-  <div class="showroom-company-field" data-company-field data-company-field-index="${index}">
-    <dt data-company-field-label>${field.label}</dt>
-    <dd data-company-field-value>${field.value}</dd>
-  </div>
-`
 
 const createPlaybackButtonMarkup = (state, label, buttonAttributes, size, className) =>
   createRuntimePlaybackButtonMarkup({
@@ -206,12 +229,23 @@ const createDetailMarkup = (company, state) => {
   const companyName = getCompanyName(company, state.language)
   const companySubtitle = getCompanySubtitle(company, state.language)
   const visibleFields = resolveCompanyDetailFields(company, state.language)
+  const companyIntroductionSections = formatCompanyIntroductionSections(visibleFields)
 
   return `
     <section class="showroom-screen showroom-screen--detail" data-screen="company-detail" data-company-detail>
       <div class="showroom-detail">
         <header class="showroom-detail__headerbar">
-          <button class="showroom-detail__back" type="button" data-company-back>${copy.backLabel}</button>
+          <button
+            class="showroom-detail__back"
+            type="button"
+            data-company-back
+            aria-label="${copy.backLabel}"
+            title="${copy.backLabel}"
+          >
+            ${createButtonControlIconOnlyMarkup("back-home", copy.backLabel, {
+              className: "showroom-action__icon"
+            })}
+          </button>
           <p class="showroom-play-state showroom-detail__state" data-company-play-state>${getPlaybackMessage(state)}</p>
         </header>
 
@@ -240,15 +274,17 @@ const createDetailMarkup = (company, state) => {
         </article>
 
         ${
-          visibleFields.length > 0
+          companyIntroductionSections.length > 0
             ? `
-              <section class="showroom-detail__description" data-company-fields-panel>
+              <section class="showroom-detail__description" data-company-introduction-panel>
                 <div class="showroom-detail__description-header">
                   <h3 class="showroom-detail__description-title">${copy.detailCardsTitle}</h3>
                 </div>
-                <dl class="showroom-company-fields" data-company-fields>
-                  ${visibleFields.map((field, index) => createCompanyFieldMarkup(field, index)).join("")}
-                </dl>
+                <div class="showroom-company-introduction-wrap">
+                  <div class="showroom-company-introduction" data-company-introduction>
+                    ${companyIntroductionSections.map((section, index) => createCompanyIntroductionSectionMarkup(section, index)).join("")}
+                  </div>
+                </div>
               </section>
             `
             : `
@@ -277,7 +313,17 @@ const createMobileActionBarMarkup = (state) => {
 
   return `
     <div class="showroom-mobile-action-bar" data-company-mobile-action-bar>
-      <button class="showroom-back" type="button" data-company-mobile-back>${copy.backLabel}</button>
+      <button
+        class="showroom-back"
+        type="button"
+        data-company-mobile-back
+        aria-label="${copy.backLabel}"
+        title="${copy.backLabel}"
+      >
+        ${createButtonControlIconOnlyMarkup("back-home", copy.backLabel, {
+          className: "showroom-action__icon"
+        })}
+      </button>
       ${createPlaybackButtonMarkup(
         state,
         state.playbackStatus === "playing" ? copy.pauseLabel : copy.playLabel,

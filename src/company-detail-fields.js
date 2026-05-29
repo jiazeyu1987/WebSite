@@ -32,4 +32,22 @@ export const resolveCompanyDetailFields = (company, language) => {
   })
 }
 
+export const formatCompanyIntroductionSections = (fields) =>
+  fields
+    .map((field) => {
+      const value = String(field.value ?? "").trim()
+
+      if (!value) {
+        return ""
+      }
+
+      const label = String(field.label ?? "").trim()
+
+      return {
+        label,
+        value
+      }
+    })
+    .filter(Boolean)
+
 export { COMPANY_DETAIL_FIELD_CODES }

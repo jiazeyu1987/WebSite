@@ -235,9 +235,11 @@ describe("createShowroomConsumerApp", () => {
     expect(root.querySelector("[data-company-back]")?.textContent).toContain("Back to home")
     expect(root.textContent).toContain("Development History")
     expect(root.textContent).toContain("Yingtai growth history")
-    expect(root.querySelectorAll("[data-company-field]")).toHaveLength(5)
+    expect(root.querySelector("[data-company-field]")).toBeNull()
+    expect(root.querySelector('[data-company-introduction-section-index="1"] [data-company-introduction-section-title]')?.textContent).toBe("Park Introduction")
+    expect(root.querySelector('[data-company-introduction-section-index="1"] [data-company-introduction-section-body]')?.textContent).toBe("Three industrial hubs in Shanghai, Shandong, and Zhuhai")
     expect(root.textContent).toContain("Park Introduction")
-    expect(root.textContent).toContain("Incubation Platform")
+    expect(root.textContent).not.toContain("Incubation Platform")
     expect(root.textContent).toContain("Listing Information")
     expect(root.textContent).not.toContain("Honors and Awards")
     expect(root.textContent).not.toContain("Core Manufacturing Capability")
@@ -294,7 +296,7 @@ describe("createShowroomConsumerApp", () => {
     expect(root.querySelector("[data-company-mobile-play]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
-  it("renders company detail cards before the narration transcript and keeps the play action visible in the hero area", async () => {
+  it("renders company introduction before the narration transcript and keeps the play action visible in the hero area", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
       createAudio: vi.fn(() => createAudioController())
@@ -304,19 +306,19 @@ describe("createShowroomConsumerApp", () => {
     root.querySelector("[data-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
     const hero = root.querySelector("[data-company-detail-media]")
-    const fields = root.querySelector("[data-company-fields]")
+    const introduction = root.querySelector("[data-company-introduction]")
     const transcript = root.querySelector("[data-company-detail-summary]")
 
     expect(hero).not.toBeNull()
-    expect(fields).not.toBeNull()
+    expect(introduction).not.toBeNull()
     expect(transcript).not.toBeNull()
     expect(root.querySelector("[data-company-play]")?.classList.contains("runtime-playback-button")).toBe(true)
     expect(root.querySelector("[data-company-play]")?.textContent?.trim()).toBe("")
     expect(root.querySelector("[data-company-detail-copy]")?.textContent).toContain("公司中文讲解")
-    expect(fields?.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(introduction?.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("renders a dedicated hero play action and keeps the transcript below the five cards", async () => {
+  it("renders a dedicated hero play action and keeps the transcript below the company introduction", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
       createAudio: vi.fn(() => createAudioController())
@@ -326,7 +328,7 @@ describe("createShowroomConsumerApp", () => {
     root.querySelector("[data-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
     const actionBar = root.querySelector("[data-company-detail-action-bar]")
-    const fields = root.querySelector("[data-company-fields]")
+    const introduction = root.querySelector("[data-company-introduction]")
     const transcript = root.querySelector("[data-company-detail-summary]")
 
     expect(actionBar).not.toBeNull()
@@ -334,10 +336,10 @@ describe("createShowroomConsumerApp", () => {
     expect(root.querySelector("[data-company-play]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("play")
     expect(root.querySelector("[data-company-mobile-play]")?.textContent?.trim()).toBe("")
     expect(root.querySelector("[data-company-mobile-play]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("play")
-    expect(fields?.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(introduction?.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("renders stable field label/value markers for the company public fields", async () => {
+  it("renders a stable company introduction copy marker", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
       createAudio: vi.fn(() => createAudioController())
@@ -346,13 +348,19 @@ describe("createShowroomConsumerApp", () => {
 
     root.querySelector("[data-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
-    const firstField = root.querySelector('[data-company-field-index="0"]')
+    const introduction = root.querySelector("[data-company-introduction]")
+    const sections = Array.from(root.querySelectorAll("[data-company-introduction-section]"))
 
-    expect(firstField?.querySelector("[data-company-field-label]")?.textContent).toContain("发展历程")
-    expect(firstField?.querySelector("[data-company-field-value]")?.textContent).toContain("盈泰医疗发展历程")
+    expect(root.querySelector("[data-company-field]")).toBeNull()
+    expect(introduction).not.toBeNull()
+    expect(sections).toHaveLength(5)
+    expect(sections[0]?.querySelector("[data-company-introduction-section-title]")?.textContent).toBe("发展历程")
+    expect(sections[0]?.querySelector("[data-company-introduction-section-body]")?.textContent).toBe("盈泰医疗发展历程")
+    expect(sections[1]?.querySelector("[data-company-introduction-section-title]")?.textContent).toBe("园区介绍")
+    expect(sections[1]?.querySelector("[data-company-introduction-section-body]")?.textContent).toBe("上海、山东、珠海三大基地")
   })
 
-  it("renders exactly five fixed company detail cards and keeps an empty English value as an empty card body", async () => {
+  it("renders company introduction as readable sections and skips empty field values", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
       createAudio: vi.fn(() => createAudioController())
@@ -362,17 +370,22 @@ describe("createShowroomConsumerApp", () => {
     root.querySelector('[data-language-option="en"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     root.querySelector("[data-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
-    const fields = Array.from(root.querySelectorAll("[data-company-field]"))
+    const introduction = root.querySelector("[data-company-introduction]")
+    const sections = Array.from(root.querySelectorAll("[data-company-introduction-section]"))
 
-    expect(fields).toHaveLength(5)
-    expect(fields.map((field) => field.querySelector("[data-company-field-label]")?.textContent?.trim())).toEqual([
+    expect(root.querySelector("[data-company-field]")).toBeNull()
+    expect(root.querySelector("[data-company-introduction-panel] .showroom-detail__description-title")?.textContent).toBe("Company Profile")
+    expect(introduction).not.toBeNull()
+    expect(sections).toHaveLength(4)
+    expect(sections.map((section) => section.querySelector("[data-company-introduction-section-title]")?.textContent?.trim())).toEqual([
       "Development History",
       "Park Introduction",
-      "Incubation Platform",
       "Subsidiary Overview",
       "Listing Information"
     ])
-    expect(fields[2]?.querySelector("[data-company-field-value]")?.textContent).toBe("")
+    expect(sections[0]?.querySelector("[data-company-introduction-section-body]")?.textContent).toBe("Yingtai growth history")
+    expect(sections[1]?.querySelector("[data-company-introduction-section-body]")?.textContent).toBe("Three industrial hubs in Shanghai, Shandong, and Zhuhai")
+    expect(introduction?.textContent).not.toContain("Incubation Platform")
     expect(root.textContent).not.toContain("Honors and Awards")
     expect(root.textContent).not.toContain("Core Manufacturing Capability")
   })

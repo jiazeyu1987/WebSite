@@ -454,17 +454,48 @@ test("mobile portrait voice panel starts compact and can expand on demand", asyn
 
   const voicePanel = page.locator("[data-voice-panel]")
   const voiceToggle = page.locator("[data-voice-panel-toggle]")
+  const voiceToggleSlot = page.locator("[data-voice-panel-toggle-slot]")
+  const voiceControls = page.locator("[data-voice-panel-controls]")
   const voicePreview = page.locator("[data-voice-preview]")
   const voiceCopy = page.locator("[data-voice-copy]")
 
   await expect(voicePanel).toHaveAttribute("data-voice-panel-expanded", "false")
   await expect(voiceToggle).toBeVisible()
+  await expect(voiceToggleSlot).toBeVisible()
+  await expect(voiceControls).toBeVisible()
   await expect(voiceToggle).toContainText("展开讲解")
   await expect(voicePreview).toBeVisible()
   await expect(voiceCopy).toBeHidden()
 
-  const collapsedHeight = await voiceToggle.evaluate((node) => node.getBoundingClientRect().height)
-  expect(collapsedHeight).toBeGreaterThanOrEqual(44)
+  const collapsedLayout = await page.evaluate(() => {
+    const panel = document.querySelector("[data-voice-panel]")
+    const slot = document.querySelector("[data-voice-panel-toggle-slot]")
+    const toggle = document.querySelector("[data-voice-panel-toggle]")
+    const controls = document.querySelector("[data-voice-panel-controls]")
+
+    return {
+      panelTop: panel?.getBoundingClientRect().top ?? 0,
+      panelLeft: panel?.getBoundingClientRect().left ?? 0,
+      panelRight: panel?.getBoundingClientRect().right ?? 0,
+      panelBottom: panel?.getBoundingClientRect().bottom ?? 0,
+      slotLeft: slot?.getBoundingClientRect().left ?? 0,
+      toggleTop: toggle?.getBoundingClientRect().top ?? 0,
+      toggleLeft: toggle?.getBoundingClientRect().left ?? 0,
+      toggleRight: toggle?.getBoundingClientRect().right ?? 0,
+      toggleBottom: toggle?.getBoundingClientRect().bottom ?? 0,
+      toggleHeight: toggle?.getBoundingClientRect().height ?? 0,
+      controlsLeft: controls?.getBoundingClientRect().left ?? 0,
+      controlsRight: controls?.getBoundingClientRect().right ?? 0
+    }
+  })
+
+  expect(collapsedLayout.toggleHeight).toBeGreaterThanOrEqual(44)
+  expect(collapsedLayout.slotLeft).toBeGreaterThanOrEqual(collapsedLayout.panelLeft)
+  expect(collapsedLayout.toggleTop).toBeGreaterThanOrEqual(collapsedLayout.panelTop)
+  expect(collapsedLayout.toggleBottom).toBeLessThanOrEqual(collapsedLayout.panelBottom)
+  expect(collapsedLayout.toggleLeft).toBeGreaterThanOrEqual(collapsedLayout.panelLeft)
+  expect(collapsedLayout.toggleRight).toBeLessThan(collapsedLayout.controlsLeft)
+  expect(collapsedLayout.controlsRight).toBeLessThanOrEqual(collapsedLayout.panelRight)
 
   await voiceToggle.click()
 
@@ -539,7 +570,13 @@ test("clicking the home hero opens company detail loaded from IntRuoyi and retur
   await page.locator("[data-home-company-entry-card]").click()
   await expect(page.locator("[data-company-detail-panel]")).toBeVisible()
   await expect(page.locator("[data-company-detail-media-card]")).toBeVisible()
-  await expect(page.locator("[data-company-detail-field]")).toHaveCount(5)
+  await expect(page.locator("[data-company-detail-field]")).toHaveCount(0)
+  await expect(page.locator('[data-company-detail-cards-panel="right"] .kiosk-detail__description-title')).toContainText("公司介绍")
+  await expect(page.locator("[data-company-detail-introduction-section]")).toHaveCount(5)
+  await expect(page.locator('[data-company-detail-introduction-section-index="0"] [data-company-detail-introduction-section-title]')).toContainText("发展历程")
+  await expect(page.locator('[data-company-detail-introduction-section-index="0"] [data-company-detail-introduction-section-body]')).toContainText("Yingtai growth timeline")
+  await expect(page.locator('[data-company-detail-introduction-section-index="1"] [data-company-detail-introduction-section-title]')).toContainText("园区介绍")
+  await expect(page.locator('[data-company-detail-introduction-section-index="1"] [data-company-detail-introduction-section-body]')).toContainText("Three industrial hubs")
   await expect(page.locator("[data-company-detail-title]")).toContainText("Yingtai Medical CN")
   await expect(page.locator("body")).toContainText("Yingtai growth timeline")
   await expect(page.locator("body")).not.toContainText("Honors and Awards")
@@ -620,8 +657,8 @@ test("company detail settings sliders update font sizes and narration volume", a
 
   const sizes = await page.evaluate(() => ({
     title: window.getComputedStyle(document.querySelector("[data-company-detail-title]")).fontSize,
-    cardTitle: window.getComputedStyle(document.querySelector("[data-company-detail-field] dt")).fontSize,
-    detailText: window.getComputedStyle(document.querySelector("[data-company-detail-field] dd")).fontSize,
+    cardTitle: window.getComputedStyle(document.querySelector('[data-company-detail-cards-panel="right"] .kiosk-detail__description-title')).fontSize,
+    detailText: window.getComputedStyle(document.querySelector("[data-company-detail-introduction]")).fontSize,
     imageText: window.getComputedStyle(document.querySelector("[data-active-category-title]")).fontSize,
     voiceText: window.getComputedStyle(document.querySelector("[data-voice-copy]")).fontSize
   }))
@@ -741,7 +778,7 @@ test("company detail dual-column bottom gap keeps the screen panel and voice pan
   expect(layout.imageHeight).toBeGreaterThanOrEqual(layout.wrapHeight - 8)
 })
 
-test("company detail touch snap keeps the playback dock filled and the company cards scrolling inside the fixed green frame", async ({ page }) => {
+test("company detail keeps the playback dock filled and the company introduction scrolling inside the fixed panel", async ({ page }) => {
   await page.addInitScript(() => {
     class MockAudio {
       constructor(src = "") {
@@ -811,17 +848,17 @@ test("company detail touch snap keeps the playback dock filled and the company c
   await page.locator("[data-home-company-entry-card]").click()
 
   await expect(page.locator("[data-company-detail-panel]")).toBeVisible()
-  await expect(page.locator("[data-company-detail-fields-panel]")).toBeVisible()
+  await expect(page.locator("[data-company-detail-introduction-panel]")).toBeVisible()
 
   const layout = await page.evaluate(() => {
     const screenPanel = document.querySelector("[data-company-detail-panel]")
     const playDock = document.querySelector("[data-company-detail-play-dock]")
     const playButton = document.querySelector("[data-company-detail-playback-button]")
-    const fieldsPanel = document.querySelector("[data-company-detail-fields-panel]")
-    const firstField = document.querySelector("[data-company-detail-field]")
+    const introPanel = document.querySelector("[data-company-detail-introduction-panel]")
+    const introBody = document.querySelector("[data-company-detail-introduction-section-body]")
     const screenStyle = screenPanel ? window.getComputedStyle(screenPanel) : null
-    const fieldsStyle = fieldsPanel ? window.getComputedStyle(fieldsPanel) : null
-    const fieldStyle = firstField ? window.getComputedStyle(firstField) : null
+    const introPanelStyle = introPanel ? window.getComputedStyle(introPanel) : null
+    const introBodyStyle = introBody ? window.getComputedStyle(introBody) : null
 
     return {
       playDockWidth: playDock?.getBoundingClientRect().width ?? 0,
@@ -829,49 +866,44 @@ test("company detail touch snap keeps the playback dock filled and the company c
       playButtonWidth: playButton?.getBoundingClientRect().width ?? 0,
       playButtonHeight: playButton?.getBoundingClientRect().height ?? 0,
       screenOverflowY: screenStyle?.overflowY ?? "",
-      fieldsOverflowY: fieldsStyle?.overflowY ?? "",
-      fieldsTouchAction: fieldsStyle?.touchAction ?? "",
-      fieldsOverscrollBehaviorY: fieldsStyle?.overscrollBehaviorY ?? "",
-      fieldsScrollSnapType: fieldsStyle?.scrollSnapType ?? "",
-      fieldScrollSnapAlign: fieldStyle?.scrollSnapAlign ?? "",
-      fieldScrollSnapStop: fieldStyle?.scrollSnapStop ?? "",
-      fieldsClientHeight: fieldsPanel?.clientHeight ?? 0,
-      fieldsScrollHeight: fieldsPanel?.scrollHeight ?? 0
+      introOverflowY: introPanelStyle?.overflowY ?? "",
+      introTouchAction: introPanelStyle?.touchAction ?? "",
+      introOverscrollBehaviorY: introPanelStyle?.overscrollBehaviorY ?? "",
+      introLineHeight: introBodyStyle?.lineHeight ?? "",
+      introClientHeight: introPanel?.clientHeight ?? 0,
+      introScrollHeight: introPanel?.scrollHeight ?? 0
     }
   })
 
   expect(layout.playButtonWidth / layout.playDockWidth).toBeGreaterThan(0.94)
   expect(layout.playButtonHeight / layout.playDockHeight).toBeGreaterThan(0.8)
   expect(layout.screenOverflowY).toBe("hidden")
-  expect(layout.fieldsOverflowY).toBe("auto")
-  expect(layout.fieldsTouchAction).toBe("pan-y")
-  expect(layout.fieldsOverscrollBehaviorY).toBe("contain")
-  expect(layout.fieldsScrollSnapType).toBe("y mandatory")
-  expect(layout.fieldScrollSnapAlign).toBe("start")
-  expect(layout.fieldScrollSnapStop).toBe("always")
-  expect(layout.fieldsScrollHeight).toBeGreaterThan(layout.fieldsClientHeight)
+  expect(layout.introOverflowY).toBe("auto")
+  expect(layout.introTouchAction).toBe("pan-y")
+  expect(layout.introOverscrollBehaviorY).toBe("contain")
+  expect(layout.introLineHeight).not.toBe("normal")
+  expect(layout.introScrollHeight).toBeGreaterThan(layout.introClientHeight)
 
   const beforePlaybackScrollTop = await page.evaluate(() => {
-    const fieldsPanel = document.querySelector("[data-company-detail-fields-panel]")
-    const fourthField = document.querySelector('[data-company-detail-field-index="3"]')
-    if (!(fieldsPanel instanceof HTMLElement) || !(fourthField instanceof HTMLElement)) {
+    const introPanel = document.querySelector("[data-company-detail-introduction-panel]")
+    if (!(introPanel instanceof HTMLElement)) {
       return 0
     }
 
-    fieldsPanel.scrollTop = fourthField.offsetTop
-    return fieldsPanel.scrollTop
+    introPanel.scrollTop = introPanel.scrollHeight
+    return introPanel.scrollTop
   })
 
   expect(beforePlaybackScrollTop).toBeGreaterThan(0)
 
   await page.locator("[data-company-detail-playback-button]").click()
 
-  const afterPlaybackScrollTop = await page.locator("[data-company-detail-fields-panel]").evaluate((node) => node.scrollTop)
+  const afterPlaybackScrollTop = await page.locator("[data-company-detail-introduction-panel]").evaluate((node) => node.scrollTop)
 
   expect(Math.abs(afterPlaybackScrollTop - beforePlaybackScrollTop)).toBeLessThanOrEqual(8)
 })
 
-test("reference polish keeps company detail as left image plus playback and right-side cards (icon-only playback)", async ({ page }) => {
+test("reference polish keeps company detail as left image plus playback and right-side introduction (icon-only playback)", async ({ page }) => {
   await page.addInitScript(() => {
     class MockAudio {
       constructor(src = "") {
@@ -903,11 +935,14 @@ test("reference polish keeps company detail as left image plus playback and righ
   await expect(page.locator("[data-company-detail-play-dock]")).toBeVisible()
   await expect(page.locator("[data-company-detail-play-dock-copy]")).toBeHidden()
   await expect(page.locator('[data-company-detail-cards-panel="right"]')).toBeVisible()
-  await expect(page.locator("[data-company-detail-field]")).toHaveCount(5)
-  await expect(page.locator('[data-company-detail-field-index="0"] dt')).toContainText("Development History")
-  await expect(page.locator('[data-company-detail-field-index="1"] dt')).toContainText("Park Introduction")
-  await expect(page.locator('[data-company-detail-field-index="2"] dt')).toContainText("Incubation Platform")
-  await expect(page.locator('[data-company-detail-field-index="2"] dd')).toHaveText("")
+  await expect(page.locator("[data-company-detail-field]")).toHaveCount(0)
+  await expect(page.locator('[data-company-detail-cards-panel="right"] .kiosk-detail__description-title')).toContainText("Company Profile")
+  await expect(page.locator("[data-company-detail-introduction-section]")).toHaveCount(4)
+  await expect(page.locator('[data-company-detail-introduction-section-index="0"] [data-company-detail-introduction-section-title]')).toContainText("Development History")
+  await expect(page.locator('[data-company-detail-introduction-section-index="0"] [data-company-detail-introduction-section-body]')).toContainText("Yingtai growth history")
+  await expect(page.locator('[data-company-detail-introduction-section-index="1"] [data-company-detail-introduction-section-title]')).toContainText("Park Introduction")
+  await expect(page.locator('[data-company-detail-introduction-section-index="1"] [data-company-detail-introduction-section-body]')).toContainText("Three industrial hubs")
+  await expect(page.locator("[data-company-detail-introduction]")).not.toContainText("Incubation Platform")
   await expect(page.locator("[data-company-detail-playback-button]")).toBeVisible()
   await expect(page.locator("[data-company-detail-playback-button]")).toHaveClass(/runtime-playback-button/)
   await expect(page.locator("[data-company-detail-playback-button]")).toHaveAttribute("aria-label", "Play narration")
@@ -931,7 +966,7 @@ test("reference polish keeps company detail as left image plus playback and righ
     const media = document.querySelector("[data-company-detail-media-card]")
     const playDock = document.querySelector("[data-company-detail-play-dock]")
     const rightPanel = document.querySelector('[data-company-detail-cards-panel="right"]')
-    const fields = document.querySelectorAll('[data-company-detail-field-column="right"]')
+    const intro = document.querySelector("[data-company-detail-introduction]")
     const playButton = document.querySelector("[data-company-detail-playback-button]")
     return {
       mediaBottom: media?.getBoundingClientRect().bottom ?? 0,
@@ -939,7 +974,7 @@ test("reference polish keeps company detail as left image plus playback and righ
       playDockTop: playDock?.getBoundingClientRect().top ?? 0,
       playDockLeft: playDock?.getBoundingClientRect().left ?? 0,
       rightPanelLeft: rightPanel?.getBoundingClientRect().left ?? 0,
-      rightFieldCount: fields.length,
+      introWidth: intro?.getBoundingClientRect().width ?? 0,
       playWidth: playButton?.getBoundingClientRect().width ?? 0,
       playHeight: playButton?.getBoundingClientRect().height ?? 0
     }
@@ -948,7 +983,7 @@ test("reference polish keeps company detail as left image plus playback and righ
   expect(layout.playDockTop).toBeGreaterThan(layout.mediaBottom)
   expect(layout.playDockLeft).toBeLessThan(layout.rightPanelLeft)
   expect(layout.rightPanelLeft).toBeGreaterThan(layout.mediaRight)
-  expect(layout.rightFieldCount).toBe(5)
+  expect(layout.introWidth).toBeGreaterThan(240)
   expect(layout.playWidth).toBeGreaterThan(180)
   expect(layout.playHeight).toBeGreaterThan(88)
 })

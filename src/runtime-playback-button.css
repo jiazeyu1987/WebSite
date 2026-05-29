@@ -18,11 +18,12 @@
 }
 
 .runtime-playback-button:hover {
-  background: #214f96;
+  background: #2558a7;
+  transform: translateY(-1px);
 }
 
 .runtime-playback-button:active {
-  background: #1d4788;
+  background: #214f96;
 }
 
 .runtime-playback-button:focus-visible {
@@ -39,8 +40,10 @@
 }
 
 .runtime-playback-button__icon {
+  display: block;
   width: 100%;
   height: 100%;
+  fill: currentColor;
 }
 
 .runtime-playback-button--hero {

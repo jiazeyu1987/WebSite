@@ -189,6 +189,12 @@
 .showroom-action,
 .showroom-back,
 .showroom-detail__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  min-width: 46px;
+  min-height: 46px;
   cursor: pointer;
   font: inherit;
   transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
@@ -197,11 +203,10 @@
 .showroom-action,
 .showroom-back,
 .showroom-detail__back {
-  width: fit-content;
-  padding: 12px 18px;
-  border: 1px solid var(--showroom-border);
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  background: rgba(244, 249, 255, 0.92);
+  background: transparent;
 }
 
 .showroom-action:hover,
@@ -209,26 +214,26 @@
 .showroom-detail__back:hover,
 .showroom-company-card:hover {
   transform: translateY(-1px);
-  border-color: rgba(28, 95, 212, 0.28);
 }
 
 .showroom-language-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px;
-  border: 1px solid var(--showroom-border);
+  gap: 6px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  background: rgba(244, 249, 255, 0.92);
+  background: transparent;
 }
 
 .showroom-language-toggle__button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 72px;
-  min-height: 44px;
-  padding: 10px 14px;
+  width: 54px;
+  min-width: 54px;
+  min-height: 54px;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -240,8 +245,8 @@
 }
 
 .showroom-language-toggle__button[aria-pressed="true"] {
-  background: linear-gradient(135deg, #1c5fd4 0%, #2d79f0 100%);
-  color: #ffffff;
+  background: transparent;
+  color: var(--showroom-primary);
 }
 
 .showroom-language-toggle__button:hover {
@@ -292,6 +297,24 @@
 .showroom-company-card__caption span {
   color: var(--showroom-muted);
   font-size: 14px;
+}
+
+.showroom-language-toggle__icon {
+  --button-control-icon-size: 54px;
+}
+
+.showroom-action__icon {
+  --button-control-icon-size: 46px;
+}
+
+.showroom-company-card__cta {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+}
+
+.showroom-company-card__cta-icon {
+  --button-control-icon-size: 54px;
 }
 
 .showroom-detail {
@@ -411,42 +434,37 @@
   font-weight: 700;
 }
 
-.showroom-company-fields {
+.showroom-company-introduction-wrap {
+  min-height: 0;
+}
+
+.showroom-company-introduction {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.showroom-company-field {
+.showroom-company-introduction-section {
   display: grid;
-  gap: 10px;
-  padding: 18px;
-  border: 1px solid rgba(41, 84, 162, 0.12);
-  border-radius: 20px;
-  background: rgba(250, 252, 255, 0.96);
-  box-shadow: 0 12px 28px rgba(32, 71, 144, 0.08);
+  gap: 8px;
+  min-width: 0;
 }
 
-.showroom-company-field dt,
-.showroom-company-field dd {
+.showroom-company-introduction-section__title,
+.showroom-company-introduction-section__body {
   margin: 0;
-  line-height: 1.6;
 }
 
-.showroom-company-field dt {
-  padding: 0;
+.showroom-company-introduction-section__title {
   color: var(--showroom-primary-deep);
+  font-size: 15px;
   font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  line-height: 1.45;
 }
 
-.showroom-company-field dd {
-  padding: 0;
+.showroom-company-introduction-section__body {
   color: var(--showroom-text);
   word-break: break-word;
-  line-height: 1.72;
+  line-height: 1.82;
 }
 
 .showroom-detail__transcript-copy {
@@ -562,13 +580,8 @@
     object-fit: cover;
   }
 
-  .showroom-company-fields {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-
-  .showroom-company-field {
-    padding: 14px;
+  .showroom-company-introduction {
+    line-height: 1.78;
   }
 
   .showroom-detail__headerbar {

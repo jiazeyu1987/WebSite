@@ -1,7 +1,8 @@
 import { fetchShowroomWebsiteConfig } from "./showroom-api.js"
 import { createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
-import { resolveCompanyDetailFields } from "./company-detail-fields.js"
+import { formatCompanyIntroductionSections, resolveCompanyDetailFields } from "./company-detail-fields.js"
 import { createRuntimePlaybackButtonMarkup } from "./runtime-playback-button.js"
+import { createButtonControlIconMarkup, createButtonControlIconOnlyMarkup } from "./button-control-icons.js"
 
 const KIOSK_LANGUAGE_STORAGE_KEY = "medical-kiosk-language"
 const KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY = "medical-kiosk-company-detail-settings"
@@ -91,7 +92,7 @@ const KIOSK_COPY = {
     retryLabel: "重新加载",
     companyDetailEyebrow: "公司详情",
     companyDetailBack: "返回首页",
-    companyDetailCardsTitle: "公司介绍卡片",
+    companyDetailCardsTitle: "公司介绍",
     companyDetailNarrationTitle: "语音讲解文案",
     companyDetailEmptyTitle: "暂无公司公开信息",
     companyDetailEmptyBody: "当前公司未发布可展示的公开字段。",
@@ -142,7 +143,7 @@ const KIOSK_COPY = {
     retryLabel: "Reload",
     companyDetailEyebrow: "Company Detail",
     companyDetailBack: "Back to home",
-    companyDetailCardsTitle: "Company Profile Cards",
+    companyDetailCardsTitle: "Company Profile",
     companyDetailNarrationTitle: "Narration Script",
     companyDetailEmptyTitle: "No public company information",
     companyDetailEmptyBody: "The current company has not published any public fields.",
@@ -357,42 +358,19 @@ const createVoicePreviewMarkup = (lines) => `
 `
 
 const createLanguageTextBadgeMarkup = (language) => {
-  const isEnglishLanguage = language === "en"
-  const label = isEnglishLanguage ? "ENG" : "中"
-  const modifier = isEnglishLanguage ? " kiosk-language-text-badge--en" : ""
+  const iconId = language === "en" ? "kiosk-language-eng" : "kiosk-language-cn"
 
-  return `<span class="kiosk-language-text-badge${modifier}" aria-hidden="true">${label}</span>`
+  return createButtonControlIconMarkup(iconId, { className: "kiosk-icon-button__icon" })
 }
 
 const createSpeakerIconMarkup = (isMuted) => {
-  if (isMuted) {
-    return `
-      <svg class="kiosk-icon-button__icon" viewBox="0 0 48 48" aria-hidden="true">
-        <path d="M10 20h8l10-8v24l-10-8h-8z" fill="currentColor" />
-        <path d="M34 18l8 12M42 18l-8 12" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
-      </svg>
-    `
-  }
+  const iconId = isMuted ? "audio-muted" : "audio-on"
 
-  return `
-    <svg class="kiosk-icon-button__icon" viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M10 20h8l10-8v24l-10-8h-8z" fill="currentColor" />
-      <path d="M34 18c3 3 3 9 0 12M39 13c6 6 6 16 0 22" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
-    </svg>
-  `
+  return createButtonControlIconMarkup(iconId, { className: "kiosk-icon-button__icon" })
 }
 
 const createSettingsIconMarkup = () => `
-  <svg class="kiosk-icon-button__icon" viewBox="0 0 48 48" aria-hidden="true">
-    <circle cx="24" cy="24" r="6" fill="currentColor" />
-    <path
-      d="M24 7v6M24 35v6M11.98 12.6l4.24 4.24M31.78 31.16l4.24 4.24M7 24h6M35 24h6M11.98 35.4l4.24-4.24M31.78 16.84l4.24-4.24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="4"
-      stroke-linecap="round"
-    />
-  </svg>
+  ${createButtonControlIconMarkup("detail-settings", { className: "kiosk-icon-button__icon" })}
 `
 
 const createLanguageToggleMarkup = (language) => {
@@ -443,21 +421,23 @@ const createHomeHeroMarkup = (company, language, copy) => `
           src="${company.homeImage}"
           alt="${getCompanyName(company, language)}"
         />
+        <span class="kiosk-home-hero__entry-icon" aria-hidden="true">
+          ${createButtonControlIconMarkup("home-hero-entry", { className: "kiosk-home-hero__entry-icon-image" })}
+        </span>
       </button>
     </div>
   </section>
 `
 
-const createCompanyFieldMarkup = (field, index, column) => `
-  <div
-    class="kiosk-company-detail__field"
-    data-company-detail-field
-    data-company-detail-field-index="${index}"
-    data-company-detail-field-column="${column}"
+const createCompanyIntroductionSectionMarkup = (section, index) => `
+  <section
+    class="kiosk-company-detail__introduction-section"
+    data-company-detail-introduction-section
+    data-company-detail-introduction-section-index="${index}"
   >
-    <dt>${field.label}</dt>
-    <dd>${field.value}</dd>
-  </div>
+    <h4 class="kiosk-company-detail__introduction-section-title" data-company-detail-introduction-section-title>${section.label}</h4>
+    <p class="kiosk-company-detail__introduction-section-body" data-company-detail-introduction-section-body>${section.value}</p>
+  </section>
 `
 
 const getCompanyDetailSettingLabel = (copy, key) => {
@@ -550,6 +530,7 @@ const createCompanyDetailMarkup = (company, state) => {
   const copy = getUiCopy(state.language)
   const companyName = getCompanyName(company, state.language)
   const visibleFields = resolveCompanyDetailFields(company, state.language)
+  const companyIntroductionSections = formatCompanyIntroductionSections(visibleFields)
   const playbackLabel = state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel
   const playbackFailureMarkup =
     state.playbackStatus === "failed"
@@ -559,7 +540,17 @@ const createCompanyDetailMarkup = (company, state) => {
   return `
     <section class="kiosk-company-detail" data-company-detail-panel>
       <header class="kiosk-detail__header kiosk-company-detail__headerbar">
-        <button class="kiosk-detail__back kiosk-company-detail__back" type="button" data-company-back>${copy.companyDetailBack}</button>
+        <button
+          class="kiosk-detail__back kiosk-company-detail__back"
+          type="button"
+          data-company-back
+          aria-label="${copy.companyDetailBack}"
+          title="${copy.companyDetailBack}"
+        >
+          ${createButtonControlIconOnlyMarkup("back-home", copy.companyDetailBack, {
+            className: "kiosk-action-button__icon"
+          })}
+        </button>
         <h2 class="kiosk-company-detail__title kiosk-company-detail__header-title" data-company-detail-title>${companyName}</h2>
         <div class="kiosk-company-detail__header-actions">
           <button
@@ -607,17 +598,17 @@ const createCompanyDetailMarkup = (company, state) => {
         </div>
         <div class="kiosk-company-detail__reference-column kiosk-company-detail__reference-column--right">
           ${
-            visibleFields.length > 0
+            companyIntroductionSections.length > 0
               ? `
                 <section class="kiosk-detail__description kiosk-company-detail__cards-panel" data-company-detail-cards-panel="right">
                   <div class="kiosk-detail__description-header">
                     <h3 class="kiosk-detail__description-title">${copy.companyDetailCardsTitle}</h3>
                   </div>
-                  <dl class="kiosk-company-detail__cards-stack kiosk-company-detail__cards-stack--right" data-company-detail-cards-column="right" data-company-detail-fields-panel>
-                    ${visibleFields
-                    .map((field, index) => createCompanyFieldMarkup(field, index, "right"))
-                    .join("")}
-                  </dl>
+                  <div class="kiosk-company-detail__introduction-scroll" data-company-detail-introduction-panel>
+                    <div class="kiosk-company-detail__introduction" data-company-detail-introduction>
+                      ${companyIntroductionSections.map((section, index) => createCompanyIntroductionSectionMarkup(section, index)).join("")}
+                    </div>
+                  </div>
                 </section>
               `
               : `
@@ -670,7 +661,17 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
   return `
     <section class="kiosk-detail" data-product-detail-id="${product.id}">
       <header class="kiosk-detail__header">
-        <button class="kiosk-detail__back" type="button" data-back-to-gallery>${copy.productBackLabel}</button>
+        <button
+          class="kiosk-detail__back"
+          type="button"
+          data-back-to-gallery
+          aria-label="${copy.productBackLabel}"
+          title="${copy.productBackLabel}"
+        >
+          ${createButtonControlIconOnlyMarkup("back-showroom", copy.productBackLabel, {
+            className: "kiosk-action-button__icon"
+          })}
+        </button>
         ${playbackFailureMarkup}
       </header>
       <div class="kiosk-detail__voice-slot" data-product-detail-voice-panel>
@@ -732,7 +733,23 @@ const createVoicePanelMarkup = (state, lines, hasAudio) => {
       data-voice-panel-expanded="${isExpanded ? "true" : "false"}"
     >
       <div class="kiosk-voice__header">
-        <div class="kiosk-voice__header-tools">
+        <div class="kiosk-voice__toggle-slot" data-voice-panel-toggle-slot>
+          <button
+            class="kiosk-voice__panel-toggle"
+            type="button"
+            data-voice-panel-toggle
+            aria-expanded="${isExpanded ? "true" : "false"}"
+            aria-label="${isExpanded ? copy.voiceCollapseLabel : copy.voiceExpandLabel}"
+            title="${isExpanded ? copy.voiceCollapseLabel : copy.voiceExpandLabel}"
+          >
+            ${createButtonControlIconOnlyMarkup(
+              isExpanded ? "narration-panel-collapse" : "narration-panel-expand",
+              isExpanded ? copy.voiceCollapseLabel : copy.voiceExpandLabel,
+              { className: "kiosk-voice__panel-toggle-icon" }
+            )}
+          </button>
+        </div>
+        <div class="kiosk-voice__header-tools" data-voice-panel-controls>
           ${createLanguageToggleMarkup(state.language)}
           ${
             hasAudio
@@ -750,16 +767,6 @@ const createVoicePanelMarkup = (state, lines, hasAudio) => {
               `
               : ""
           }
-          <button
-            class="kiosk-voice__panel-toggle"
-            type="button"
-            data-voice-panel-toggle
-            aria-expanded="${isExpanded ? "true" : "false"}"
-            aria-label="${isExpanded ? copy.voiceCollapseLabel : copy.voiceExpandLabel}"
-            title="${isExpanded ? copy.voiceCollapseLabel : copy.voiceExpandLabel}"
-          >
-            ${isExpanded ? copy.voiceCollapseLabel : copy.voiceExpandLabel}
-          </button>
           ${hasAudio ? createWaveMarkup(state.playbackStatus === "playing" && !state.isMuted) : ""}
         </div>
       </div>
@@ -810,7 +817,17 @@ const createErrorMarkup = (language, errorMessage) => {
         <h2 class="kiosk-company-detail__title">${copy.errorTitle}</h2>
         <p class="kiosk-company-detail__copy" data-kiosk-error-message>${errorMessage}</p>
       </header>
-      <button class="kiosk-company-detail__retry" type="button" data-retry-load>${copy.retryLabel}</button>
+      <button
+        class="kiosk-company-detail__retry"
+        type="button"
+        data-retry-load
+        aria-label="${copy.retryLabel}"
+        title="${copy.retryLabel}"
+      >
+        ${createButtonControlIconOnlyMarkup(isEnglish(language) ? "retry-en" : "retry-cn", copy.retryLabel, {
+          className: "kiosk-action-button__icon"
+        })}
+      </button>
     </section>
   `
 }
@@ -884,7 +901,7 @@ const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, 
       data-shift-category="-1"
       aria-label="${copy.previousHallAria}"
     >
-      <span class="kiosk-title-strip__chevron kiosk-title-strip__chevron--left" aria-hidden="true"></span>
+      ${createButtonControlIconMarkup("previous-showroom", { className: "kiosk-title-strip__nav-icon" })}
     </button>
     <div class="kiosk-title-strip__center">
       <p class="kiosk-title-strip__title" data-active-category-title>${createActiveCategoryTitleMarkup(activeCategoryTitle, activeIconSrc)}</p>
@@ -895,7 +912,7 @@ const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, 
       data-shift-category="1"
       aria-label="${copy.nextHallAria}"
     >
-      <span class="kiosk-title-strip__chevron kiosk-title-strip__chevron--right" aria-hidden="true"></span>
+      ${createButtonControlIconMarkup("next-showroom", { className: "kiosk-title-strip__nav-icon" })}
     </button>
   </div>
 `
@@ -1051,6 +1068,12 @@ export const createMedicalKioskApp = (root, options = {}) => {
       const value = parseCompanyDetailSettingValue(key, state.companyDetailSettings[key])
       appRoot.style.setProperty(definition.cssVariable, `${value}${definition.unit === "px" ? definition.unit : ""}`)
     }
+
+    const cardLabelDefinition = COMPANY_DETAIL_SETTING_DEFINITIONS.cardLabelTextColor
+    const cardLabelColor = parseCompanyDetailSettingValue("cardLabelTextColor", state.companyDetailSettings.cardLabelTextColor)
+    const effectiveCardLabelColor = cardLabelColor === cardLabelDefinition.defaultValue ? "#ffffff" : cardLabelColor
+
+    appRoot.style.setProperty("--kiosk-product-card-label-effective-color", effectiveCardLabelColor)
   }
 
   const updateCompanyDetailSettingOutputs = () => {
@@ -1241,7 +1264,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       "[data-product-detail-id]",
       "[data-product-detail-loading]",
       "[data-product-detail-error]",
-      "[data-company-detail-fields-panel]",
+      "[data-company-detail-introduction-panel]",
       "[data-company-detail-panel]",
       "[data-gallery-scroll-region]"
     ]

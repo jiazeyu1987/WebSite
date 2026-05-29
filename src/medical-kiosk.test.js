@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { createMedicalKioskApp } from "./medical-kiosk.js"
 
 const kioskStylesheet = readFileSync("src/medical-kiosk.css", "utf-8")
+const iconStylesheet = readFileSync("src/button-control-icons.css", "utf-8")
 
 const createMappedWebsiteConfig = () => ({
   company: {
@@ -245,6 +246,30 @@ const setRangeValue = (rangeInput, value) => {
   rangeInput.dispatchEvent(new Event("input", { bubbles: true }))
 }
 
+const collectStyleRules = (rules = [], mediaText = "") =>
+  Array.from(rules).flatMap((rule) => {
+    if ("selectorText" in rule && rule.selectorText) {
+      return [{ selectorText: rule.selectorText, style: rule.style, mediaText }]
+    }
+
+    if ("cssRules" in rule) {
+      return collectStyleRules(rule.cssRules, rule.conditionText ?? mediaText)
+    }
+
+    return []
+  })
+
+const getLastDeclaration = (selector, property, mediaIncludes = "") => {
+  const styleRules = Array.from(document.styleSheets).flatMap((sheet) => collectStyleRules(sheet.cssRules))
+  const matchingRules = styleRules.filter((rule) => {
+    const selectors = rule.selectorText.split(",").map((item) => item.trim())
+
+    return selectors.includes(selector) && (!mediaIncludes || rule.mediaText.includes(mediaIncludes))
+  })
+
+  return matchingRules.at(-1)?.style.getPropertyValue(property).trim() ?? ""
+}
+
 const mountApp = (options = {}) => {
   document.body.innerHTML = '<div id="app"></div>'
   const root = document.getElementById("app")
@@ -256,7 +281,7 @@ describe("createMedicalKioskApp", () => {
   beforeEach(() => {
     document.head.innerHTML = ""
     const style = document.createElement("style")
-    style.textContent = kioskStylesheet
+    style.textContent = `${iconStylesheet}\n${kioskStylesheet}`
     document.head.append(style)
     document.body.innerHTML = '<div id="app"></div>'
     localStorage.clear()
@@ -355,7 +380,7 @@ describe("createMedicalKioskApp", () => {
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
   })
 
-  it("renders product card names in a centered white label on a blue bottom strip", async () => {
+  it("renders product card names in a centered white label on a blue bottom strip without a separate control button", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -364,17 +389,20 @@ describe("createMedicalKioskApp", () => {
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
     const firstProductCard = root.querySelector("[data-product-card]")
+    const appRoot = root.querySelector(".kiosk-app")
     const productArt = firstProductCard?.querySelector(".kiosk-card__art")
     const productLabel = firstProductCard?.querySelector("[data-product-card-label]")
+    const productControlIcon = firstProductCard?.querySelector(".kiosk-card__control-icon, [data-button-control-icon='product-card']")
 
     expect(firstProductCard).not.toBeNull()
     expect(productArt).not.toBeNull()
     expect(productLabel).not.toBeNull()
+    expect(productControlIcon).toBeNull()
 
     const artStyle = getComputedStyle(productArt)
     const labelStyle = getComputedStyle(productLabel)
 
-    expect(artStyle.bottom).toBe("35px")
+    expect(artStyle.bottom).toBe("0px")
     expect(labelStyle.left).toBe("0px")
     expect(labelStyle.right).toBe("0px")
     expect(labelStyle.bottom).toBe("0px")
@@ -384,11 +412,17 @@ describe("createMedicalKioskApp", () => {
     expect(labelStyle.justifyContent).toBe("center")
     expect(labelStyle.textAlign).toBe("center")
     expect(labelStyle.backgroundColor).toBe("rgb(37, 88, 167)")
-    expect(labelStyle.color).toBe("rgb(255, 255, 255)")
+    expect(labelStyle.color).toBe("var(--kiosk-product-card-label-effective-color, #ffffff)")
+    expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-effective-color")).toBe("#ffffff")
     expect(labelStyle.fontSize).toBe("12px")
     expect(labelStyle.fontWeight).toBe("700")
     expect(labelStyle.lineHeight).toBe("20px")
     expect(labelStyle.textShadow).toBe("none")
+
+    firstProductCard?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-product-detail-id]")).not.toBeNull()
   })
 
   it("shows drag feedback during a horizontal pointer swipe and clears it on cancel", async () => {
@@ -448,12 +482,14 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-company-detail-reference-layout]")).not.toBeNull()
     expect(root.querySelector("[data-company-detail-play-dock]")).not.toBeNull()
     expect(root.querySelector("[data-company-detail-play-dock-copy]")?.hasAttribute("hidden")).toBe(true)
-    expect(root.querySelector('[data-company-detail-cards-column="right"]')).not.toBeNull()
+    expect(root.querySelector("[data-company-detail-introduction-panel]")).not.toBeNull()
     expect(root.querySelector("[data-company-detail-title]")?.textContent).toContain("Yingtai Medical")
     expect(root.querySelector('[data-company-detail-cards-panel="right"]')).not.toBeNull()
     expect(root.textContent).toContain("Development History")
     expect(root.textContent).toContain("Yingtai growth history")
-    expect(root.querySelectorAll("[data-company-detail-field]")).toHaveLength(5)
+    expect(root.querySelector("[data-company-detail-field]")).toBeNull()
+    expect(root.querySelector('[data-company-detail-introduction-section-index="1"] [data-company-detail-introduction-section-title]')?.textContent).toBe("Park Introduction")
+    expect(root.querySelector('[data-company-detail-introduction-section-index="1"] [data-company-detail-introduction-section-body]')?.textContent).toBe("Three industrial hubs")
     expect(root.querySelector("[data-company-detail-playback-button]")?.getAttribute("aria-label")).toBe("Play narration")
     expect(root.querySelector("[data-company-detail-playback-button]")?.getAttribute("title")).toBe("Play narration")
     expect(root.querySelector("[data-company-detail-playback-button]")?.classList.contains("runtime-playback-button")).toBe(true)
@@ -462,13 +498,11 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-company-detail-playback-button]")?.querySelector("[data-playback-icon]")).not.toBeNull()
     expect(root.querySelector("[data-company-detail-playback-icon]")?.getAttribute("data-icon-state")).toBe("play")
     expect(root.textContent).toContain("Park Introduction")
-    expect(root.textContent).toContain("Incubation Platform")
+    expect(root.textContent).not.toContain("Incubation Platform")
     expect(root.textContent).toContain("Listing Information")
     expect(root.textContent).not.toContain("Honors and Awards")
     expect(root.textContent).not.toContain("Core Manufacturing Capability")
     expect(root.querySelector("[data-company-detail-transcript]")).toBeNull()
-    expect(root.querySelector("[data-speaking-state]")).toBeNull()
-    expect(root.textContent).not.toContain("点击播放语音讲解")
 
     root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
@@ -481,8 +515,6 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-company-detail-playback-label]")).toBeNull()
     expect(root.querySelector("[data-company-detail-playback-button]")?.textContent?.trim()).toBe("")
     expect(root.querySelector("[data-company-detail-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
-    expect(root.querySelector("[data-speaking-state]")).toBeNull()
-    expect(root.textContent).not.toContain("正在播放语音讲解")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Mute audio")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("data-audio-state")).toBe("unmuted")
 
@@ -490,29 +522,6 @@ describe("createMedicalKioskApp", () => {
 
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Unmute audio")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("data-audio-state")).toBe("muted")
-  })
-
-  it("keeps company detail idle and playing narration status text hidden", async () => {
-    const audioFactory = createAudioFactoryStub()
-    const root = mountApp({
-      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
-      createAudio: audioFactory.factory
-    })
-    await flush()
-
-    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await flush()
-
-    expect(root.querySelector("[data-speaking-state]")).toBeNull()
-    expect(root.textContent).not.toContain("点击播放语音讲解")
-
-    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await flush()
-
-    expect(audioFactory.controllers).toHaveLength(1)
-    expect(root.querySelector("[data-speaking-state]")).toBeNull()
-    expect(root.textContent).not.toContain("正在播放语音讲解")
-    expect(root.querySelector("[data-speech-toggle]")?.getAttribute("aria-label")).toBe("暂停讲解")
   })
 
   it("company detail settings opens a slider panel from the detail header", async () => {
@@ -551,6 +560,42 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector('[data-company-setting="voiceTextFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="audioVolume"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="cardLabelTextColor"]')?.getAttribute("type")).toBe("color")
+  })
+
+  it("keeps company detail header in one row on portrait layout", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const header = root.querySelector(".kiosk-detail__header.kiosk-company-detail__headerbar")
+    const title = root.querySelector("[data-company-detail-title]")
+    const actions = root.querySelector(".kiosk-company-detail__header-actions")
+    const settings = root.querySelector("[data-company-detail-settings-toggle]")
+    const playbackHint = root.querySelector("[data-speaking-state]")
+
+    expect(header).not.toBeNull()
+    expect(title).not.toBeNull()
+    expect(actions).not.toBeNull()
+    expect(settings).not.toBeNull()
+    expect(playbackHint).toBeNull()
+    expect(Array.from(header?.children ?? [])).toEqual([root.querySelector("[data-company-back]"), title, actions])
+    expect(Array.from(actions?.children ?? [])).toEqual([settings])
+    expect(root.textContent).not.toContain("点击播放语音讲解")
+
+    expect(getLastDeclaration(".kiosk-company-detail__headerbar", "flex-wrap")).toBe("nowrap")
+    expect(getLastDeclaration(".kiosk-company-detail__header-title", "min-width")).toBe("0")
+    expect(getLastDeclaration(".kiosk-company-detail__header-title", "white-space")).toBe("nowrap")
+    expect(getLastDeclaration(".kiosk-company-detail__header-actions", "width", "max-width: 640px")).toBe("auto")
+    expect(getLastDeclaration(".kiosk-company-detail__playback-hint", "width", "orientation: portrait")).toBe("auto")
+    expect(getLastDeclaration(".kiosk-detail__header.kiosk-company-detail__headerbar", "flex-wrap", "orientation: portrait")).toBe(
+      "nowrap"
+    )
+    expect(getLastDeclaration(".kiosk-detail__back.kiosk-company-detail__back", "width", "max-width: 760px")).toBe("46px")
+    expect(getLastDeclaration(".kiosk-detail__back.kiosk-company-detail__back", "flex-basis", "max-width: 760px")).toBe("46px")
   })
 
   it("company detail settings persists text sliders and restores CSS variables", async () => {
@@ -845,6 +890,29 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-voice-panel]")?.getAttribute("data-voice-panel-expanded")).toBe("false")
   })
 
+  it("places the voice panel toggle inside the left side of the voice card", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    const voicePanel = root.querySelector("[data-voice-panel]")
+    const toggleSlot = root.querySelector("[data-voice-panel-toggle-slot]")
+    const controlsSlot = root.querySelector("[data-voice-panel-controls]")
+    const voiceToggle = root.querySelector("[data-voice-panel-toggle]")
+    const languageToggle = root.querySelector("[data-language-toggle-button]")
+    const muteToggle = root.querySelector("[data-speech-mute-toggle]")
+    const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
+
+    expect(voicePanel?.contains(toggleSlot)).toBe(true)
+    expect(voicePanel?.contains(controlsSlot)).toBe(true)
+    expect(toggleSlot?.contains(voiceToggle)).toBe(true)
+    expect(controlsSlot?.contains(languageToggle)).toBe(true)
+    expect(controlsSlot?.contains(muteToggle)).toBe(true)
+    expect(toggleSlot?.compareDocumentPosition(controlsSlot ?? null) & followingPosition).toBeTruthy()
+    expect(voiceToggle?.getAttribute("aria-expanded")).toBe("false")
+  })
+
   it("hides the public narration title text while keeping the voice card controls available", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
@@ -936,7 +1004,30 @@ describe("createMedicalKioskApp", () => {
     expect(playbackButton?.getAttribute("aria-label")).toBe("暂停讲解")
   })
 
-  it("renders the language toggle as a text badge", async () => {
+  it("keeps company detail idle and playing narration status text hidden", async () => {
+    const audioFactory = createAudioFactoryStub()
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      createAudio: audioFactory.factory
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-speaking-state]")).toBeNull()
+    expect(root.textContent).not.toContain("点击播放语音讲解")
+
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(1)
+    expect(root.querySelector("[data-speaking-state]")).toBeNull()
+    expect(root.textContent).not.toContain("正在播放语音讲解")
+    expect(root.querySelector("[data-speech-toggle]")?.getAttribute("aria-label")).toBe("暂停讲解")
+  })
+
+  it("renders the language toggle with the sliced language icon", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -946,7 +1037,7 @@ describe("createMedicalKioskApp", () => {
 
     expect(zhButton).not.toBeNull()
     expect(zhButton?.querySelector(".kiosk-icon-button__icon--language")).toBeNull()
-    expect(zhButton?.textContent?.replace(/\s+/g, "")).toBe("中")
+    expect(zhButton?.querySelector('[data-button-control-icon="kiosk-language-cn"]')).not.toBeNull()
 
     zhButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
@@ -954,11 +1045,11 @@ describe("createMedicalKioskApp", () => {
     const enButton = root.querySelector("[data-language-toggle-button]")
 
     expect(enButton?.querySelector(".kiosk-icon-button__icon--language")).toBeNull()
-    expect(enButton?.textContent?.replace(/\s+/g, "")).toBe("ENG")
+    expect(enButton?.querySelector('[data-button-control-icon="kiosk-language-eng"]')).not.toBeNull()
     expect(enButton?.getAttribute("data-language-current")).toBe("en")
   })
 
-  it("renders kiosk voice controls as round blue outline buttons", async () => {
+  it("renders kiosk voice controls with sliced transparent PNG icons", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -972,13 +1063,17 @@ describe("createMedicalKioskApp", () => {
 
     for (const button of [languageButton, audioButton]) {
       const style = window.getComputedStyle(button)
+      const icon = button.querySelector("[data-button-control-icon]")
+      const iconStyle = window.getComputedStyle(icon)
 
       expect(style.width).toBe(style.height)
-      expect(style.borderTopWidth).toBe("2px")
-      expect(style.borderTopColor).toBe("rgb(37, 88, 167)")
-      expect(style.backgroundColor).toBe("rgb(255, 255, 255)")
+      expect(style.borderTopWidth).toBe("0px")
+      expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)")
       expect(style.color).toBe("rgb(37, 88, 167)")
       expect(parseFloat(style.borderTopLeftRadius)).toBeGreaterThanOrEqual(parseFloat(style.width) / 2)
+      expect(icon).not.toBeNull()
+      expect(iconStyle.aspectRatio).toBe("1 / 1")
+      expect(iconStyle.objectFit).toBe("contain")
     }
   })
 
@@ -1112,7 +1207,7 @@ describe("createMedicalKioskApp", () => {
     scrollToSpy.mockRestore()
   })
 
-  it("renders exactly five fixed company detail cards in the right-side column while keeping the left column for image and playback", async () => {
+  it("renders company introduction as readable sections in the right-side panel while keeping one introduction card", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -1122,33 +1217,36 @@ describe("createMedicalKioskApp", () => {
     root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
-    const fields = Array.from(root.querySelectorAll("[data-company-detail-field]"))
+    const introduction = root.querySelector("[data-company-detail-introduction]")
+    const sections = Array.from(root.querySelectorAll("[data-company-detail-introduction-section]"))
     const playDock = root.querySelector("[data-company-detail-play-dock]")
-    const rightColumnFields = Array.from(root.querySelectorAll('[data-company-detail-field-column="right"]'))
     const mediaCard = root.querySelector("[data-company-detail-media-card]")
-    const rightCardsPanel = root.querySelector('[data-company-detail-cards-column="right"]')
+    const rightIntroPanel = root.querySelector("[data-company-detail-introduction-panel]")
 
-    expect(fields).toHaveLength(5)
-    expect(rightColumnFields).toHaveLength(5)
-    expect(fields.map((field) => field.querySelector("dt")?.textContent?.trim())).toEqual([
+    expect(root.querySelector("[data-company-detail-field]")).toBeNull()
+    expect(root.querySelector(".kiosk-detail__description-title")?.textContent).toBe("Company Profile")
+    expect(introduction).not.toBeNull()
+    expect(sections).toHaveLength(4)
+    expect(sections.map((section) => section.querySelector("[data-company-detail-introduction-section-title]")?.textContent?.trim())).toEqual([
       "Development History",
       "Park Introduction",
-      "Incubation Platform",
       "Subsidiary Overview",
       "Listing Information"
     ])
-    expect(fields[2]?.querySelector("dd")?.textContent).toBe("")
+    expect(sections[0]?.querySelector("[data-company-detail-introduction-section-body]")?.textContent).toBe("Yingtai growth history")
+    expect(sections[1]?.querySelector("[data-company-detail-introduction-section-body]")?.textContent).toBe("Three industrial hubs")
+    expect(introduction?.textContent).not.toContain("Incubation Platform")
     expect(root.textContent).not.toContain("Honors and Awards")
     expect(root.textContent).not.toContain("Core Manufacturing Capability")
     expect(root.querySelector("[data-company-detail-transcript]")).toBeNull()
     expect(mediaCard?.compareDocumentPosition(playDock ?? null) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(playDock?.compareDocumentPosition(rightCardsPanel ?? null) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(playDock?.compareDocumentPosition(rightIntroPanel ?? null) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("preserves the company detail cards scroll position when playback rerenders the company screen", async () => {
+  it("preserves the company introduction scroll position when playback rerenders the company screen", async () => {
     const originalGetComputedStyle = window.getComputedStyle.bind(window)
     const getComputedStyleSpy = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
-      if (element instanceof Element && element.hasAttribute("data-company-detail-fields-panel")) {
+      if (element instanceof Element && element.hasAttribute("data-company-detail-introduction-panel")) {
         return {
           ...originalGetComputedStyle(element),
           overflowY: "auto"
@@ -1187,16 +1285,16 @@ describe("createMedicalKioskApp", () => {
     root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
-    const fieldsPanel = root.querySelector("[data-company-detail-fields-panel]")
-    expect(fieldsPanel).not.toBeNull()
+    const introductionPanel = root.querySelector("[data-company-detail-introduction-panel]")
+    expect(introductionPanel).not.toBeNull()
 
-    fieldsPanel.scrollTop = 168
-    expect(fieldsPanel.scrollTop).toBe(168)
+    introductionPanel.scrollTop = 168
+    expect(introductionPanel.scrollTop).toBe(168)
 
     root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
-    expect(root.querySelector("[data-company-detail-fields-panel]")?.scrollTop).toBe(168)
+    expect(root.querySelector("[data-company-detail-introduction-panel]")?.scrollTop).toBe(168)
     getComputedStyleSpy.mockRestore()
   })
 

@@ -167,12 +167,16 @@ test("keeps the kiosk homepage on root and renders the bilingual showroom compan
   await expect(page.locator('[data-screen="company-detail"]')).toBeVisible()
   await expect(page.locator("[data-company-detail-copy]")).toContainText("English company narration")
   await expect(page.locator("[data-company-back]")).toContainText("Back to home")
-  await expect(page.locator("[data-company-field]")).toHaveCount(5)
-  await expect(page.locator('[data-company-field-index="0"] [data-company-field-label]')).toContainText("Development History")
-  await expect(page.locator('[data-company-field-index="0"] [data-company-field-value]')).toContainText("Yingtai growth history")
-  await expect(page.locator('[data-company-field-index="1"] [data-company-field-label]')).toContainText("Park Introduction")
-  await expect(page.locator('[data-company-field-index="2"] [data-company-field-label]')).toContainText("Incubation Platform")
-  await expect(page.locator('[data-company-field-index="2"] [data-company-field-value]')).toHaveText("")
+  await expect(page.locator("[data-company-introduction-panel] .showroom-detail__description-title")).toContainText("Company Profile")
+  await expect(page.locator("[data-company-field]")).toHaveCount(0)
+  await expect(page.locator("[data-company-introduction-section]")).toHaveCount(4)
+  await expect(page.locator('[data-company-introduction-section-index="0"] [data-company-introduction-section-title]')).toContainText("Development History")
+  await expect(page.locator('[data-company-introduction-section-index="0"] [data-company-introduction-section-body]')).toContainText("Yingtai growth history")
+  await expect(page.locator('[data-company-introduction-section-index="1"] [data-company-introduction-section-title]')).toContainText("Park Introduction")
+  await expect(page.locator('[data-company-introduction-section-index="1"] [data-company-introduction-section-body]')).toContainText(
+    "Three industrial hubs in Shanghai, Shandong, and Zhuhai"
+  )
+  await expect(page.locator("[data-company-introduction]")).not.toContainText("Incubation Platform")
   await expect(page.locator("body")).not.toContainText("Honors and Awards")
   await expect(page.locator("body")).not.toContainText("Core Manufacturing Capability")
   await expect(page.locator("[data-company-play]")).toHaveClass(/runtime-playback-button/)
@@ -292,7 +296,7 @@ test("mobile showroom detail keeps image title and play action in the first scre
   const detailImage = page.locator(".showroom-detail__hero-image")
   const detailTitle = page.locator("[data-company-detail-title]")
   const playButton = page.locator("[data-company-mobile-play]")
-  const fields = page.locator("[data-company-fields]")
+  const introduction = page.locator("[data-company-introduction]")
 
   await expect(detailImage).toBeInViewport()
   await expect(detailTitle).toBeInViewport()
@@ -307,22 +311,22 @@ test("mobile showroom detail keeps image title and play action in the first scre
     const image = document.querySelector(".showroom-detail__hero-image")
     const title = document.querySelector("[data-company-detail-title]")
     const play = document.querySelector("[data-company-mobile-play]")
-    const fields = document.querySelector("[data-company-fields]")
+    const introduction = document.querySelector("[data-company-introduction]")
 
     return {
       imageBottom: image?.getBoundingClientRect().bottom ?? 0,
       titleTop: title?.getBoundingClientRect().top ?? 0,
       playTop: play?.getBoundingClientRect().top ?? 0,
-      fieldsTop: fields?.getBoundingClientRect().top ?? 0
+      introductionTop: introduction?.getBoundingClientRect().top ?? 0
     }
   })
 
   expect(layout.titleTop).toBeGreaterThan(layout.imageBottom)
   expect(layout.playTop).toBeGreaterThanOrEqual(layout.titleTop)
-  expect(layout.fieldsTop).toBeGreaterThan(layout.titleTop)
+  expect(layout.introductionTop).toBeGreaterThan(layout.titleTop)
 })
 
-test("desktop showroom detail prioritizes the five cards before the narration transcript and keeps the play button visible", async ({ page }) => {
+test("desktop showroom detail prioritizes the company introduction before the narration transcript and keeps the play button visible", async ({ page }) => {
   await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 1440, height: 960 })
@@ -330,25 +334,25 @@ test("desktop showroom detail prioritizes the five cards before the narration tr
   await page.locator("[data-company-entry-card]").click()
 
   const playButton = page.locator("[data-company-play]")
-  const fields = page.locator("[data-company-fields]")
+  const introduction = page.locator("[data-company-introduction]")
   const transcript = page.locator("[data-company-detail-summary]")
 
   await expect(playButton).toBeVisible()
   await expect(playButton).toHaveClass(/runtime-playback-button/)
   await expect(playButton).toHaveText("")
-  await expect(fields).toBeVisible()
+  await expect(introduction).toBeVisible()
   await expect(transcript).toBeVisible()
 
   const layout = await page.evaluate(() => {
-    const fields = document.querySelector("[data-company-fields]")
+    const introduction = document.querySelector("[data-company-introduction]")
     const transcript = document.querySelector("[data-company-detail-summary]")
     return {
-      fieldsBottom: fields?.getBoundingClientRect().bottom ?? 0,
+      introductionBottom: introduction?.getBoundingClientRect().bottom ?? 0,
       transcriptTop: transcript?.getBoundingClientRect().top ?? 0
     }
   })
 
-  expect(layout.transcriptTop).toBeGreaterThan(layout.fieldsBottom)
+  expect(layout.transcriptTop).toBeGreaterThan(layout.introductionBottom)
 })
 
 test("mobile showroom detail keeps the action bar visible while scrolling fields", async ({ page }) => {
@@ -427,7 +431,7 @@ test("mobile showroom detail keeps the action bar in the lower thumb zone", asyn
   expect(bottomOffset).toBeLessThanOrEqual(80)
 })
 
-test("mobile showroom detail presents public fields as separated cards", async ({ page }) => {
+test("mobile showroom detail presents company introduction as readable sections", async ({ page }) => {
   await registerReleaseRoutes(page, createWebsiteConfigPayload())
 
   await page.setViewportSize({ width: 390, height: 844 })
@@ -435,33 +439,32 @@ test("mobile showroom detail presents public fields as separated cards", async (
 
   await page.locator("[data-company-entry-card]").click()
 
-  const firstField = page.locator('[data-company-field-index="0"]')
-  const secondField = page.locator('[data-company-field-index="1"]')
+  const introduction = page.locator("[data-company-introduction]")
 
-  await expect(firstField.locator("[data-company-field-label]")).toContainText("发展历程")
-  await expect(firstField.locator("[data-company-field-value]")).toContainText("盈泰医疗发展历程")
+  await expect(page.locator("[data-company-field]")).toHaveCount(0)
+  await expect(page.locator("[data-company-introduction-section]")).toHaveCount(5)
+  await expect(page.locator('[data-company-introduction-section-index="0"] [data-company-introduction-section-title]')).toContainText("发展历程")
+  await expect(page.locator('[data-company-introduction-section-index="0"] [data-company-introduction-section-body]')).toContainText("盈泰医疗发展历程")
+  await expect(page.locator('[data-company-introduction-section-index="1"] [data-company-introduction-section-title]')).toContainText("园区介绍")
+  await expect(page.locator('[data-company-introduction-section-index="1"] [data-company-introduction-section-body]')).toContainText("上海、山东、珠海三大基地")
 
-  const fieldLayout = await page.evaluate(() => {
-    const first = document.querySelector('[data-company-field-index="0"]')
-    const second = document.querySelector('[data-company-field-index="1"]')
-    const firstLabel = first?.querySelector("[data-company-field-label]")
-    const firstValue = first?.querySelector("[data-company-field-value]")
-    const styles = first ? getComputedStyle(first) : null
+  const introLayout = await page.evaluate(() => {
+    const intro = document.querySelector("[data-company-introduction]")
+    const panel = document.querySelector("[data-company-introduction-panel]")
+    const styles = intro ? getComputedStyle(intro) : null
 
     return {
-      firstBottom: first?.getBoundingClientRect().bottom ?? 0,
-      secondTop: second?.getBoundingClientRect().top ?? 0,
-      labelBottom: firstLabel?.getBoundingClientRect().bottom ?? 0,
-      valueTop: firstValue?.getBoundingClientRect().top ?? 0,
-      borderRadius: styles?.borderRadius ?? "",
-      backgroundColor: styles?.backgroundColor ?? ""
+      introHeight: intro?.getBoundingClientRect().height ?? 0,
+      panelHeight: panel?.getBoundingClientRect().height ?? 0,
+      lineHeight: styles?.lineHeight ?? "",
+      color: styles?.color ?? ""
     }
   })
 
-  expect(fieldLayout.secondTop).toBeGreaterThan(fieldLayout.firstBottom)
-  expect(fieldLayout.valueTop).toBeGreaterThan(fieldLayout.labelBottom)
-  expect(fieldLayout.borderRadius).not.toBe("0px")
-  expect(fieldLayout.backgroundColor).not.toBe("rgba(0, 0, 0, 0)")
+  expect(introLayout.introHeight).toBeGreaterThan(0)
+  expect(introLayout.panelHeight).toBeGreaterThan(introLayout.introHeight)
+  expect(introLayout.lineHeight).not.toBe("normal")
+  expect(introLayout.color).not.toBe("rgba(0, 0, 0, 0)")
 })
 
 test("fails fast on /showroom when company.bilingualPublicFields is missing from the backend contract", async ({ page }) => {

@@ -19,15 +19,15 @@ export const createRuntimePlaybackIconMarkup = (isPlaying, extraAttributes = {})
   if (isPlaying) {
     return `
       <svg class="runtime-playback-button__icon" viewBox="0 0 48 48" aria-hidden="true" ${attributes}>
-        <rect x="13" y="11" width="8" height="26" rx="3.5" fill="currentColor" />
-        <rect x="27" y="11" width="8" height="26" rx="3.5" fill="currentColor" />
+        <rect x="14" y="11.5" width="7.5" height="25" rx="3.25" />
+        <rect x="26.5" y="11.5" width="7.5" height="25" rx="3.25" />
       </svg>
     `
   }
 
   return `
     <svg class="runtime-playback-button__icon" viewBox="0 0 48 48" aria-hidden="true" ${attributes}>
-      <path d="M18 14.5l16 9.5-16 9.5z" fill="currentColor" />
+      <path d="M18 13.5l17 10.5-17 10.5z" />
     </svg>
   `
 }
