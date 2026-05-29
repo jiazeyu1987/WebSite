@@ -1346,11 +1346,15 @@ export const createShowroomReleaseRuntime = ({
           failureDetails: failure.failureDetails
         })
       )
-      return activeReleaseId
+      throw error
     }
 
     if (probe.releaseId === activeReleaseId) {
       await clearSyncFailure()
+      onActiveConfig({
+        config: await buildConfigFromRelease(activeReleaseId, "cache-object-url"),
+        activeReleaseId
+      })
       onStatus(
         createStatus({
           phase: "ready",
@@ -1409,6 +1413,10 @@ export const createShowroomReleaseRuntime = ({
         })
       }
 
+      onActiveConfig({
+        config: await buildConfigFromRelease(activeReleaseId, "cache-object-url"),
+        activeReleaseId
+      })
       onStatus(
         createStatus({
           phase: "update-failed",
@@ -1475,7 +1483,6 @@ export const createShowroomReleaseRuntime = ({
       let activeReleaseId = ""
 
       if (bootState) {
-        callbacks.onActiveConfig(bootState)
         activeReleaseId = await syncFromServer({
           activeReleaseId: bootState.activeReleaseId,
           onActiveConfig: callbacks.onActiveConfig,

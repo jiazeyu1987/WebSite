@@ -664,7 +664,7 @@ describe("createShowroomReleaseRuntime", () => {
     })
   })
 
-  it("boots offline from the verified active release and keeps the active pointer unchanged", async () => {
+  it("fails fast when current probing fails instead of rendering a stale cached release", async () => {
     const storage = createTestStorage()
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
@@ -681,21 +681,26 @@ describe("createShowroomReleaseRuntime", () => {
       storage
     })
 
-    let bootConfig = null
+    const activations = []
     let failureStatus = null
-    await offlineRuntime.start({
-      onActiveConfig: (payload) => {
-        bootConfig = payload.config
-      },
-      onStatus: (status) => {
-        if (status.phase === "update-failed") {
-          failureStatus = status
+    await expect(
+      offlineRuntime.start({
+        onActiveConfig: (payload) => {
+          activations.push(payload)
+        },
+        onStatus: (status) => {
+          if (status.phase === "update-failed") {
+            failureStatus = status
+          }
         }
-      }
+      })
+    ).rejects.toMatchObject({
+      code: "NETWORK_DOWN",
+      message: expect.stringContaining("SHOWROOM_RELEASE_CURRENT_UNAVAILABLE")
     })
 
-    expect(bootConfig.company.subtitleZh).toBe("公司中文讲解 A")
-    expect(failureStatus?.message ?? "").toContain(`当前仍运行 release ${fixture.probe.releaseId}`)
+    expect(activations).toHaveLength(0)
+    expect(failureStatus?.message ?? "").toContain("更新失败")
     expect((await offlineRuntime.inspectInstalledState()).activeReleaseId).toBe(fixture.probe.releaseId)
   })
 
@@ -711,13 +716,13 @@ describe("createShowroomReleaseRuntime", () => {
     }).start()
     await storage.putDocument(fixture.probe.releaseId, fixture.documents.get("product-detail-240"))
 
-    const offlineRuntime = createTestRuntime({
-      fetchImpl: createFixtureFetch(fixture, { failCurrent: true }),
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
       storage
     })
 
     let bootConfig = null
-    await offlineRuntime.start({
+    await runtime.start({
       onActiveConfig: (payload) => {
         bootConfig = payload.config
       }
