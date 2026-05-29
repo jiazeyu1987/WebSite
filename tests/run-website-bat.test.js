@@ -16,9 +16,14 @@ describe("run-website.bat", () => {
     expect(content).toContain("Get-CimInstance Win32_Process");
     expect(content).toContain("taskkill /PID");
     expect(content).toContain('set "WEBSITE_URL=http://%WEBSITE_HOST%:%WEBSITE_PORT%/"');
+    expect(content).toContain('if not defined WEBSITE_RUNTIME_MODE set "WEBSITE_RUNTIME_MODE=preview"');
     expect(content).toContain("Stopping existing website process on %WEBSITE_URL%");
-    expect(content).toContain("Restarting website on %WEBSITE_URL%");
-    expect(content).toContain("call npm run dev -- --host %WEBSITE_HOST% --port %WEBSITE_PORT% --strictPort");
+    expect(content).toContain("Building website for stable preview on %WEBSITE_URL%");
+    expect(content).toContain("Starting stable website preview on %WEBSITE_URL%");
+    expect(content).toContain("npm run build");
+    expect(content).toContain("npm run preview -- --host %WEBSITE_HOST% --port %WEBSITE_PORT% --strictPort");
+    expect(content).toContain("Starting website dev server on %WEBSITE_URL%");
+    expect(content).toContain("npm run dev -- --host %WEBSITE_HOST% --port %WEBSITE_PORT% --strictPort");
     expect(content).not.toContain("Stop the process using 127.0.0.1:4173 before starting the website.");
   });
 });

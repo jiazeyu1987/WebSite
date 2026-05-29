@@ -4,7 +4,8 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 set "WEBSITE_HOST=127.0.0.1"
-set "WEBSITE_PORT=4173"
+if not defined WEBSITE_PORT set "WEBSITE_PORT=4173"
+if not defined WEBSITE_RUNTIME_MODE set "WEBSITE_RUNTIME_MODE=preview"
 set "WEBSITE_URL=http://%WEBSITE_HOST%:%WEBSITE_PORT%/"
 set "WEBSITE_VITE_PATH=%cd%\node_modules\vite\bin\vite.js"
 set "LISTEN_PID="
@@ -78,5 +79,26 @@ echo [ERROR] Restart aborted because the previous website process did not releas
 exit /b 1
 
 :start_server
-echo Restarting website on %WEBSITE_URL%
+if /I "%WEBSITE_RUNTIME_MODE%"=="preview" goto :start_preview
+if /I "%WEBSITE_RUNTIME_MODE%"=="dev" goto :start_dev
+
+echo [ERROR] Unsupported WEBSITE_RUNTIME_MODE=%WEBSITE_RUNTIME_MODE%.
+echo [ERROR] Supported values are preview or dev.
+exit /b 1
+
+:start_preview
+echo Building website for stable preview on %WEBSITE_URL%
+call npm run build
+if errorlevel 1 (
+  echo [ERROR] Website build failed.
+  echo [ERROR] Stable preview startup aborted because the production bundle could not be built.
+  exit /b 1
+)
+
+echo Starting stable website preview on %WEBSITE_URL%
+call npm run preview -- --host %WEBSITE_HOST% --port %WEBSITE_PORT% --strictPort
+exit /b %errorlevel%
+
+:start_dev
+echo Starting website dev server on %WEBSITE_URL%
 call npm run dev -- --host %WEBSITE_HOST% --port %WEBSITE_PORT% --strictPort
