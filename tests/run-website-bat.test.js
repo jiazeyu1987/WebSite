@@ -20,6 +20,8 @@ describe("run-website.bat", () => {
     expect(content).toContain("Stopping existing website process on %WEBSITE_URL%");
     expect(content).toContain("Building website for stable preview on %WEBSITE_URL%");
     expect(content).toContain("Starting stable website preview on %WEBSITE_URL%");
+    expect(content).toContain('if not defined VITE_MAX_LOCAL_CACHE_BYTES set "VITE_MAX_LOCAL_CACHE_BYTES=3221225472"');
+    expect(content).toContain('if not defined VITE_MAX_LOCAL_RELEASES set "VITE_MAX_LOCAL_RELEASES=1"');
     expect(content).toContain("npm run build");
     expect(content).toContain("npm run preview -- --host %WEBSITE_HOST% --port %WEBSITE_PORT% --strictPort");
     expect(content).toContain("Starting website dev server on %WEBSITE_URL%");
