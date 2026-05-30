@@ -44,6 +44,14 @@ const COMPANY_DETAIL_SETTING_DEFINITIONS = {
     cssVariable: "--kiosk-voice-text-font-size",
     unit: "px"
   },
+  productCardImageScale: {
+    min: 0.1,
+    max: 2,
+    step: 0.1,
+    defaultValue: 1.4,
+    cssVariable: "--kiosk-product-card-image-scale",
+    unit: ""
+  },
   cardLabelTextColor: {
     defaultValue: "#1d59d8",
     cssVariable: "--kiosk-product-card-label-color",
@@ -63,7 +71,16 @@ const COMPANY_DETAIL_STYLE_SETTING_KEYS = COMPANY_DETAIL_SETTING_KEYS.filter(
 )
 const LEGACY_COMPANY_DETAIL_SETTING_SCHEMAS = [
   ["titleFontSize", "cardTitleFontSize", "detailTextFontSize", "audioVolume"],
-  ["titleFontSize", "cardTitleFontSize", "detailTextFontSize", "imageTextFontSize", "audioVolume"]
+  ["titleFontSize", "cardTitleFontSize", "detailTextFontSize", "imageTextFontSize", "audioVolume"],
+  [
+    "titleFontSize",
+    "cardTitleFontSize",
+    "detailTextFontSize",
+    "imageTextFontSize",
+    "voiceTextFontSize",
+    "cardLabelTextColor",
+    "audioVolume"
+  ]
 ]
 
 const SHOWROOM_TITLE_ICON_BY_HALL_CODE = {
@@ -103,6 +120,7 @@ const KIOSK_COPY = {
     companyDetailBodyFontSizeLabel: "详情文字大小",
     companyDetailImageTextFontSizeLabel: "图片文字大小",
     companyDetailVoiceTextFontSizeLabel: "讲解栏文字大小",
+    companyDetailProductCardImageScaleLabel: "产品卡片图片缩放",
     companyDetailCardLabelColorLabel: "产品文字颜色",
     companyDetailAudioVolumeLabel: "语音音量",
     voiceTitle: "公开讲解",
@@ -154,6 +172,7 @@ const KIOSK_COPY = {
     companyDetailBodyFontSizeLabel: "Detail text size",
     companyDetailImageTextFontSizeLabel: "Image text size",
     companyDetailVoiceTextFontSizeLabel: "Narration text size",
+    companyDetailProductCardImageScaleLabel: "Product card image scale",
     companyDetailCardLabelColorLabel: "Product text color",
     companyDetailAudioVolumeLabel: "Narration volume",
     voiceTitle: "Public narration",
@@ -215,10 +234,23 @@ const parseCompanyDetailSettingValue = (key, value) => {
   }
 
   const numberValue = Number(value)
+  const step = Number(definition.step ?? 1)
 
-  if (!Number.isInteger(numberValue) || numberValue < definition.min || numberValue > definition.max) {
+  if (!Number.isFinite(numberValue)) {
     throw new Error(
-      `KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: ${key} must be an integer from ${definition.min} to ${definition.max}.`
+      `KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: ${key} must be a number from ${definition.min} to ${definition.max}.`
+    )
+  }
+
+  const normalizedStepCount = (numberValue - definition.min) / step
+
+  if (
+    numberValue < definition.min ||
+    numberValue > definition.max ||
+    Math.abs(normalizedStepCount - Math.round(normalizedStepCount)) > 1e-9
+  ) {
+    throw new Error(
+      `KIOSK_COMPANY_DETAIL_SETTINGS_INVALID: ${key} must be a number from ${definition.min} to ${definition.max} in increments of ${step}.`
     )
   }
 
@@ -461,6 +493,10 @@ const getCompanyDetailSettingLabel = (copy, key) => {
     return copy.companyDetailVoiceTextFontSizeLabel
   }
 
+  if (key === "productCardImageScale") {
+    return copy.companyDetailProductCardImageScaleLabel
+  }
+
   if (key === "cardLabelTextColor") {
     return copy.companyDetailCardLabelColorLabel
   }
@@ -483,7 +519,7 @@ const createCompanyDetailSettingMarkup = (copy, settings, key) => {
       : `
         min="${definition.min}"
         max="${definition.max}"
-        step="1"
+        step="${definition.step ?? 1}"
         data-company-setting-slider
       `
 

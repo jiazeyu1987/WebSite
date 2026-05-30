@@ -19,7 +19,7 @@
   --kiosk-product-card-label-color: #1d59d8;
   --kiosk-product-card-label-effective-color: #ffffff;
   --kiosk-product-card-aspect-ratio: 16 / 9;
-  --kiosk-product-card-image-scale: 1.35;
+  --kiosk-product-card-image-scale: 1.4;
   --kiosk-voice-control-icon-size: 54px;
   font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
 }

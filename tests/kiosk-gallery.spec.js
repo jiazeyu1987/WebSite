@@ -622,7 +622,7 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator("[data-company-detail-settings-toggle]")).toHaveAttribute("aria-expanded", "false")
   await page.locator("[data-company-detail-settings-toggle]").click()
   await expect(page.locator("[data-company-detail-settings-panel]")).toBeVisible()
-  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(6)
+  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(7)
   for (const setting of [
     "titleFontSize",
     "cardTitleFontSize",
@@ -632,6 +632,9 @@ test("company detail settings sliders update font sizes and narration volume", a
   ]) {
     await expect(page.locator(`[data-company-setting="${setting}"]`)).toHaveAttribute("min", "1")
   }
+  await expect(page.locator('[data-company-setting="productCardImageScale"]')).toHaveAttribute("min", "0.1")
+  await expect(page.locator('[data-company-setting="productCardImageScale"]')).toHaveAttribute("max", "2")
+  await expect(page.locator('[data-company-setting="productCardImageScale"]')).toHaveAttribute("step", "0.1")
   await expect(page.locator('[data-company-setting="cardLabelTextColor"]')).toHaveAttribute("type", "color")
 
   for (const [setting, value] of [
@@ -739,6 +742,43 @@ test("desktop dual-column bottom gap keeps the home hero and voice panel above t
 
   expect(internalScrollTop).toBeGreaterThan(0)
   await expect.poll(() => page.evaluate(() => document.scrollingElement?.scrollTop ?? 0)).toBe(0)
+})
+
+test("company detail settings controls product card image scale", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.sessionStorage.getItem("kiosk-scale-test-storage-ready") !== "true") {
+      window.localStorage.clear()
+      window.sessionStorage.setItem("kiosk-scale-test-storage-ready", "true")
+    }
+  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
+
+  await page.setViewportSize({ width: 1920, height: 911 })
+  await page.goto("/")
+  await page.locator("[data-home-company-entry-card]").click()
+  await page.locator("[data-company-detail-settings-toggle]").click()
+
+  await page.locator('[data-company-setting="productCardImageScale"]').evaluate((node) => {
+    node.value = "0.7"
+    node.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+
+  await page.locator("[data-company-back]").click()
+  await page.locator('[data-shift-category="1"]').click()
+
+  const imageStyle = await page.locator(".kiosk-card__image").first().evaluate((node) => {
+    const style = window.getComputedStyle(node)
+    return {
+      transform: style.transform
+    }
+  })
+
+  expect(imageStyle.transform).toBe("matrix(0.7, 0, 0, 0.7, 0, 0)")
+
+  await page.reload()
+  await page.locator("[data-home-company-entry-card]").click()
+  await page.locator("[data-company-detail-settings-toggle]").click()
+  await expect(page.locator('[data-company-setting="productCardImageScale"]')).toHaveValue("0.7")
 })
 
 test("company detail dual-column bottom gap keeps the screen panel and voice panel above the viewport bottom", async ({ page }) => {

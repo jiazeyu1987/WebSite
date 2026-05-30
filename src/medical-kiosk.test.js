@@ -547,7 +547,7 @@ describe("createMedicalKioskApp", () => {
     expect(toggle?.getAttribute("aria-expanded")).toBe("true")
     expect(panel).not.toBeNull()
     expect(panel?.hasAttribute("hidden")).toBe(false)
-    expect(sliders).toHaveLength(6)
+    expect(sliders).toHaveLength(7)
     expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="cardTitleFontSize"]')?.getAttribute("type")).toBe("range")
@@ -558,8 +558,13 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector('[data-company-setting="imageTextFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="voiceTextFontSize"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="voiceTextFontSize"]')?.getAttribute("min")).toBe("1")
+    expect(root.querySelector('[data-company-setting="productCardImageScale"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="productCardImageScale"]')?.getAttribute("min")).toBe("0.1")
+    expect(root.querySelector('[data-company-setting="productCardImageScale"]')?.getAttribute("max")).toBe("2")
+    expect(root.querySelector('[data-company-setting="productCardImageScale"]')?.getAttribute("step")).toBe("0.1")
     expect(root.querySelector('[data-company-setting="audioVolume"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="cardLabelTextColor"]')?.getAttribute("type")).toBe("color")
+    expect(getLastDeclaration(".kiosk-card__image", "transform-origin")).toBe("center")
   })
 
   it("keeps company detail header in one row on portrait layout", async () => {
@@ -613,6 +618,7 @@ describe("createMedicalKioskApp", () => {
     setRangeValue(root.querySelector('[data-company-setting="detailTextFontSize"]'), 22)
     setRangeValue(root.querySelector('[data-company-setting="imageTextFontSize"]'), 36)
     setRangeValue(root.querySelector('[data-company-setting="voiceTextFontSize"]'), 21)
+    setRangeValue(root.querySelector('[data-company-setting="productCardImageScale"]'), 0.8)
     setRangeValue(root.querySelector('[data-company-setting="audioVolume"]'), 75)
     setRangeValue(root.querySelector('[data-company-setting="cardLabelTextColor"]'), "#ff3344")
 
@@ -624,6 +630,7 @@ describe("createMedicalKioskApp", () => {
     expect(appRoot?.style.getPropertyValue("--kiosk-company-detail-body-font-size")).toBe("22px")
     expect(appRoot?.style.getPropertyValue("--kiosk-title-strip-text-font-size")).toBe("36px")
     expect(appRoot?.style.getPropertyValue("--kiosk-voice-text-font-size")).toBe("21px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-product-card-image-scale")).toBe("0.8")
     expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-color")).toBe("#ff3344")
     expect(savedSettings).toEqual({
       titleFontSize: 34,
@@ -631,6 +638,7 @@ describe("createMedicalKioskApp", () => {
       detailTextFontSize: 22,
       imageTextFontSize: 36,
       voiceTextFontSize: 21,
+      productCardImageScale: 0.8,
       cardLabelTextColor: "#ff3344",
       audioVolume: 75
     })
@@ -654,6 +662,7 @@ describe("createMedicalKioskApp", () => {
     expect(restoredRoot.querySelector('[data-company-setting="detailTextFontSize"]')?.value).toBe("22")
     expect(restoredRoot.querySelector('[data-company-setting="imageTextFontSize"]')?.value).toBe("36")
     expect(restoredRoot.querySelector('[data-company-setting="voiceTextFontSize"]')?.value).toBe("21")
+    expect(restoredRoot.querySelector('[data-company-setting="productCardImageScale"]')?.value).toBe("0.8")
     expect(restoredRoot.querySelector('[data-company-setting="cardLabelTextColor"]')?.value).toBe("#ff3344")
     expect(restoredRoot.querySelector('[data-company-setting="audioVolume"]')?.value).toBe("75")
   })
@@ -687,11 +696,13 @@ describe("createMedicalKioskApp", () => {
         `${persistedSettings.imageTextFontSize}px`
       )
       expect(appRoot?.style.getPropertyValue("--kiosk-voice-text-font-size")).toBe("15px")
+      expect(appRoot?.style.getPropertyValue("--kiosk-product-card-image-scale")).toBe("1.4")
       expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-color")).toBe("#1d59d8")
       expect(persistedSettings).toEqual({
         ...legacySettings,
         imageTextFontSize: legacySettings.imageTextFontSize ?? 44,
         voiceTextFontSize: 15,
+        productCardImageScale: 1.4,
         cardLabelTextColor: "#1d59d8"
       })
     }
@@ -738,6 +749,7 @@ describe("createMedicalKioskApp", () => {
         cardTitleFontSize: 18,
         detailTextFontSize: 22,
         imageTextFontSize: 36,
+        productCardImageScale: 0.05,
         voiceTextFontSize: 21,
         cardLabelTextColor: "blue",
         audioVolume: 75
