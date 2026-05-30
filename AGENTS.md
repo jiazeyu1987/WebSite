@@ -61,6 +61,7 @@
 - Thread baseline: 删除前端控件时必须同步删除对应后端功能，更新相关文档和测试，并运行受影响测试。
 - Thread baseline: DCC审核矩阵/审批路线必须保持与 `D:\ocr2\resource\审核会签.pdf` 确认版一致；未经用户明确批准，任何测试、联调或 E2E 不得切换、覆盖或改写 live 审核矩阵版本。
 - Thread baseline: PowerShell 5.1 不使用 `&&`；命令改为分行执行或用 `;` 连接。
+- Thread baseline: 禁止在正式服执行任何测试；直接测试仅本机执行，测试服务器仅可部署 release package 后验证。
 
 ## Encoding Safety Policy
 
