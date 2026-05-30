@@ -23,3 +23,5 @@ GREEN: `npm test` -> PASS，10 个测试文件、93 个测试通过。
 GREEN: `npm run build` -> PASS。
 
 GREEN: `python C:\Users\BJB110\.codex\skills\bug-regression-fix-loop\scripts\validate_bug_regression.py --evidence doc\tasks\20260530-showroom-website-excel-publish-verify\bug-regression-evidence.md` -> PASS。
+
+GREEN: 融合后复测 `SHOWROOM_WEBSITE_PUBLISH_WEBSITE_BASE_URL=http://127.0.0.1:4176 SHOWROOM_WEBSITE_PUBLISH_WEBSITE_WORKTREE=D:\ProjectPackage\Website SHOWROOM_WEBSITE_PUBLISH_MODIFY_REFERENCE_IN_PLACE=1 node doc\tasks\20260530-showroom-website-excel-publish-verify\scripts\verify-website-publish-flow.e2e.js` -> PASS，测试租户首次发布 `20260530T125656Z-cdf9733a057e-609cb4c53071`、二次发布 `20260530T125940Z-cdf9733a057e-609cb4c53071`；融合后的主 Website 与 Excel 两轮均 160/160 产品一致，名称不一致 0。

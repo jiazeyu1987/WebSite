@@ -45,7 +45,9 @@ GREEN: `npm run build` -> PASS.
 
 ## Verification
 
-The final E2E result is `D:\ProjectPackage\Int\IntRuoyi\worktrees\20260530-showroom-website-excel-publish-verify\output\playwright\showroom-website-excel-publish\website-publish-flow-result.json`. It records first release `20260530T124019Z-cdf9733a057e-609cb4c53071`, second release `20260530T124243Z-cdf9733a057e-609cb4c53071`, 160/160 products matched, and zero name mismatches after `product_001` was renamed in the source workbook.
+The final pre-merge E2E result is `D:\ProjectPackage\Int\IntRuoyi\worktrees\20260530-showroom-website-excel-publish-verify\output\playwright\showroom-website-excel-publish\website-publish-flow-result.json`. It records first release `20260530T124019Z-cdf9733a057e-609cb4c53071`, second release `20260530T124243Z-cdf9733a057e-609cb4c53071`, 160/160 products matched, and zero name mismatches after `product_001` was renamed in the source workbook.
+
+After fast-forward merging backend, admin frontend, and Website, the merged-result E2E result is `D:\ProjectPackage\Int\IntRuoyi\worktrees\20260530-showroom-website-excel-publish-verify\output\playwright\showroom-website-excel-publish-after-merge\website-publish-flow-result.json`. It records test tenant first release `20260530T125656Z-cdf9733a057e-609cb4c53071`, second release `20260530T125940Z-cdf9733a057e-609cb4c53071`, 160/160 products matched, and zero name mismatches against the merged main Website at `http://127.0.0.1:4176`.
 
 ## Risk and Scope
 
