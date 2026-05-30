@@ -457,8 +457,8 @@ const mapShowroomProduct = (product, label) => {
   return {
     id: requirePositiveId(productObject.productId, `${label}.productId`),
     code: requireString(productObject.productCode, `${label}.productCode`),
-    nameCn: requireString(productObject.nameCn, `${label}.nameCn`),
-    nameEn: requireString(productObject.nameEn, `${label}.nameEn`),
+    nameCn: requirePresentString(productObject.nameCn, `${label}.nameCn`),
+    nameEn: requirePresentString(productObject.nameEn, `${label}.nameEn`),
     incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
     previewImageUrl: requireString(productObject.previewImageUrl, `${label}.previewImageUrl`),
     subtitleZh: requireString(productObject.subtitleZh, `${label}.subtitleZh`),
@@ -577,8 +577,8 @@ const mapWebsiteIndexDocument = (payload) => {
           return {
             productId: requirePositiveId(productObject.productId, `${productLabel}.productId`),
             productCode: requireString(productObject.productCode, `${productLabel}.productCode`),
-            nameCn: requireString(productObject.nameCn, `${productLabel}.nameCn`),
-            nameEn: requireString(productObject.nameEn, `${productLabel}.nameEn`),
+            nameCn: requirePresentString(productObject.nameCn, `${productLabel}.nameCn`),
+            nameEn: requirePresentString(productObject.nameEn, `${productLabel}.nameEn`),
             incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
             previewImage: mapReleaseAssetRef(productObject.previewImage, `${productLabel}.previewImage`),
             detailDocumentId: requireString(productObject.detailDocumentId, `${productLabel}.detailDocumentId`)

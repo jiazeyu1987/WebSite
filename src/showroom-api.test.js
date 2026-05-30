@@ -234,6 +234,17 @@ describe("mapShowroomWebsiteConfig", () => {
     expect(mapped.showrooms[0].description).toBe("")
   })
 
+  it("preserves an explicitly empty product Chinese name from the aggregate payload", () => {
+    const payload = createWebsiteConfigPayload()
+    payload.showrooms[0].products[0].nameCn = ""
+    payload.showrooms[0].products[0].bilingualPublicFields[0].valueZh = ""
+
+    const mapped = mapShowroomWebsiteConfig(payload)
+
+    expect(mapped.showrooms[0].products[0].nameCn).toBe("")
+    expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].valueZh).toBe("")
+  })
+
   it("fails fast when company bilingual detail fields are missing", () => {
     const payload = createWebsiteConfigPayload()
     delete payload.company.bilingualPublicFields
@@ -578,6 +589,27 @@ describe("createShowroomReleaseRuntime", () => {
     expect(installedState.releases).toHaveLength(1)
     expect(installedState.releases[0].state).toBe("active")
     expect(statuses).toEqual(["checking", "downloading", "verifying", "ready"])
+  })
+
+  it("installs a release when a product Chinese name is explicitly empty", async () => {
+    const websiteConfig = createWebsiteConfigPayload({ releaseLabel: "EMPTY-CN" })
+    websiteConfig.showrooms[0].products[0].nameCn = ""
+    websiteConfig.showrooms[0].products[0].bilingualPublicFields[0].valueZh = ""
+    const fixture = await createMockShowroomReleaseFixture({ websiteConfig })
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage: createTestStorage()
+    })
+    let activeConfig = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      }
+    })
+
+    expect(activeConfig.showrooms[0].products[0].nameCn).toBe("")
+    expect(activeConfig.showrooms[0].products[0].bilingualPublicFields[0].valueZh).toBe("")
   })
 
   it("accepts the live backend manifest when the declared manifestHash matches the current probe but manifest entry order differs", async () => {
