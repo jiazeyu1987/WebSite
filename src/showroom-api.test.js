@@ -934,6 +934,58 @@ describe("createShowroomReleaseRuntime", () => {
     expect(orphanedKeys).toEqual([])
   })
 
+  it("recomputes quota after pruning stale target assets from an old failed browser state", async () => {
+    const storage = createTestStorage()
+    const fixtureA = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A", sharedCompanyImage: false }),
+      releaseId: "20260601T030434Z-be276b74dfa8-428f69663d1f"
+    })
+    const fixtureB = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "B", sharedCompanyImage: false }),
+      releaseId: "20260601T053334Z-be276b74dfa8-428f69663d1f"
+    })
+
+    await createTestRuntime({
+      fetchImpl: createFixtureFetch(fixtureA),
+      storage
+    }).start()
+
+    const fixtureAAssetKeys = new Set(fixtureA.manifest.assets.map((asset) => `${asset.assetId}::${asset.contentHash}`))
+    const orphanedTargetAssets = fixtureB.manifest.assets.filter((asset) => !fixtureAAssetKeys.has(`${asset.assetId}::${asset.contentHash}`))
+    for (const asset of orphanedTargetAssets) {
+      await storage.putAsset(asset, fixtureB.assets.get(asset.assetId).body)
+    }
+
+    const orphanedTargetBytes = orphanedTargetAssets.reduce((total, asset) => total + asset.bytes, 0)
+    const maxLocalCacheBytes = fixtureA.probe.installBytes + fixtureB.probe.installBytes - orphanedTargetBytes + 1
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixtureB),
+      storage,
+      maxLocalCacheBytes
+    })
+    let activeReleaseId = ""
+    let failureStatus = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeReleaseId = payload.activeReleaseId
+      },
+      onStatus: (status) => {
+        if (status.phase === "update-failed") {
+          failureStatus = status
+        }
+      }
+    })
+
+    const installedState = await runtime.inspectInstalledState()
+    const assetKeys = await storage.inspectAssetKeys()
+
+    expect(activeReleaseId).toBe(fixtureA.probe.releaseId)
+    expect(installedState.activeReleaseId).toBe(fixtureA.probe.releaseId)
+    expect(failureStatus.failureCode).toBe("SHOWROOM_RELEASE_QUOTA_EXCEEDED")
+    expect(assetKeys.some((key) => orphanedTargetAssets.some((asset) => key === `${asset.assetId}::${asset.contentHash}`))).toBe(false)
+  })
+
   it("keeps polling after start and switches to a newer release without a manual reload", async () => {
     const storage = createTestStorage()
     const fixtureA = await createMockShowroomReleaseFixture({

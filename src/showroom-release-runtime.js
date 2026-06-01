@@ -1099,12 +1099,15 @@ export const createShowroomReleaseRuntime = ({
     }
   }
 
-  const ensureQuotaForInstall = async (requiredBytes, activeReleaseId) => {
+  const ensureQuotaForInstall = async (manifest, manifestBytes, activeReleaseId) => {
     await pruneTransientReleases({ expiredOnly: false, activeReleaseId })
     await enforceRetentionLimits()
     await pruneUnreferencedStoredAssets()
 
-    if ((await getManagedBytes()) + requiredBytes <= maxLocalCacheBytes) {
+    const hasQuotaForCurrentStorage = async () =>
+      (await getManagedBytes()) + (await estimateInstallBytesToAdd(manifest, manifestBytes)) <= maxLocalCacheBytes
+
+    if (await hasQuotaForCurrentStorage()) {
       return true
     }
 
@@ -1117,12 +1120,12 @@ export const createShowroomReleaseRuntime = ({
       await storage.deleteRelease(release.releaseId)
       await pruneUnreferencedStoredAssets()
 
-      if ((await getManagedBytes()) + requiredBytes <= maxLocalCacheBytes) {
+      if (await hasQuotaForCurrentStorage()) {
         return true
       }
     }
 
-    return (await getManagedBytes()) + requiredBytes <= maxLocalCacheBytes
+    return hasQuotaForCurrentStorage()
   }
 
   const fetchCurrentProbe = async () => {
@@ -1315,8 +1318,7 @@ export const createShowroomReleaseRuntime = ({
     )
 
     const { manifest, manifestBytes } = await fetchManifest(probe.releaseId, probe.manifestHash)
-    const requiredBytes = await estimateInstallBytesToAdd(manifest, manifestBytes)
-    if (!(await ensureQuotaForInstall(requiredBytes, activeReleaseId))) {
+    if (!(await ensureQuotaForInstall(manifest, manifestBytes, activeReleaseId))) {
       throw createRuntimeError(
         "SHOWROOM_RELEASE_QUOTA_EXCEEDED",
         "SHOWROOM_RELEASE_QUOTA_EXCEEDED: local cache quota is insufficient for a full release install.",
