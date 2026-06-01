@@ -986,6 +986,53 @@ describe("createShowroomReleaseRuntime", () => {
     expect(assetKeys.some((key) => orphanedTargetAssets.some((asset) => key === `${asset.assetId}::${asset.contentHash}`))).toBe(false)
   })
 
+  it("repairs a browser asset cache that throws an internal Cache.put error during install", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "CACHE-PUT" })
+    })
+    let shouldFailCachePut = true
+    let repairCount = 0
+    const backingStorage = createTestStorage()
+    const storage = {
+      withScope(nextScopeKey, overrides = {}) {
+        const scopedStorage = backingStorage.withScope(nextScopeKey, overrides)
+        return {
+          ...scopedStorage,
+          async putAsset(asset, bytes) {
+            if (shouldFailCachePut) {
+              shouldFailCachePut = false
+              throw new Error("Failed to execute 'put' on 'Cache': Unexpected internal error.")
+            }
+            await scopedStorage.putAsset(asset, bytes)
+          },
+          async repairAssetStorageAfterWriteFailure() {
+            repairCount += 1
+            return true
+          }
+        }
+      }
+    }
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    })
+    let activeReleaseId = ""
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeReleaseId = payload.activeReleaseId
+      }
+    })
+
+    const installedState = await runtime.inspectInstalledState()
+    const assetKeys = await backingStorage.withScope(createShowroomScopeKey(TEST_SCOPE)).inspectAssetKeys()
+
+    expect(repairCount).toBe(1)
+    expect(activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(assetKeys).toHaveLength(fixture.manifest.assets.length)
+  })
+
   it("keeps polling after start and switches to a newer release without a manual reload", async () => {
     const storage = createTestStorage()
     const fixtureA = await createMockShowroomReleaseFixture({

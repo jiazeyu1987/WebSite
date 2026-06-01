@@ -330,6 +330,17 @@ const createBrowserReleaseStorage = ({
         )
       )
     },
+    async repairAssetStorageAfterWriteFailure() {
+      if (!backingState.hasCacheStorage) {
+        return false
+      }
+
+      backingState.hasCacheStorage = false
+      if (globalThis.caches && typeof globalThis.caches.delete === "function") {
+        await globalThis.caches.delete(RELEASE_CACHE_NAME)
+      }
+      return true
+    },
     async deleteAsset(assetId, contentHash) {
       const cache = await getCache()
       if (cache) {
@@ -704,16 +715,28 @@ const arrayBufferToUint8Array = (buffer) => new Uint8Array(buffer)
 const mapWithConcurrency = async (items, limit, iteratee) => {
   const results = new Array(items.length)
   let cursor = 0
+  let firstError = null
 
   const runWorker = async () => {
-    while (cursor < items.length) {
+    while (!firstError && cursor < items.length) {
       const index = cursor
       cursor += 1
-      results[index] = await iteratee(items[index], index)
+      try {
+        results[index] = await iteratee(items[index], index)
+      } catch (error) {
+        firstError ??= error
+        throw error
+      }
     }
   }
 
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, () => runWorker()))
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, () => runWorker())
+  const settled = await Promise.allSettled(workers)
+  const rejected = settled.find((result) => result.status === "rejected")
+  if (rejected) {
+    throw firstError ?? rejected.reason
+  }
+
   return results
 }
 
@@ -1304,7 +1327,24 @@ export const createShowroomReleaseRuntime = ({
         errorCode: "SHOWROOM_RELEASE_ASSET_HASH_MISMATCH"
       }
     )
-    await storage.putAsset(asset, bytes)
+    try {
+      await storage.putAsset(asset, bytes)
+    } catch (error) {
+      throw createRuntimeError(
+        "SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED",
+        `SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED: failed to store ${asset.assetId}@${asset.contentHash}.`,
+        {
+          releaseId,
+          assetId: asset.assetId,
+          contentHash: asset.contentHash,
+          siteKey: runtimeScope.siteKey,
+          stage: runtimeScope.stage,
+          failedStep: `store-asset-${asset.assetId}`,
+          cause: error instanceof Error ? error.message : String(error),
+          errorCode: "SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED"
+        }
+      )
+    }
   }
 
   const installRelease = async (probe, activeReleaseId, onStatus) => {
@@ -1356,7 +1396,23 @@ export const createShowroomReleaseRuntime = ({
       })
     )
 
-    await mapWithConcurrency(manifest.assets, syncConcurrency, (asset) => fetchAndStoreAsset(probe.releaseId, asset))
+    const installAssets = async () =>
+      mapWithConcurrency(manifest.assets, syncConcurrency, (asset) => fetchAndStoreAsset(probe.releaseId, asset))
+
+    try {
+      await installAssets()
+    } catch (error) {
+      const repaired =
+        error?.code === "SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED" &&
+        typeof storage.repairAssetStorageAfterWriteFailure === "function" &&
+        (await storage.repairAssetStorageAfterWriteFailure(error))
+
+      if (!repaired) {
+        throw error
+      }
+
+      await installAssets()
+    }
 
     const verifiedRecord = {
       ...stagingRecord,
