@@ -1,4 +1,4 @@
-export const SHOWROOM_RUNTIME_CLIENT_STATE_VERSION = "20260601-cache-put-repair-v1"
+export const SHOWROOM_RUNTIME_CLIENT_STATE_VERSION = "20260601-storage-repair-v2"
 export const SHOWROOM_RUNTIME_CLIENT_STATE_VERSION_KEY = "showroom-runtime-client-state-version"
 
 export const SHOWROOM_RUNTIME_RESETTABLE_LOCAL_STORAGE_KEYS = [

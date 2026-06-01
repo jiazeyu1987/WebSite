@@ -330,14 +330,16 @@ const createBrowserReleaseStorage = ({
         )
       )
     },
-    async repairAssetStorageAfterWriteFailure() {
+    async repairAssetStorageAfterWriteFailure(_error, { attempt = 1 } = {}) {
       if (!backingState.hasCacheStorage) {
         return false
       }
 
-      backingState.hasCacheStorage = false
       if (globalThis.caches && typeof globalThis.caches.delete === "function") {
         await globalThis.caches.delete(RELEASE_CACHE_NAME)
+      }
+      if (attempt >= 2) {
+        backingState.hasCacheStorage = false
       }
       return true
     },
@@ -1399,19 +1401,33 @@ export const createShowroomReleaseRuntime = ({
     const installAssets = async () =>
       mapWithConcurrency(manifest.assets, syncConcurrency, (asset) => fetchAndStoreAsset(probe.releaseId, asset))
 
-    try {
-      await installAssets()
-    } catch (error) {
-      const repaired =
-        error?.code === "SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED" &&
-        typeof storage.repairAssetStorageAfterWriteFailure === "function" &&
-        (await storage.repairAssetStorageAfterWriteFailure(error))
+    const maxAssetStorageRepairAttempts = 2
+    let assetStorageRepairAttempt = 0
+    while (true) {
+      try {
+        await installAssets()
+        break
+      } catch (error) {
+        if (
+          error?.code !== "SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED" ||
+          typeof storage.repairAssetStorageAfterWriteFailure !== "function" ||
+          assetStorageRepairAttempt >= maxAssetStorageRepairAttempts
+        ) {
+          throw error
+        }
 
-      if (!repaired) {
-        throw error
+        assetStorageRepairAttempt += 1
+        const repaired = await storage.repairAssetStorageAfterWriteFailure(error, {
+          attempt: assetStorageRepairAttempt,
+          maxAttempts: maxAssetStorageRepairAttempts,
+          activeReleaseId,
+          targetReleaseId: probe.releaseId
+        })
+
+        if (!repaired) {
+          throw error
+        }
       }
-
-      await installAssets()
     }
 
     const verifiedRecord = {

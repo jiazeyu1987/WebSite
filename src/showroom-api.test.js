@@ -1033,6 +1033,60 @@ describe("createShowroomReleaseRuntime", () => {
     expect(assetKeys).toHaveLength(fixture.manifest.assets.length)
   })
 
+  it("retries browser asset storage repair when the first repair attempt still cannot store the asset", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "CACHE-PUT-SECOND-REPAIR" })
+    })
+    const targetAsset = fixture.manifest.assets.find((asset) => asset.assetId === "product-240-audio-zh")
+    let failedTargetWrites = 0
+    const repairAttempts = []
+    const backingStorage = createTestStorage()
+    const storage = {
+      withScope(nextScopeKey, overrides = {}) {
+        const scopedStorage = backingStorage.withScope(nextScopeKey, overrides)
+        return {
+          ...scopedStorage,
+          async putAsset(asset, bytes) {
+            if (asset.assetId === targetAsset.assetId && failedTargetWrites < 2) {
+              failedTargetWrites += 1
+              throw new Error(
+                failedTargetWrites === 1
+                  ? "Failed to execute 'put' on 'Cache': Unexpected internal error."
+                  : "IndexedDB transaction aborted while storing asset bytes."
+              )
+            }
+            await scopedStorage.putAsset(asset, bytes)
+          },
+          async repairAssetStorageAfterWriteFailure(_error, options = {}) {
+            repairAttempts.push(options.attempt)
+            return options.attempt <= 2
+          }
+        }
+      }
+    }
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage,
+      syncConcurrency: 1
+    })
+    let activeReleaseId = ""
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeReleaseId = payload.activeReleaseId
+      }
+    })
+
+    const installedState = await runtime.inspectInstalledState()
+    const assetKeys = await backingStorage.withScope(createShowroomScopeKey(TEST_SCOPE)).inspectAssetKeys()
+
+    expect(repairAttempts).toEqual([1, 2])
+    expect(failedTargetWrites).toBe(2)
+    expect(activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(assetKeys).toHaveLength(fixture.manifest.assets.length)
+  })
+
   it("keeps polling after start and switches to a newer release without a manual reload", async () => {
     const storage = createTestStorage()
     const fixtureA = await createMockShowroomReleaseFixture({
