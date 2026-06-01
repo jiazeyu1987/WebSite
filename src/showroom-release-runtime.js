@@ -789,6 +789,73 @@ export const createShowroomReleaseRuntime = ({
     await storage.deleteMeta(SYNC_FAILURE_META_KEY)
   }
 
+  const createBrokenCachedReleaseError = (message, details = {}) =>
+    createRuntimeError("SHOWROOM_RELEASE_BROKEN", `SHOWROOM_RELEASE_BROKEN: ${message}`, {
+      ...details,
+      errorCode: "SHOWROOM_RELEASE_BROKEN"
+    })
+
+  const assertCachedReleaseComplete = async (releaseId) => {
+    const releaseRecord = await storage.getRelease(releaseId)
+    if (!releaseRecord) {
+      throw createBrokenCachedReleaseError(`release ${releaseId} is missing.`, {
+        releaseId,
+        failedStep: "verify-cached-release"
+      })
+    }
+
+    const manifest = releaseRecord.manifest
+    if (!manifest || !Array.isArray(manifest.documents) || !Array.isArray(manifest.assets)) {
+      throw createBrokenCachedReleaseError(`release ${releaseId} manifest is missing or invalid.`, {
+        releaseId,
+        failedStep: "verify-cached-manifest"
+      })
+    }
+
+    for (const documentEntry of manifest.documents) {
+      const document = await storage.getDocument(releaseId, documentEntry.documentId)
+      if (!document) {
+        throw createBrokenCachedReleaseError(`cached document ${documentEntry.documentId} is missing for ${releaseId}.`, {
+          releaseId,
+          documentId: documentEntry.documentId,
+          failedStep: `verify-cached-document-${documentEntry.documentId}`
+        })
+      }
+    }
+
+    for (const asset of manifest.assets) {
+      if (!(await storage.hasAsset(asset.assetId, asset.contentHash))) {
+        throw createBrokenCachedReleaseError(`cached asset ${asset.assetId}@${asset.contentHash} is missing.`, {
+          releaseId,
+          assetId: asset.assetId,
+          contentHash: asset.contentHash,
+          failedStep: `verify-cached-asset-${asset.assetId}`
+        })
+      }
+    }
+
+    return releaseRecord
+  }
+
+  const clearBrokenActiveRelease = async (activeReleaseId) => {
+    await storage.deleteRelease(activeReleaseId)
+    await persistActiveReleaseId("")
+    await clearSyncFailure()
+  }
+
+  const createCacheCorruptionStatusMessage = (activeReleaseId, error) => {
+    const details = error?.details && typeof error.details === "object" ? error.details : {}
+    const failedPart = details.assetId
+      ? `assetId=${details.assetId}`
+      : details.documentId
+        ? `documentId=${details.documentId}`
+        : details.failedStep
+          ? `failedStep=${details.failedStep}`
+          : "unknown"
+
+    return `本地展厅缓存损坏，正在重新安装 release ${activeReleaseId}；${failedPart}。`
+  }
+
   const buildConfigFromRelease = async (releaseId, assetMode) => {
     const releaseRecord = await storage.getRelease(releaseId)
     if (!releaseRecord) {
@@ -1281,7 +1348,29 @@ export const createShowroomReleaseRuntime = ({
       return null
     }
 
-    const config = await buildConfigFromRelease(activeReleaseId, "cache-object-url")
+    let config
+    try {
+      await assertCachedReleaseComplete(activeReleaseId)
+      config = await buildConfigFromRelease(activeReleaseId, "cache-object-url")
+    } catch (error) {
+      if (error?.code !== "SHOWROOM_RELEASE_BROKEN") {
+        throw error
+      }
+
+      onStatus(
+        createStatus({
+          phase: "cache-corrupted",
+          tone: "error",
+          message: createCacheCorruptionStatusMessage(activeReleaseId, error),
+          activeReleaseId,
+          failureCode: "SHOWROOM_RELEASE_BROKEN",
+          failureDetails: error.details ?? null
+        })
+      )
+      await clearBrokenActiveRelease(activeReleaseId)
+      return null
+    }
+
     const failure = await readSyncFailure()
     if (failure) {
       onStatus(

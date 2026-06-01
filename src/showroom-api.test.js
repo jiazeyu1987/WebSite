@@ -736,6 +736,43 @@ describe("createShowroomReleaseRuntime", () => {
     expect((await offlineRuntime.inspectInstalledState()).activeReleaseId).toBe(fixture.probe.releaseId)
   })
 
+  it("repairs an active release when a cached image asset is missing locally", async () => {
+    const storage = createTestStorage()
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+
+    await createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    }).start()
+
+    const companyImage = fixture.manifest.assets.find((asset) => asset.assetId === "company-home-image")
+    await storage.deleteAsset(companyImage.assetId, companyImage.contentHash)
+    expect(await storage.inspectAssetKeys()).not.toContain(`${companyImage.assetId}::${companyImage.contentHash}`)
+
+    const fetchImpl = createFixtureFetch(fixture)
+    const statuses = []
+    let activeConfig = null
+    await createTestRuntime({
+      fetchImpl,
+      storage
+    }).start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      },
+      onStatus: (status) => {
+        statuses.push(status.phase)
+      }
+    })
+
+    const requestedUrls = fetchImpl.mock.calls.map(([url]) => url)
+    expect(statuses).toContain("cache-corrupted")
+    expect(requestedUrls).toContain(`${TEST_ROUTES.assetBaseUrl}/${companyImage.assetId}/${companyImage.contentHash}`)
+    expect(activeConfig.company.homeImage).toContain(`${TEST_ROUTES.assetBaseUrl}/${companyImage.assetId}/`)
+    expect(await storage.inspectAssetKeys()).toContain(`${companyImage.assetId}::${companyImage.contentHash}`)
+  })
+
   it("normalizes old product owner fields from an already installed release document", async () => {
     const storage = createTestStorage()
     const fixture = await createMockShowroomReleaseFixture({
