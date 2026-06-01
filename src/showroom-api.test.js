@@ -900,6 +900,40 @@ describe("createShowroomReleaseRuntime", () => {
     expect(assetKeys.filter((key) => key.startsWith("company-home-image::"))).toHaveLength(1)
   })
 
+  it("removes assets that are no longer referenced after release retention deletes old records", async () => {
+    const storage = createTestStorage()
+    const fixtureA = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A", sharedCompanyImage: false }),
+      releaseId: "20260601T030434Z-be276b74dfa8-428f69663d1f"
+    })
+    const fixtureB = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "B", sharedCompanyImage: false }),
+      releaseId: "20260601T053334Z-be276b74dfa8-428f69663d1f"
+    })
+
+    await createTestRuntime({
+      fetchImpl: createFixtureFetch(fixtureA),
+      storage,
+      maxLocalReleases: 1
+    }).start()
+    await createTestRuntime({
+      fetchImpl: createFixtureFetch(fixtureB),
+      storage,
+      maxLocalReleases: 1
+    }).start()
+
+    const fixtureBAssetKeys = new Set(fixtureB.manifest.assets.map((asset) => `${asset.assetId}::${asset.contentHash}`))
+    const assetKeys = await storage.inspectAssetKeys()
+    const orphanedKeys = assetKeys.filter((key) => !fixtureBAssetKeys.has(key))
+    const installedState = await createTestRuntime({
+      fetchImpl: createFixtureFetch(fixtureB),
+      storage
+    }).inspectInstalledState()
+
+    expect(installedState.releases).toHaveLength(1)
+    expect(orphanedKeys).toEqual([])
+  })
+
   it("keeps polling after start and switches to a newer release without a manual reload", async () => {
     const storage = createTestStorage()
     const fixtureA = await createMockShowroomReleaseFixture({

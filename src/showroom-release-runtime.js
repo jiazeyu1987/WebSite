@@ -67,6 +67,8 @@ const createScopedDocumentKey = (scopeKey, releaseId, documentId) =>
 const createScopedAssetKey = (scopeKey, assetId, contentHash) =>
   createScopedStorageKey(scopeKey, toAssetKey(assetId, contentHash))
 
+const toAssetReferenceKey = (asset) => toAssetKey(asset.assetId, asset.contentHash)
+
 const toPublicReleaseRecord = (record) => {
   if (!record) {
     return record
@@ -197,6 +199,15 @@ const createBrowserReleaseStorage = ({
     runReadonly([RELEASE_ASSET_STORE], async (transaction) =>
       requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).get(createScopedAssetKey(activeScopeKey, assetId, contentHash)))
     )
+
+  const resolveCacheUrl = (url) => {
+    const baseUrl = globalThis.location?.href ?? "http://showroom.local/"
+    return new URL(url, baseUrl).href
+  }
+
+  const scopedAssetUrlPrefix = resolveCacheUrl(`${assetBaseUrl.replace(/\/+$/, "")}/`)
+
+  const isScopedAssetCacheUrl = (url) => resolveCacheUrl(url).startsWith(scopedAssetUrlPrefix)
 
   return {
     type: "browser",
@@ -330,6 +341,42 @@ const createBrowserReleaseStorage = ({
         requestToPromise(transaction.objectStore(RELEASE_ASSET_STORE).delete(createScopedAssetKey(activeScopeKey, assetId, contentHash)))
       )
     },
+    async pruneUnreferencedAssets(referencedAssetKeys) {
+      const referencedKeys = new Set(referencedAssetKeys)
+      const cache = await getCache()
+      if (cache) {
+        const referencedUrls = new Set(
+          Array.from(referencedKeys, (key) => {
+            const [assetId, contentHash] = key.split("::")
+            return resolveCacheUrl(buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl }))
+          })
+        )
+        const requests = await cache.keys()
+        for (const request of requests) {
+          const requestUrl = resolveCacheUrl(request.url)
+          if (isScopedAssetCacheUrl(requestUrl) && !referencedUrls.has(requestUrl)) {
+            await cache.delete(request)
+          }
+        }
+        return
+      }
+
+      await runReadwrite([RELEASE_ASSET_STORE], async (transaction) => {
+        const store = transaction.objectStore(RELEASE_ASSET_STORE)
+        const keys = await requestToPromise(store.getAllKeys())
+        const scopedPrefix = activeScopeKey ? `${activeScopeKey}::` : ""
+        for (const key of keys) {
+          const normalizedKey = String(key)
+          if (scopedPrefix && !normalizedKey.startsWith(scopedPrefix)) {
+            continue
+          }
+          const publicKey = scopedPrefix ? normalizedKey.slice(scopedPrefix.length) : normalizedKey
+          if (!referencedKeys.has(publicKey)) {
+            await requestToPromise(store.delete(key))
+          }
+        }
+      })
+    },
     async resolveAssetUrl(assetId, contentHash, mode = "network") {
       const networkUrl = buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl })
 
@@ -452,6 +499,19 @@ export const createMemoryReleaseStorage = ({
     },
     async deleteAsset(assetId, contentHash) {
       backingState.assets.delete(createScopedAssetKey(activeScopeKey, assetId, contentHash))
+    },
+    async pruneUnreferencedAssets(referencedAssetKeys) {
+      const referencedKeys = new Set(referencedAssetKeys)
+      const scopedPrefix = activeScopeKey ? `${activeScopeKey}::` : ""
+      for (const key of Array.from(backingState.assets.keys())) {
+        if (scopedPrefix && !key.startsWith(scopedPrefix)) {
+          continue
+        }
+        const publicKey = scopedPrefix ? key.slice(scopedPrefix.length) : key
+        if (!referencedKeys.has(publicKey)) {
+          backingState.assets.delete(key)
+        }
+      }
     },
     async resolveAssetUrl(assetId, contentHash) {
       return buildReleaseAssetUrl(assetId, contentHash, { assetBaseUrl })
@@ -727,6 +787,12 @@ export const createShowroomReleaseRuntime = ({
   }
 
   ensureStorageSupport(storage)
+  if (typeof storage.pruneUnreferencedAssets !== "function") {
+    throw createRuntimeError(
+      "SHOWROOM_RELEASE_STORAGE_SCOPE_UNAVAILABLE",
+      "SHOWROOM_RELEASE_STORAGE_SCOPE_UNAVAILABLE: release storage must support unreferenced asset pruning."
+    )
+  }
 
   let disposed = false
   let scheduledSyncHandle = null
@@ -841,6 +907,7 @@ export const createShowroomReleaseRuntime = ({
     await storage.deleteRelease(activeReleaseId)
     await persistActiveReleaseId("")
     await clearSyncFailure()
+    await pruneUnreferencedStoredAssets()
   }
 
   const createCacheCorruptionStatusMessage = (activeReleaseId, error) => {
@@ -913,11 +980,17 @@ export const createShowroomReleaseRuntime = ({
       }
 
       for (const asset of releaseRecord.manifest.assets) {
-        referenced.add(`${asset.assetId}::${asset.contentHash}`)
+        referenced.add(toAssetReferenceKey(asset))
       }
     }
 
     return referenced
+  }
+
+  const pruneUnreferencedStoredAssets = async () => {
+    const releases = await listManagedReleases()
+    const referenced = await collectReferencedAssets(releases.map((release) => release.releaseId))
+    await storage.pruneUnreferencedAssets(referenced)
   }
 
   const sumDocumentBytes = (manifest) =>
@@ -954,30 +1027,6 @@ export const createShowroomReleaseRuntime = ({
     return manifestBytes + sumDocumentBytes(manifest) + missingAssetBytes
   }
 
-  const removeReleaseAssetsIfUnreferenced = async (releaseIdsToDelete) => {
-    const remainingReleases = await listManagedReleases()
-    const remainingIds = remainingReleases
-      .map((release) => release.releaseId)
-      .filter((releaseId) => !releaseIdsToDelete.includes(releaseId))
-    const referenced = await collectReferencedAssets(remainingIds)
-
-    for (const releaseId of releaseIdsToDelete) {
-      const releaseRecord = await storage.getRelease(releaseId)
-      if (!releaseRecord) {
-        continue
-      }
-
-      for (const asset of releaseRecord.manifest.assets) {
-        const key = `${asset.assetId}::${asset.contentHash}`
-        if (referenced.has(key)) {
-          continue
-        }
-
-        await storage.deleteAsset(asset.assetId, asset.contentHash)
-      }
-    }
-  }
-
   const pruneTransientReleases = async ({ expiredOnly = true, activeReleaseId = "" } = {}) => {
     const releases = await listManagedReleases()
     const expireBefore = now() - stagingTtlHours * 60 * 60 * 1000
@@ -997,7 +1046,7 @@ export const createShowroomReleaseRuntime = ({
     }
 
     if (toDelete.length > 0) {
-      await removeReleaseAssetsIfUnreferenced(toDelete)
+      await pruneUnreferencedStoredAssets()
     }
   }
 
@@ -1015,7 +1064,7 @@ export const createShowroomReleaseRuntime = ({
       releaseBytes += getReleaseManifestBytes(release) + sumDocumentBytes(release.manifest)
 
       for (const asset of release.manifest.assets) {
-        const key = `${asset.assetId}::${asset.contentHash}`
+        const key = toAssetReferenceKey(asset)
         if (!assetBytesByKey.has(key)) {
           assetBytesByKey.set(key, asset.bytes)
         }
@@ -1046,13 +1095,14 @@ export const createShowroomReleaseRuntime = ({
     }
 
     if (toDelete.length > 0) {
-      await removeReleaseAssetsIfUnreferenced(toDelete)
+      await pruneUnreferencedStoredAssets()
     }
   }
 
   const ensureQuotaForInstall = async (requiredBytes, activeReleaseId) => {
     await pruneTransientReleases({ expiredOnly: false, activeReleaseId })
     await enforceRetentionLimits()
+    await pruneUnreferencedStoredAssets()
 
     if ((await getManagedBytes()) + requiredBytes <= maxLocalCacheBytes) {
       return true
@@ -1065,7 +1115,7 @@ export const createShowroomReleaseRuntime = ({
 
     for (const release of retained) {
       await storage.deleteRelease(release.releaseId)
-      await removeReleaseAssetsIfUnreferenced([release.releaseId])
+      await pruneUnreferencedStoredAssets()
 
       if ((await getManagedBytes()) + requiredBytes <= maxLocalCacheBytes) {
         return true
