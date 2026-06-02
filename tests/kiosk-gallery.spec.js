@@ -328,19 +328,30 @@ test("portrait non-home gallery keeps landscape card ratio and still opens detai
       const firstImageNode = firstCardNode?.querySelector(".kiosk-card__image")
       const firstImageStyles = firstImageNode ? getComputedStyle(firstImageNode) : null
       const gridColumns = gridNode ? getComputedStyle(gridNode).gridTemplateColumns.split(" ").filter(Boolean).length : 0
+      const gridStyles = gridNode ? getComputedStyle(gridNode) : null
       const cardRect = firstCardNode?.getBoundingClientRect()
+      const firstColumnCardRects = Array.from(document.querySelectorAll("[data-product-card]"))
+        .map((node) => node.getBoundingClientRect())
+        .filter((rect) => cardRect && Math.abs(rect.left - cardRect.left) <= 1)
+        .slice(0, 2)
       const imageRect = firstImageNode?.getBoundingClientRect()
       const width = cardRect?.width ?? 0
       const height = cardRect?.height ?? 0
       const contentWidth = firstCardNode?.clientWidth ?? 0
       const contentHeight = firstCardNode?.clientHeight ?? 0
+      const expectedRowGap = Number.parseFloat(gridStyles?.rowGap ?? "0")
+      const visibleRowGap =
+        firstColumnCardRects.length >= 2 ? firstColumnCardRects[1].top - firstColumnCardRects[0].bottom : 0
 
       return {
         gridColumns,
+        gridAutoRows: gridStyles?.gridAutoRows ?? "",
         width,
         height,
         contentWidth,
         contentHeight,
+        expectedRowGap,
+        visibleRowGap,
         ratio: height > 0 ? width / height : 0,
         imageWidth: imageRect?.width ?? 0,
         imageHeight: imageRect?.height ?? 0,
@@ -352,9 +363,11 @@ test("portrait non-home gallery keeps landscape card ratio and still opens detai
     })
 
     expect(portraitGalleryMetrics.gridColumns).toBe(viewportCase.expectedColumns)
+    expect(portraitGalleryMetrics.gridAutoRows).toBe("auto")
     expect(portraitGalleryMetrics.width).toBeGreaterThan(0)
     expect(portraitGalleryMetrics.height).toBeGreaterThan(0)
     expect(portraitGalleryMetrics.ratio).toBeCloseTo(16 / 9, 1)
+    expect(Math.abs(portraitGalleryMetrics.visibleRowGap - portraitGalleryMetrics.expectedRowGap)).toBeLessThanOrEqual(1)
     expect(portraitGalleryMetrics.imageWidth).toBeGreaterThanOrEqual(portraitGalleryMetrics.contentWidth - 1)
     expect(portraitGalleryMetrics.imageHeight).toBeGreaterThanOrEqual(portraitGalleryMetrics.contentHeight - 1)
     expect(portraitGalleryMetrics.imageScaleRatio).toBeGreaterThanOrEqual(1.3)

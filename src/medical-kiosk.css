@@ -1680,7 +1680,7 @@ body::before {
     scrollbar-gutter: auto;
   }
 
-  .kiosk-gallery__grid {
+  .kiosk-shell[data-kiosk-screen="gallery"] .kiosk-gallery__grid {
     grid-template-columns: repeat(auto-fit, minmax(clamp(140px, 42vw, 220px), 1fr));
     grid-template-rows: auto;
     grid-auto-rows: auto;
