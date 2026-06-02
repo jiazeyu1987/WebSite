@@ -1040,6 +1040,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     pointerId: null,
     pointerType: "",
     surface: null,
+    feedbackSurface: null,
     axis: "idle",
     startX: 0,
     startY: 0,
@@ -1673,10 +1674,59 @@ export const createMedicalKioskApp = (root, options = {}) => {
     surface.style.setProperty("--kiosk-swipe-shift", `${Math.round(shiftPx)}px`)
   }
 
-  const resetSwipeState = ({ preserveSuppressClick = false, releaseCapture = true } = {}) => {
-    if (swipeState.surface instanceof HTMLElement) {
-      applySwipeFeedback(swipeState.surface, { dragging: false, axis: "idle", shiftPx: 0 })
+  const resolveSwipeSurfaces = (target) => {
+    if (!(target instanceof Element)) {
+      return null
+    }
 
+    const headerSurface = target.closest("[data-swipe-header]")
+    if (headerSurface instanceof HTMLElement) {
+      return {
+        surface: headerSurface,
+        feedbackSurface: headerSurface,
+        captureOnStart: true
+      }
+    }
+
+    const gallerySurface = target.closest("[data-gallery-scroll-region]")
+    const feedbackSurface = root.querySelector("[data-swipe-header]")
+
+    if (gallerySurface instanceof HTMLElement && feedbackSurface instanceof HTMLElement) {
+      return {
+        surface: gallerySurface,
+        feedbackSurface,
+        captureOnStart: false
+      }
+    }
+
+    return null
+  }
+
+  const ensureSwipePointerCapture = () => {
+    if (
+      !(swipeState.surface instanceof HTMLElement) ||
+      swipeState.pointerId === null ||
+      typeof swipeState.surface.setPointerCapture !== "function"
+    ) {
+      return
+    }
+
+    if (
+      typeof swipeState.surface.hasPointerCapture === "function" &&
+      swipeState.surface.hasPointerCapture(swipeState.pointerId)
+    ) {
+      return
+    }
+
+    swipeState.surface.setPointerCapture(swipeState.pointerId)
+  }
+
+  const resetSwipeState = ({ preserveSuppressClick = false, releaseCapture = true } = {}) => {
+    if (swipeState.feedbackSurface instanceof HTMLElement) {
+      applySwipeFeedback(swipeState.feedbackSurface, { dragging: false, axis: "idle", shiftPx: 0 })
+    }
+
+    if (swipeState.surface instanceof HTMLElement) {
       if (
         releaseCapture &&
         swipeState.pointerId !== null &&
@@ -1692,6 +1742,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     swipeState.pointerId = null
     swipeState.pointerType = ""
     swipeState.surface = null
+    swipeState.feedbackSurface = null
     swipeState.axis = "idle"
     swipeState.startX = 0
     swipeState.startY = 0
@@ -1721,9 +1772,9 @@ export const createMedicalKioskApp = (root, options = {}) => {
   }
 
   root.addEventListener("pointerdown", (event) => {
-    const swipeSurface = event.target instanceof Element ? event.target.closest("[data-swipe-header]") : null
+    const swipeSurfaces = resolveSwipeSurfaces(event.target)
 
-    if (!(swipeSurface instanceof HTMLElement)) {
+    if (!swipeSurfaces) {
       return
     }
 
@@ -1738,19 +1789,20 @@ export const createMedicalKioskApp = (root, options = {}) => {
     swipeState.active = true
     swipeState.pointerId = event.pointerId
     swipeState.pointerType = event.pointerType
-    swipeState.surface = swipeSurface
+    swipeState.surface = swipeSurfaces.surface
+    swipeState.feedbackSurface = swipeSurfaces.feedbackSurface
     swipeState.axis = "idle"
     swipeState.suppressClick = false
     swipeState.startX = event.clientX
     swipeState.startY = event.clientY
 
-    if (typeof swipeSurface.setPointerCapture === "function") {
-      swipeSurface.setPointerCapture(event.pointerId)
+    if (swipeSurfaces.captureOnStart) {
+      ensureSwipePointerCapture()
     }
   })
 
   root.addEventListener("pointermove", (event) => {
-    if (!swipeState.active || swipeState.pointerId !== event.pointerId || !(swipeState.surface instanceof HTMLElement)) {
+    if (!swipeState.active || swipeState.pointerId !== event.pointerId || !(swipeState.feedbackSurface instanceof HTMLElement)) {
       return
     }
 
@@ -1768,7 +1820,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     }
 
     if (swipeState.axis !== "x") {
-      applySwipeFeedback(swipeState.surface, { dragging: false, axis: swipeState.axis, shiftPx: 0 })
+      applySwipeFeedback(swipeState.feedbackSurface, { dragging: false, axis: swipeState.axis, shiftPx: 0 })
       return
     }
 
@@ -1778,11 +1830,13 @@ export const createMedicalKioskApp = (root, options = {}) => {
       swipeState.suppressClick = true
     }
 
+    ensureSwipePointerCapture()
+
     if (typeof event.preventDefault === "function") {
       event.preventDefault()
     }
 
-    applySwipeFeedback(swipeState.surface, {
+    applySwipeFeedback(swipeState.feedbackSurface, {
       dragging: true,
       axis: "x",
       shiftPx: swipeState.dragOffset

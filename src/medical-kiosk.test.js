@@ -448,6 +448,55 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("home")
   })
 
+  it("switches halls when horizontally swiping the main gallery area like the title strip", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    const gallery = root.querySelector("[data-gallery-scroll-region]")
+
+    gallery?.dispatchEvent(createPointerGestureEvent("pointerdown", { clientX: 330, clientY: 360 }))
+    gallery?.dispatchEvent(createPointerGestureEvent("pointermove", { clientX: 248, clientY: 364 }))
+
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-dragging")).toBe("true")
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-axis")).toBe("x")
+    expect(root.querySelector("[data-swipe-header]")?.style.getPropertyValue("--kiosk-swipe-shift")).not.toBe("0px")
+
+    gallery?.dispatchEvent(createPointerGestureEvent("pointerup", { clientX: 248, clientY: 364 }))
+
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("cardiology")
+    expect(root.querySelector("[data-active-category-title]")?.textContent).toContain("Cardiology Hall CN")
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-dragging")).toBe("false")
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-axis")).toBe("idle")
+
+    const nextGallery = root.querySelector("[data-gallery-scroll-region]")
+
+    nextGallery?.dispatchEvent(createPointerGestureEvent("pointerdown", { clientX: 92, clientY: 360 }))
+    nextGallery?.dispatchEvent(createPointerGestureEvent("pointermove", { clientX: 158, clientY: 364 }))
+    nextGallery?.dispatchEvent(createPointerGestureEvent("pointerup", { clientX: 158, clientY: 364 }))
+
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("home")
+    expect(root.querySelector("[data-active-category-title]")?.textContent).toContain("\u9996\u9875")
+  })
+
+  it("does not switch halls for a predominantly vertical pointer drag in the main gallery area", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    const gallery = root.querySelector("[data-gallery-scroll-region]")
+
+    gallery?.dispatchEvent(createPointerGestureEvent("pointerdown", { clientX: 180, clientY: 260 }))
+    gallery?.dispatchEvent(createPointerGestureEvent("pointermove", { clientX: 188, clientY: 344 }))
+    gallery?.dispatchEvent(createPointerGestureEvent("pointerup", { clientX: 188, clientY: 344 }))
+
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("home")
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-dragging")).toBe("false")
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-axis")).toBe("idle")
+  })
+
   it("does not switch halls for a predominantly vertical pointer drag", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
