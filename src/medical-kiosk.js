@@ -6,6 +6,7 @@ import { createButtonControlIconMarkup, createButtonControlIconOnlyMarkup } from
 
 const KIOSK_LANGUAGE_STORAGE_KEY = "medical-kiosk-language"
 const KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY = "medical-kiosk-company-detail-settings"
+const KIOSK_LAST_OPENED_HALL_STORAGE_KEY = "medical-kiosk-last-opened-hall"
 const KIOSK_LANGUAGES = new Set(["zh", "en"])
 
 const COMPANY_DETAIL_SETTING_DEFINITIONS = {
@@ -206,6 +207,23 @@ const getUiCopy = (language) => KIOSK_COPY[language] ?? KIOSK_COPY.zh
 
 const readPersistedLanguage = (storage) => resolveLanguage(storage?.getItem(KIOSK_LANGUAGE_STORAGE_KEY) ?? "zh")
 const persistLanguage = (storage, language) => storage?.setItem(KIOSK_LANGUAGE_STORAGE_KEY, language)
+const readPersistedHallKey = (storage) => {
+  const rawValue = storage?.getItem(KIOSK_LAST_OPENED_HALL_STORAGE_KEY)
+  if (rawValue === null || typeof rawValue === "undefined") {
+    return "home"
+  }
+  if (typeof rawValue !== "string") {
+    throw new Error("KIOSK_LAST_OPENED_HALL_INVALID: saved hall key must be a string.")
+  }
+
+  const value = rawValue.trim().toLowerCase()
+  if (value === "") {
+    throw new Error("KIOSK_LAST_OPENED_HALL_INVALID: saved hall key must not be empty.")
+  }
+
+  return value
+}
+const persistHallKey = (storage, hallKey) => storage?.setItem(KIOSK_LAST_OPENED_HALL_STORAGE_KEY, hallKey)
 
 const getDefaultCompanyDetailSettings = () =>
   Object.fromEntries(
@@ -364,6 +382,19 @@ const getActiveCategoryId = (hall) => {
 
   const hallCode = typeof hall.code === "string" ? hall.code.trim().toLowerCase() : ""
   return hallCode !== "" ? hallCode : String(hall.id)
+}
+
+const resolveHallSlotByCategoryKey = (config, categoryKey) => {
+  if (categoryKey === "home") {
+    return 0
+  }
+
+  const hallIndex = config.showrooms.findIndex((hall) => getActiveCategoryId(hall) === categoryKey)
+  if (hallIndex === -1) {
+    throw new Error(`KIOSK_LAST_OPENED_HALL_NOT_FOUND: saved hall '${categoryKey}' is not present in current showroom config.`)
+  }
+
+  return hallIndex + 1
 }
 
 const splitParagraphs = (text) => {
@@ -1070,6 +1101,31 @@ export const createMedicalKioskApp = (root, options = {}) => {
     runtimeStatus: null
   }
 
+  const getCurrentBrowseCategoryKey = () => {
+    if (!state.config || state.activeHallSlot === 0) {
+      return "home"
+    }
+
+    return getActiveCategoryId(state.config.showrooms[state.activeHallSlot - 1])
+  }
+
+  const persistBrowseLocation = () => {
+    persistHallKey(storage, getCurrentBrowseCategoryKey())
+  }
+
+  const activateLoadedConfig = (config) => {
+    state.config = config
+    state.activeHallSlot = resolveHallSlotByCategoryKey(config, readPersistedHallKey(storage))
+    state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
+    persistBrowseLocation()
+  }
+
+  const showLoadError = (error) => {
+    state.loadState = "error"
+    state.errorMessage = error instanceof Error ? error.message : "SHOWROOM_APP_CONFIG_UNAVAILABLE: unknown error."
+    render()
+  }
+
   const destroyAudio = () => {
     if (!state.activeAudio) {
       return
@@ -1497,9 +1553,13 @@ export const createMedicalKioskApp = (root, options = {}) => {
       if (releaseRuntime) {
         await releaseRuntime.start({
           onActiveConfig: ({ config }) => {
-            state.config = config
-            state.loadState = "ready"
-            render()
+            try {
+              activateLoadedConfig(config)
+              state.loadState = "ready"
+              render()
+            } catch (error) {
+              showLoadError(error)
+            }
           },
           onStatus: (status) => {
             state.runtimeStatus = status
@@ -1507,14 +1567,12 @@ export const createMedicalKioskApp = (root, options = {}) => {
           }
         })
       } else {
-        state.config = await loadWebsiteConfig()
+        activateLoadedConfig(await loadWebsiteConfig())
         state.loadState = "ready"
         render()
       }
     } catch (error) {
-      state.loadState = "error"
-      state.errorMessage = error instanceof Error ? error.message : "SHOWROOM_APP_CONFIG_UNAVAILABLE: unknown error."
-      render()
+      showLoadError(error)
     }
   }
 
@@ -1526,6 +1584,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     const totalSlots = state.config.showrooms.length + 1
     state.activeHallSlot = (state.activeHallSlot + delta + totalSlots) % totalSlots
     state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
+    persistBrowseLocation()
     state.isCompanyDetailSettingsOpen = false
     state.isVoicePanelExpanded = false
     resetInteractiveState()
@@ -1577,6 +1636,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     destroyAudio()
     resetPlaybackState()
     state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
+    persistBrowseLocation()
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
     state.selectedProductId = null

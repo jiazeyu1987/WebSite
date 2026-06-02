@@ -1404,4 +1404,59 @@ describe("createMedicalKioskApp", () => {
     expect(remountedRoot.querySelector("[data-active-category-title]")?.textContent).toContain("Home")
     expect(remountedRoot.querySelector("[data-voice-copy]")?.textContent).toContain("English company narration")
   })
+
+  it("restores the last opened hall across remounts by stable hall key", async () => {
+    const firstConfig = createMappedWebsiteConfig()
+    const reorderedConfig = {
+      ...createMappedWebsiteConfig(),
+      showrooms: [...createMappedWebsiteConfig().showrooms].reverse()
+    }
+    const loadWebsiteConfig = vi.fn().mockResolvedValueOnce(firstConfig).mockResolvedValueOnce(reorderedConfig)
+    const root = mountApp({ loadWebsiteConfig })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("neurology")
+
+    const remountedRoot = mountApp({ loadWebsiteConfig })
+    await flush()
+
+    expect(remountedRoot.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("neurology")
+    expect(remountedRoot.querySelector("[data-active-category-title]")?.textContent).toContain("Neurology Hall")
+    expect(remountedRoot.querySelector("[data-product-card]")).not.toBeNull()
+  })
+
+  it("restores the owning hall instead of product detail after remounting from a product page", async () => {
+    const loadWebsiteConfig = vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    const root = mountApp({ loadWebsiteConfig })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-product-detail-id]")).not.toBeNull()
+
+    const remountedRoot = mountApp({ loadWebsiteConfig })
+    await flush()
+
+    expect(remountedRoot.querySelector("[data-product-detail-id]")).toBeNull()
+    expect(remountedRoot.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("cardiology")
+    expect(remountedRoot.querySelector("[data-product-card]")).not.toBeNull()
+  })
+
+  it("shows an explicit error when the remembered hall no longer exists", async () => {
+    localStorage.setItem("medical-kiosk-last-opened-hall", "missing-hall")
+
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    expect(root.querySelector('[data-load-state="error"]')).not.toBeNull()
+    expect(root.textContent).toContain("KIOSK_LAST_OPENED_HALL_NOT_FOUND")
+    expect(root.textContent).toContain("missing-hall")
+  })
 })
