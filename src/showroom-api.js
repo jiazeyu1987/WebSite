@@ -22,11 +22,11 @@ export const SYNC_CONCURRENCY = Number(
 )
 
 export const MAX_LOCAL_RELEASES = Number(
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_MAX_LOCAL_RELEASES) || 2
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_MAX_LOCAL_RELEASES) || 1
 )
 
 export const MAX_LOCAL_CACHE_BYTES = Number(
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_MAX_LOCAL_CACHE_BYTES) || 1073741824
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_MAX_LOCAL_CACHE_BYTES) || 3221225472
 )
 
 export const STAGING_TTL_HOURS = Number(

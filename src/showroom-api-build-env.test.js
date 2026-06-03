@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 describe("showroom production build env", () => {
-  it("inlines the public showroom site key and stage into the production bundle", () => {
+  it("inlines the public showroom site key, stage, and kiosk release cache defaults into the production bundle", () => {
     const outDir = mkdtempSync(join(tmpdir(), "website-showroom-build-env-"))
 
     try {
@@ -26,6 +26,8 @@ describe("showroom production build env", () => {
       const bundleText = readFileSync(join(assetsDir, bundleName), "utf-8")
       expect(bundleText).toContain("yingtai-showroom")
       expect(bundleText).toContain("TEST")
+      expect(bundleText).toContain("3221225472")
+      expect(bundleText).not.toContain("1073741824")
       expect(bundleText).not.toContain("VITE_SHOWROOM_SITE_KEY")
       expect(bundleText).not.toContain("VITE_SHOWROOM_STAGE")
     } finally {

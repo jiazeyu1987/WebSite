@@ -3,7 +3,9 @@ import {
   createShowroomScopeKey,
   fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
-  mapShowroomWebsiteConfig
+  mapShowroomWebsiteConfig,
+  MAX_LOCAL_CACHE_BYTES,
+  MAX_LOCAL_RELEASES
 } from "./showroom-api.js"
 import { createMockShowroomReleaseFixture } from "./showroom-release-fixture.js"
 import { createMemoryReleaseStorage, createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
@@ -42,6 +44,13 @@ const createTestRuntime = (options = {}) =>
     assetBaseUrl: TEST_ROUTES.assetBaseUrl,
     ...options
   })
+
+describe("showroom release cache defaults", () => {
+  it("uses kiosk release cache defaults when build env overrides are absent", () => {
+    expect(MAX_LOCAL_CACHE_BYTES).toBe(3221225472)
+    expect(MAX_LOCAL_RELEASES).toBe(1)
+  })
+})
 
 const createWebsiteConfigPayload = ({
   releaseLabel = "A",
@@ -874,20 +883,24 @@ describe("createShowroomReleaseRuntime", () => {
 
     await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureA),
-      storage
+      storage,
+      maxLocalReleases: 2
     }).start()
     await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureB),
-      storage
+      storage,
+      maxLocalReleases: 2
     }).start()
     await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureC),
-      storage
+      storage,
+      maxLocalReleases: 2
     }).start()
 
     const installedState = await createTestRuntime({
       fetchImpl: createFixtureFetch(fixtureC),
-      storage
+      storage,
+      maxLocalReleases: 2
     }).inspectInstalledState()
     const assetKeys = await storage.inspectAssetKeys()
 
