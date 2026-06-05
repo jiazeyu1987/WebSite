@@ -12,6 +12,7 @@ const createProduct = (index) => ({
   subtitleEn: `English product narration ${index}`,
   audioZhUrl: `https://cdn.example.com/products/guidewire-${index}-zh.mp3`,
   audioEnUrl: `https://cdn.example.com/products/guidewire-${index}-en.mp3`,
+  attachments: [],
   bilingualPublicFields: [
     {
       fieldCode: "target_market",
@@ -52,6 +53,8 @@ const createApiPayload = () => ({
       description: "Chinese hall description",
       descriptionEn: "English hall description",
       previewImageUrl: "https://cdn.example.com/halls/cardiology.png",
+      audioZhUrl: "https://cdn.example.com/hall-cardiology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-cardiology-en.mp3",
       products: [createProduct(1)]
     },
     {
@@ -62,6 +65,8 @@ const createApiPayload = () => ({
       description: "Neurology hall description",
       descriptionEn: "Neurology hall description in English",
       previewImageUrl: "https://cdn.example.com/halls/neurology.png",
+      audioZhUrl: "https://cdn.example.com/hall-neurology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-neurology-en.mp3",
       products: [createProduct(99)]
     }
   ]

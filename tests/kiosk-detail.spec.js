@@ -33,6 +33,8 @@ const createWebsiteConfigPayload = () => ({
       description: "Chinese hall description",
       descriptionEn: "English hall description",
       previewImageUrl: "https://cdn.example.com/hall-cardiology.png",
+      audioZhUrl: "https://cdn.example.com/hall-cardiology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-cardiology-en.mp3",
       products: [
         {
           productId: 101,
@@ -45,6 +47,7 @@ const createWebsiteConfigPayload = () => ({
           subtitleEn: "English product narration",
           audioZhUrl: "https://cdn.example.com/product-101-zh.mp3",
           audioEnUrl: "https://cdn.example.com/product-101-en.mp3",
+          attachments: [],
           bilingualPublicFields: [
             {
               fieldCode: "target_market",

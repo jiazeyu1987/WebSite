@@ -53,6 +53,8 @@ const createWebsiteConfigPayload = () => ({
       description: "心内介展柜中文说明",
       descriptionEn: "Cardiology hall description",
       previewImageUrl: "https://cdn.example.com/halls/cardiology.png",
+      audioZhUrl: "https://cdn.example.com/hall-cardiology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-cardiology-en.mp3",
       products: [
         {
           productId: 101,

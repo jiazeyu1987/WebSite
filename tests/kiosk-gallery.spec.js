@@ -32,6 +32,7 @@ const createProduct = (index) => ({
   subtitleEn: `English product narration ${index}`,
   audioZhUrl: `https://cdn.example.com/products/guidewire-${index}-zh.mp3`,
   audioEnUrl: `https://cdn.example.com/products/guidewire-${index}-en.mp3`,
+  attachments: [],
   bilingualPublicFields: [
     {
       fieldCode: "target_market",
@@ -120,6 +121,8 @@ const createApiPayload = ({
       description: "Chinese hall description",
       descriptionEn: "English hall description",
       previewImageUrl: "https://cdn.example.com/halls/cardiology.png",
+      audioZhUrl: "https://cdn.example.com/hall-cardiology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-cardiology-en.mp3",
       products: Array.from({ length: cardiologyProducts }, (_, index) => createProduct(index + 1))
     },
     {
@@ -130,6 +133,8 @@ const createApiPayload = ({
       description: "Neurology hall description",
       descriptionEn: "Neurology hall description in English",
       previewImageUrl: "https://cdn.example.com/halls/neurology.png",
+      audioZhUrl: "https://cdn.example.com/hall-neurology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-neurology-en.mp3",
       products: [createProduct(99)]
     }
   ]
@@ -238,7 +243,7 @@ test("gallery arrows switch showrooms and the card region scrolls internally", a
   await expect(page.locator("[data-product-card]")).toHaveCount(0)
 })
 
-test("defaults the narration panel to the first product when switching halls", async ({ page }) => {
+test("uses the active showroom narration panel when switching halls", async ({ page }) => {
   await registerReleaseRoutes(page, createApiPayload())
 
   await page.setViewportSize({ width: 1920, height: 911 })
@@ -250,15 +255,59 @@ test("defaults the narration panel to the first product when switching halls", a
 
   await page.locator('[data-shift-category="1"]').click()
   await expect(page.locator("[data-swipe-header]")).toHaveAttribute("data-active-category-id", "cardiology")
-  await expect(voiceCopy).toContainText("Chinese product narration 1")
-  await expect(voiceCopy).not.toContainText("Chinese hall description")
+  await expect(voiceCopy).toContainText("Chinese hall description")
+  await expect(voiceCopy).not.toContainText("Chinese product narration 1")
   await expect(page.locator("[data-product-detail-id]")).toHaveCount(0)
 
   await page.locator('[data-shift-category="1"]').click()
   await expect(page.locator("[data-swipe-header]")).toHaveAttribute("data-active-category-id", "neurology")
-  await expect(voiceCopy).toContainText("Chinese product narration 99")
-  await expect(voiceCopy).not.toContainText("Neurology hall description")
+  await expect(voiceCopy).toContainText("Neurology hall description")
+  await expect(voiceCopy).not.toContainText("Chinese product narration 99")
   await expect(page.locator("[data-product-detail-id]")).toHaveCount(0)
+})
+
+test("plays active showroom audio and switches source across language and showroom changes", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__kioskAudioSources = []
+
+    class MockAudio {
+      constructor(src = "") {
+        this.src = src
+        this.currentTime = 0
+        this.muted = false
+        this.volume = 1
+        window.__kioskAudioSources.push(src)
+      }
+
+      play() {
+        return Promise.resolve()
+      }
+
+      pause() {}
+    }
+
+    Object.defineProperty(window, "Audio", {
+      configurable: true,
+      writable: true,
+      value: MockAudio
+    })
+  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
+
+  await page.setViewportSize({ width: 1920, height: 911 })
+  await page.goto("/")
+  await expect.poll(() => page.evaluate(() => window.__kioskAudioSources.length)).toBe(0)
+
+  await page.locator('[data-shift-category="1"]').click()
+  await page.locator("[data-speech-toggle]").click()
+  await expect.poll(() => page.evaluate(() => window.__kioskAudioSources.at(-1))).toContain("hall-10-audio-zh")
+
+  await page.locator("[data-language-toggle-button]").click()
+  await expect.poll(() => page.evaluate(() => window.__kioskAudioSources.at(-1))).toContain("hall-10-audio-en")
+
+  await page.locator('[data-shift-category="1"]').click()
+  await expect(page.locator("[data-swipe-header]")).toHaveAttribute("data-active-category-id", "neurology")
+  await expect.poll(() => page.evaluate(() => window.__kioskAudioSources.at(-1))).toContain("hall-20-audio-en")
 })
 
 test("does not leave an empty band beneath the header when a hall gallery is active", async ({ page }) => {

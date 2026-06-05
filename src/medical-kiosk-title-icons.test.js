@@ -24,6 +24,8 @@ const createMappedWebsiteConfig = () => ({
       description: "Chinese hall description",
       descriptionEn: "English hall description",
       previewImageUrl: "https://cdn.example.com/hall-cardiology.png",
+      audioZh: "https://cdn.example.com/hall-cardiology-zh.mp3",
+      audioEn: "https://cdn.example.com/hall-cardiology-en.mp3",
       products: []
     },
     {
@@ -34,6 +36,8 @@ const createMappedWebsiteConfig = () => ({
       description: "Neurology description",
       descriptionEn: "Neurology description en",
       previewImageUrl: "https://cdn.example.com/hall-neurology.png",
+      audioZh: "https://cdn.example.com/hall-neurology-zh.mp3",
+      audioEn: "https://cdn.example.com/hall-neurology-en.mp3",
       products: []
     }
   ]

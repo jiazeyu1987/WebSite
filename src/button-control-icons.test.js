@@ -117,6 +117,8 @@ const createKioskConfig = () => ({
       description: "展厅中文讲解",
       descriptionEn: "English hall narration",
       previewImageUrl: "https://cdn.example.com/hall.png",
+      audioZh: "https://cdn.example.com/hall-zh.mp3",
+      audioEn: "https://cdn.example.com/hall-en.mp3",
       products: [
         {
           id: "101",
@@ -128,6 +130,7 @@ const createKioskConfig = () => ({
           subtitleEn: "English product narration",
           audioZh: "https://cdn.example.com/product-zh.mp3",
           audioEn: "https://cdn.example.com/product-en.mp3",
+          attachments: [],
           bilingualPublicFields: [
             {
               fieldCode: "target_market",

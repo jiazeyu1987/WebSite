@@ -41,6 +41,8 @@ export const createMockShowroomWebsiteConfig = () => ({
       description: "用于展示心内介入方向的公开产品。",
       descriptionEn: "Used to present public products for the cardiology intervention domain.",
       previewImageUrl: "https://cdn.example.com/hall-cardiology.png",
+      audioZhUrl: "https://cdn.example.com/hall-cardiology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-cardiology-en.mp3",
       products: [
         {
           productId: 101,
@@ -108,6 +110,8 @@ export const createMockShowroomWebsiteConfig = () => ({
       description: "用于展示神经介入方向的公开产品。",
       descriptionEn: "Used to present public products for the neurology intervention domain.",
       previewImageUrl: "https://cdn.example.com/hall-neurology.png",
+      audioZhUrl: "https://cdn.example.com/hall-neurology-zh.mp3",
+      audioEnUrl: "https://cdn.example.com/hall-neurology-en.mp3",
       products: [
         {
           productId: 201,
