@@ -726,7 +726,6 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
   const copy = getUiCopy(state.language)
   const detail = product
   const productName = getProductName(product, state.language)
-  const productSubtitle = getProductSubtitle(product, state.language)
   const hallTitle = getHallName(hall, state.language)
   const visibleFields = getVisibleBilingualFields(detail?.bilingualPublicFields, state.language)
   const playbackFailureMarkup =
@@ -750,49 +749,52 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
         </button>
         ${playbackFailureMarkup}
       </header>
-      <div class="kiosk-detail__voice-slot" data-product-detail-voice-panel>
-        ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
+      <div class="kiosk-detail__layout" data-product-detail-layout>
+        <div class="kiosk-detail__main" data-product-detail-main>
+          <article class="kiosk-detail__hero">
+            <div class="kiosk-detail__hero-stage">
+              <div class="kiosk-detail__hero-glow"></div>
+              <div class="kiosk-detail__art">
+                <img class="kiosk-detail__hero-image" src="${product.previewImageUrl}" alt="${productName}" />
+              </div>
+            </div>
+            <div class="kiosk-detail__copy">
+              <p class="kiosk-detail__eyebrow">${copy.productSummaryEyebrow} / ${hallTitle}</p>
+              <h2 class="kiosk-detail__title" data-product-detail-title>${productName}</h2>
+              <div class="kiosk-detail__tags" data-product-tags>
+                <span class="kiosk-detail__tag" data-product-tag>${hallTitle}</span>
+                <span class="kiosk-detail__tag" data-product-tag>${copy.productCodeLabel}: ${product.code}</span>
+              </div>
+            </div>
+          </article>
+          <section class="kiosk-detail__description" data-product-description-panel>
+            <div class="kiosk-detail__description-header">
+              <h3 class="kiosk-detail__description-title" data-product-description-title>${copy.productFieldsTitle}</h3>
+              ${createWaveMarkup(state.playbackStatus === "playing" && !state.isMuted)}
+            </div>
+            <div class="kiosk-detail__description-copy">
+              ${
+                visibleFields.length > 0
+                  ? visibleFields
+                      .map(
+                        (field, index) => `
+                          <p data-product-description-line data-product-field-index="${index}">
+                            <strong>${field.label}</strong>: ${field.value}
+                          </p>
+                        `
+                      )
+                      .join("")
+                  : `<p data-product-description-line>${copy.productFieldsEmpty}</p>`
+              }
+            </div>
+          </section>
+        </div>
+        <aside class="kiosk-detail__narration-panel" data-product-detail-narration-panel>
+          <div class="kiosk-detail__voice-slot" data-product-detail-voice-panel>
+            ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
+          </div>
+        </aside>
       </div>
-      <article class="kiosk-detail__hero">
-        <div class="kiosk-detail__hero-stage">
-          <div class="kiosk-detail__hero-glow"></div>
-          <div class="kiosk-detail__art">
-            <img class="kiosk-detail__hero-image" src="${product.previewImageUrl}" alt="${productName}" />
-          </div>
-        </div>
-        <div class="kiosk-detail__copy">
-          <p class="kiosk-detail__eyebrow">${copy.productSummaryEyebrow} / ${hallTitle}</p>
-          <h2 class="kiosk-detail__title" data-product-detail-title>${productName}</h2>
-          <div class="kiosk-detail__summary-block">
-            <p class="kiosk-detail__summary">${productSubtitle}</p>
-          </div>
-          <div class="kiosk-detail__tags" data-product-tags>
-            <span class="kiosk-detail__tag" data-product-tag>${hallTitle}</span>
-            <span class="kiosk-detail__tag" data-product-tag>${copy.productCodeLabel}: ${product.code}</span>
-          </div>
-        </div>
-      </article>
-      <section class="kiosk-detail__description" data-product-description-panel>
-        <div class="kiosk-detail__description-header">
-          <h3 class="kiosk-detail__description-title" data-product-description-title>${copy.productFieldsTitle}</h3>
-          ${createWaveMarkup(state.playbackStatus === "playing" && !state.isMuted)}
-        </div>
-        <div class="kiosk-detail__description-copy">
-          ${
-            visibleFields.length > 0
-              ? visibleFields
-                  .map(
-                    (field, index) => `
-                      <p data-product-description-line data-product-field-index="${index}">
-                        <strong>${field.label}</strong>: ${field.value}
-                      </p>
-                    `
-                  )
-                  .join("")
-              : `<p data-product-description-line>${copy.productFieldsEmpty}</p>`
-          }
-        </div>
-      </section>
     </section>
   `
 }

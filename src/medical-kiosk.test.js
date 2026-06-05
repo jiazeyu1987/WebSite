@@ -880,7 +880,7 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
-  it("places the product narration panel above the product details panel", async () => {
+  it("places the product narration panel in the right-side detail column", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -893,16 +893,21 @@ describe("createMedicalKioskApp", () => {
 
     const productDetail = root.querySelector("[data-product-detail-id]")
     const voicePanel = root.querySelector("[data-voice-panel]")
+    const detailMain = root.querySelector("[data-product-detail-main]")
+    const narrationPanel = root.querySelector("[data-product-detail-narration-panel]")
     const descriptionPanel = root.querySelector("[data-product-description-panel]")
     const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
 
     expect(root.querySelectorAll("[data-voice-panel]")).toHaveLength(1)
     expect(productDetail?.contains(voicePanel)).toBe(true)
-    expect(voicePanel?.compareDocumentPosition(descriptionPanel) & followingPosition).toBe(followingPosition)
+    expect(detailMain?.contains(descriptionPanel)).toBe(true)
+    expect(detailMain?.contains(voicePanel)).toBe(false)
+    expect(narrationPanel?.contains(voicePanel)).toBe(true)
+    expect(detailMain?.compareDocumentPosition(narrationPanel) & followingPosition).toBe(followingPosition)
     expect(voicePanel?.textContent).toContain("Chinese product narration")
   })
 
-  it("places the product narration panel between the back button and hero image without idle prompt text", async () => {
+  it("places the product narration panel after the left-side product detail without idle prompt text", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -915,16 +920,54 @@ describe("createMedicalKioskApp", () => {
 
     const productDetail = root.querySelector("[data-product-detail-id]")
     const detailHeader = root.querySelector(".kiosk-detail__header")
+    const layout = root.querySelector("[data-product-detail-layout]")
+    const detailMain = root.querySelector("[data-product-detail-main]")
+    const narrationPanel = root.querySelector("[data-product-detail-narration-panel]")
     const voiceSlot = root.querySelector("[data-product-detail-voice-panel]")
     const hero = root.querySelector(".kiosk-detail__hero")
     const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
 
     expect(productDetail?.contains(voiceSlot)).toBe(true)
-    expect(detailHeader?.compareDocumentPosition(voiceSlot) & followingPosition).toBe(followingPosition)
-    expect(voiceSlot?.compareDocumentPosition(hero) & followingPosition).toBe(followingPosition)
+    expect(detailHeader?.compareDocumentPosition(layout) & followingPosition).toBe(followingPosition)
+    expect(detailMain?.contains(hero)).toBe(true)
+    expect(narrationPanel?.contains(voiceSlot)).toBe(true)
+    expect(detailMain?.contains(voiceSlot)).toBe(false)
+    expect(detailMain?.compareDocumentPosition(narrationPanel) & followingPosition).toBe(followingPosition)
     expect(root.querySelector("[data-product-detail-id] [data-speaking-state]")).toBeNull()
     expect(productDetail?.textContent).not.toContain("\u70b9\u51fb\u64ad\u653e\u8bed\u97f3\u8bb2\u89e3")
     expect(voiceSlot?.querySelector("[data-speech-toggle]")).not.toBeNull()
+  })
+
+  it("places product details on the left and narration in the right-side panel", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const productDetail = root.querySelector("[data-product-detail-id]")
+    const layout = root.querySelector("[data-product-detail-layout]")
+    const detailMain = root.querySelector("[data-product-detail-main]")
+    const narrationPanel = root.querySelector("[data-product-detail-narration-panel]")
+    const voicePanel = root.querySelector("[data-voice-panel]")
+    const descriptionPanel = root.querySelector("[data-product-description-panel]")
+    const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
+
+    expect(productDetail?.contains(layout)).toBe(true)
+    expect(layout?.contains(detailMain)).toBe(true)
+    expect(layout?.contains(narrationPanel)).toBe(true)
+    expect(detailMain?.contains(voicePanel)).toBe(false)
+    expect(detailMain?.querySelector("[data-speech-toggle]")).toBeNull()
+    expect(detailMain?.textContent).not.toContain("Chinese product narration")
+    expect(narrationPanel?.contains(voicePanel)).toBe(true)
+    expect(narrationPanel?.querySelector("[data-speech-toggle]")).not.toBeNull()
+    expect(narrationPanel?.textContent).toContain("Chinese product narration")
+    expect(detailMain?.compareDocumentPosition(narrationPanel) & followingPosition).toBe(followingPosition)
+    expect(detailMain?.contains(descriptionPanel)).toBe(true)
   })
 
   it("renders a compact voice panel state that can expand and collapse on demand", async () => {

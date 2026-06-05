@@ -134,18 +134,19 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator("[data-home-hero-image]")).toHaveCount(1)
 
   await expect(page.locator(".kiosk-header [data-language-toggle-button]")).toHaveCount(0)
-  await expect(page.locator("[data-language-toggle-button]")).toHaveText("中")
+  await expect(page.locator("[data-language-toggle-button]")).toHaveAttribute("data-language-current", "zh")
+  await expect(page.locator('[data-language-toggle-button] [data-button-control-icon="kiosk-language-cn"]')).toHaveCount(1)
   await expect(page.locator("[data-language-toggle-button] .kiosk-icon-button__icon--language")).toHaveCount(0)
   await page.locator("[data-language-toggle-button]").click()
   await expect(page.locator("[data-language-toggle-button]")).toHaveAttribute("data-language-current", "en")
-  await expect(page.locator("[data-language-toggle-button]")).toHaveText("ENG")
+  await expect(page.locator('[data-language-toggle-button] [data-button-control-icon="kiosk-language-eng"]')).toHaveCount(1)
   await expect(page.locator("[data-language-toggle-button] .kiosk-icon-button__icon--language")).toHaveCount(0)
   await expect(page.locator("[data-active-category-title]")).toContainText("Home")
 
   await page.locator('[data-shift-category="1"]').click()
   await expect(page.locator("[data-active-category-title]")).toContainText("Cardiology Hall")
-  await expect(page.locator("[data-voice-copy]")).toContainText("English product narration")
-  await expect(page.locator("[data-voice-copy]")).not.toContainText("English hall description")
+  await expect(page.locator("[data-voice-copy]")).toContainText("English hall description")
+  await expect(page.locator("[data-voice-copy]")).not.toContainText("English product narration")
   await expect(page.locator("[data-product-card]").first()).toHaveAttribute("aria-label", "Guidewire System")
 
   await page.locator("[data-product-card]").first().click()
@@ -170,28 +171,33 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator(".kiosk-voice")).toBeVisible()
   const productDetailLayout = await page.evaluate(() => {
     const productDetail = document.querySelector("[data-product-detail-id]")
+    const detailMain = document.querySelector("[data-product-detail-main]")
+    const narrationPanel = document.querySelector("[data-product-detail-narration-panel]")
     const voicePanel = document.querySelector("[data-voice-panel]")
     const heroPanel = document.querySelector(".kiosk-detail__hero")
     const descriptionPanel = document.querySelector("[data-product-description-panel]")
-    const voiceBox = voicePanel?.getBoundingClientRect()
-    const heroBox = heroPanel?.getBoundingClientRect()
-    const descriptionBox = descriptionPanel?.getBoundingClientRect()
 
     return {
       voicePanelCount: document.querySelectorAll("[data-voice-panel]").length,
       sidebarVoicePanelCount: document.querySelectorAll("[data-kiosk-voice-region] [data-voice-panel]").length,
       voiceInsideProductDetail: Boolean(productDetail && voicePanel && productDetail.contains(voicePanel)),
-      voiceAboveHero:
-        Boolean(voiceBox && heroBox) && voiceBox.bottom <= heroBox.top + 1,
-      voiceAboveDescription:
-        Boolean(voiceBox && descriptionBox) && voiceBox.bottom <= descriptionBox.top + 1
+      detailMainContainsHero: Boolean(detailMain && heroPanel && detailMain.contains(heroPanel)),
+      detailMainContainsDescription: Boolean(detailMain && descriptionPanel && detailMain.contains(descriptionPanel)),
+      detailMainContainsVoicePanel: Boolean(detailMain && voicePanel && detailMain.contains(voicePanel)),
+      detailMainContainsNarrationText: Boolean(detailMain?.textContent?.includes("English product narration")),
+      narrationPanelContainsVoicePanel: Boolean(narrationPanel && voicePanel && narrationPanel.contains(voicePanel)),
+      narrationPanelContainsNarrationText: Boolean(narrationPanel?.textContent?.includes("English product narration"))
     }
   })
   expect(productDetailLayout.voicePanelCount).toBe(1)
   expect(productDetailLayout.sidebarVoicePanelCount).toBe(0)
   expect(productDetailLayout.voiceInsideProductDetail).toBe(true)
-  expect(productDetailLayout.voiceAboveHero).toBe(true)
-  expect(productDetailLayout.voiceAboveDescription).toBe(true)
+  expect(productDetailLayout.detailMainContainsHero).toBe(true)
+  expect(productDetailLayout.detailMainContainsDescription).toBe(true)
+  expect(productDetailLayout.detailMainContainsVoicePanel).toBe(false)
+  expect(productDetailLayout.detailMainContainsNarrationText).toBe(false)
+  expect(productDetailLayout.narrationPanelContainsVoicePanel).toBe(true)
+  expect(productDetailLayout.narrationPanelContainsNarrationText).toBe(true)
   await expect(audioToggle).toBeVisible()
   await expect(audioToggle).toHaveAttribute("data-audio-state", "unmuted")
   await expect(audioToggle).toHaveAttribute("aria-label", "Mute audio")
@@ -221,5 +227,38 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
 
   await page.reload()
   await expect(page.locator("[data-language-toggle-button]")).toHaveAttribute("data-language-current", "en")
-  await expect(page.locator("[data-active-category-title]")).toContainText("Home")
+  await expect(page.locator("[data-active-category-title]")).toContainText("Cardiology Hall")
+})
+
+test("desktop product detail keeps product details left and narration right", async ({ page }) => {
+  await registerReleaseRoutes(page, createWebsiteConfigPayload())
+
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto("/")
+
+  await expect(page.locator('[data-reference-layout="medical-kiosk"]')).toBeVisible()
+  await page.locator('[data-shift-category="1"]').click()
+  await page.locator("[data-product-card]").first().click()
+
+  await expect(page.locator("[data-product-detail-id]")).toBeVisible()
+  await expect(page.locator("[data-product-detail-main]")).toContainText("Guidewire System CN")
+  await expect(page.locator("[data-product-detail-main]")).toContainText("产品详细信息")
+  await expect(page.locator("[data-product-detail-main]")).not.toContainText("Chinese product narration")
+  await expect(page.locator("[data-product-detail-narration-panel]")).toContainText("Chinese product narration")
+  await expect(page.locator("[data-product-detail-main] [data-speech-toggle]")).toHaveCount(0)
+  await expect(page.locator("[data-product-detail-narration-panel] [data-speech-toggle]")).toHaveCount(1)
+
+  const layout = await page.evaluate(() => {
+    const detailMain = document.querySelector("[data-product-detail-main]")?.getBoundingClientRect()
+    const narrationPanel = document.querySelector("[data-product-detail-narration-panel]")?.getBoundingClientRect()
+
+    return {
+      detailMainRight: detailMain?.right ?? 0,
+      narrationPanelLeft: narrationPanel?.left ?? 0,
+      sameRow: Boolean(detailMain && narrationPanel) && Math.abs(detailMain.top - narrationPanel.top) <= 1
+    }
+  })
+
+  expect(layout.narrationPanelLeft).toBeGreaterThanOrEqual(layout.detailMainRight - 1)
+  expect(layout.sameRow).toBe(true)
 })
