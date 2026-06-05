@@ -1200,6 +1200,7 @@ body::before {
 
 .kiosk-detail__hero,
 .kiosk-detail__description,
+.kiosk-detail__attachments,
 .kiosk-detail__specs {
   border: 1px solid rgba(78, 125, 221, 0.26);
   border-radius: 18px;
@@ -1437,6 +1438,102 @@ body::before {
 
 .kiosk-detail__description-copy p {
   margin: 0;
+}
+
+.kiosk-detail__attachments {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px;
+}
+
+.kiosk-detail__attachment-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(182, 72, 72, 0.26);
+  border-radius: 10px;
+  background: rgba(255, 244, 244, 0.94);
+  color: #9c3838;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.kiosk-detail__attachments-empty {
+  margin: 0;
+  color: #5d7190;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.kiosk-detail__attachment-group {
+  display: grid;
+  gap: 10px;
+}
+
+.kiosk-detail__attachment-group-title {
+  margin: 0;
+  color: #334968;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.kiosk-detail__attachment-list {
+  display: grid;
+  gap: 8px;
+}
+
+.kiosk-detail__attachment-item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgba(78, 125, 221, 0.2);
+  border-radius: 10px;
+  background: rgba(247, 250, 255, 0.94);
+  color: #384866;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.kiosk-detail__attachment-item:hover {
+  border-color: rgba(78, 125, 221, 0.42);
+  background: rgba(239, 246, 255, 0.98);
+  transform: translateY(-1px);
+}
+
+.kiosk-detail__attachment-item:focus-visible {
+  outline: 3px solid rgba(78, 125, 221, 0.22);
+  outline-offset: 2px;
+}
+
+.kiosk-detail__attachment-type {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  border-radius: 999px;
+  background: rgba(78, 125, 221, 0.1);
+  color: var(--kiosk-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kiosk-detail__attachment-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kiosk-detail__attachment-size {
+  color: #5d7190;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .kiosk-detail__specs {

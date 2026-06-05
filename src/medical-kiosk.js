@@ -8,6 +8,9 @@ const KIOSK_LANGUAGE_STORAGE_KEY = "medical-kiosk-language"
 const KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY = "medical-kiosk-company-detail-settings"
 const KIOSK_LAST_OPENED_HALL_STORAGE_KEY = "medical-kiosk-last-opened-hall"
 const KIOSK_LANGUAGES = new Set(["zh", "en"])
+const WIN7_SHELL_EXIT_SIGNAL = "win7_exit_requested"
+const WIN7_NATIVE_COMMAND_PREFIX = "win7_native_command "
+const WIN7_NATIVE_OPEN_RESULT_EVENT = "win7_native_open_result"
 
 const COMPANY_DETAIL_SETTING_DEFINITIONS = {
   titleFontSize: {
@@ -144,6 +147,14 @@ const KIOSK_COPY = {
     productSummaryEyebrow: "产品详情",
     productFieldsTitle: "产品详细信息",
     productFieldsEmpty: "当前产品未发布公开详细字段。",
+    productAttachmentsTitle: "附件资料",
+    productAttachmentsEmpty: "当前产品未发布附件资料。",
+    productAttachmentImageLabel: "图片",
+    productAttachmentVideoLabel: "视频",
+    productAttachmentTextLabel: "文本",
+    productAttachmentShellOnly:
+      "附件资料只能在 Win7 展厅客户端中调用电脑默认软件打开，当前浏览器环境不支持打开本地发布资产。",
+    productAttachmentOpenFailed: "附件打开失败。",
     companyTagLabel: "公司展示",
     productCodeLabel: "产品编码"
   },
@@ -196,6 +207,14 @@ const KIOSK_COPY = {
     productSummaryEyebrow: "Product Detail",
     productFieldsTitle: "Product Details",
     productFieldsEmpty: "No public product detail fields have been published.",
+    productAttachmentsTitle: "Attachments",
+    productAttachmentsEmpty: "No product attachments have been published.",
+    productAttachmentImageLabel: "Image",
+    productAttachmentVideoLabel: "Video",
+    productAttachmentTextLabel: "Text",
+    productAttachmentShellOnly:
+      "Attachments can only be opened by the Win7 showroom client through the computer default application. This browser cannot open local release assets.",
+    productAttachmentOpenFailed: "Failed to open attachment.",
     companyTagLabel: "Company display",
     productCodeLabel: "Product code"
   }
@@ -353,9 +372,71 @@ const getCompanySubtitle = (company, language) => (isEnglish(language) ? company
 const getCompanyAudioSrc = (company, language) => (isEnglish(language) ? company.audioEn : company.audioZh)
 const getHallName = (hall, language) => (isEnglish(language) ? hall.nameEn : hall.name)
 const getHallDescription = (hall, language) => (isEnglish(language) ? hall.descriptionEn : hall.description)
+const getHallAudioSrc = (hall, language) => (isEnglish(language) ? hall.audioEn : hall.audioZh)
 const getProductName = (product, language) => (isEnglish(language) ? product.nameEn : product.nameCn)
 const getProductSubtitle = (product, language) => (isEnglish(language) ? product.subtitleEn : product.subtitleZh)
 const getProductAudioSrc = (product, language) => (isEnglish(language) ? product.audioEn : product.audioZh)
+
+const PRODUCT_ATTACHMENT_TYPES = ["image", "video", "text"]
+
+const getProductAttachmentTypeLabel = (assetType, copy) => {
+  if (assetType === "image") {
+    return copy.productAttachmentImageLabel
+  }
+
+  if (assetType === "video") {
+    return copy.productAttachmentVideoLabel
+  }
+
+  if (assetType === "text") {
+    return copy.productAttachmentTextLabel
+  }
+
+  throw new Error(`KIOSK_PRODUCT_ATTACHMENT_UNSUPPORTED_TYPE: ${assetType}`)
+}
+
+const getProductAttachments = (product) => {
+  if (!Array.isArray(product.attachments)) {
+    throw new Error(`KIOSK_PRODUCT_ATTACHMENTS_REQUIRED: product ${product.id} attachments must be an array.`)
+  }
+
+  return product.attachments
+}
+
+const formatProductAttachmentSize = (bytes) => {
+  if (typeof bytes !== "number" || !Number.isInteger(bytes) || bytes < 0) {
+    throw new Error("KIOSK_PRODUCT_ATTACHMENT_SIZE_INVALID: attachment bytes must be a non-negative integer.")
+  }
+
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+const requireAttachmentCommandString = (value, label) => {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`KIOSK_PRODUCT_ATTACHMENT_COMMAND_INVALID: ${label} is required.`)
+  }
+
+  return value.trim()
+}
+
+const createWin7OpenReleaseAssetCommand = (attachment) => ({
+  command: "openReleaseAsset",
+  requestId: `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+  assetId: requireAttachmentCommandString(attachment.assetId, "assetId"),
+  contentHash: requireAttachmentCommandString(attachment.contentHash, "contentHash"),
+  originalName: requireAttachmentCommandString(attachment.originalName, "originalName"),
+  mimeType: requireAttachmentCommandString(attachment.mimeType, "mimeType"),
+  assetType: requireAttachmentCommandString(attachment.assetType, "assetType"),
+  bytes: formatProductAttachmentSize(attachment.bytes) && attachment.bytes
+})
 
 const getVisibleBilingualFields = (fields, language) => {
   if (!Array.isArray(fields)) {
@@ -704,6 +785,60 @@ const createGalleryMarkup = (hall, language) => `
   </section>
 `
 
+const createProductAttachmentGroupMarkup = (attachments, assetType, copy) => {
+  const groupItems = attachments.filter((item) => item.attachment.assetType === assetType)
+  if (groupItems.length === 0) {
+    return ""
+  }
+
+  return `
+    <div class="kiosk-detail__attachment-group" data-product-attachment-group="${assetType}">
+      <h4 class="kiosk-detail__attachment-group-title">${getProductAttachmentTypeLabel(assetType, copy)}</h4>
+      <div class="kiosk-detail__attachment-list">
+        ${groupItems
+          .map(
+            ({ attachment, index }) => `
+              <button
+                type="button"
+                class="kiosk-detail__attachment-item"
+                data-product-attachment-index="${index}"
+                data-product-attachment-asset-id="${attachment.assetId}"
+              >
+                <span class="kiosk-detail__attachment-type">${getProductAttachmentTypeLabel(attachment.assetType, copy)}</span>
+                <span class="kiosk-detail__attachment-name">${attachment.originalName}</span>
+                <span class="kiosk-detail__attachment-size">${formatProductAttachmentSize(attachment.bytes)}</span>
+              </button>
+            `
+          )
+          .join("")}
+      </div>
+    </div>
+  `
+}
+
+const createProductAttachmentsMarkup = (product, state) => {
+  const copy = getUiCopy(state.language)
+  const attachments = getProductAttachments(product).map((attachment, index) => ({ attachment, index }))
+  const errorMarkup =
+    state.productAttachmentOpenErrorMessage.trim() !== ""
+      ? `<p class="kiosk-detail__attachment-error" data-product-attachment-error>${state.productAttachmentOpenErrorMessage}</p>`
+      : ""
+
+  return `
+    <section class="kiosk-detail__attachments" data-product-attachments-section>
+      <div class="kiosk-detail__description-header">
+        <h3 class="kiosk-detail__description-title" data-product-attachments-title>${copy.productAttachmentsTitle}</h3>
+      </div>
+      ${errorMarkup}
+      ${
+        attachments.length > 0
+          ? PRODUCT_ATTACHMENT_TYPES.map((assetType) => createProductAttachmentGroupMarkup(attachments, assetType, copy)).join("")
+          : `<p class="kiosk-detail__attachments-empty" data-product-attachments-empty>${copy.productAttachmentsEmpty}</p>`
+      }
+    </section>
+  `
+}
+
 const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) => {
   const copy = getUiCopy(state.language)
   const detail = product
@@ -756,6 +891,7 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
               }
             </div>
           </section>
+          ${createProductAttachmentsMarkup(product, state)}
         </div>
         <aside class="kiosk-detail__narration-panel" data-product-detail-narration-panel>
           ${playbackFailureMarkup}
@@ -1057,6 +1193,21 @@ const resolveAudioFactory = (options) => {
   return createAudio
 }
 
+const resolveHostUserAgent = (root, options) =>
+  options.hostUserAgent ?? root.ownerDocument?.defaultView?.navigator?.userAgent ?? ""
+
+const isWin7ShellHost = (userAgent) => userAgent.includes("YingtaiShowroomClient.Win7.Native/")
+
+const resolveWin7ExitRequest = (root, options) => {
+  if (typeof options.onWin7ExitRequested === "function") {
+    return options.onWin7ExitRequested
+  }
+
+  return () => {
+    root.ownerDocument?.defaultView?.console?.log(WIN7_SHELL_EXIT_SIGNAL)
+  }
+}
+
 export const createMedicalKioskApp = (root, options = {}) => {
   if (!root) {
     throw new Error("Kiosk root element is required.")
@@ -1066,6 +1217,9 @@ export const createMedicalKioskApp = (root, options = {}) => {
   const persistedLanguage = readPersistedLanguage(storage)
   const persistedCompanyDetailSettings = readPersistedCompanyDetailSettings(storage)
   const createAudio = resolveAudioFactory(options)
+  const hostUserAgent = resolveHostUserAgent(root, options)
+  const shellExitEnabled = isWin7ShellHost(hostUserAgent)
+  const requestWin7ShellExit = resolveWin7ExitRequest(root, options)
   const loadWebsiteConfig =
     options.loadWebsiteConfig ??
     (() =>
@@ -1090,6 +1244,9 @@ export const createMedicalKioskApp = (root, options = {}) => {
     dragOffset: 0
   }
   const browseScrollPositions = new Map()
+  const hiddenExitState = {
+    homeTitleTapCount: 0
+  }
 
   const state = {
     loadState: "loading",
@@ -1107,6 +1264,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     playbackStatus: "idle",
     playbackErrorMessage: "",
     playbackMessage: getUiCopy(persistedLanguage).voiceIdle,
+    productAttachmentOpenErrorMessage: "",
     audioSource: "",
     activeAudio: null,
     runtimeStatus: null
@@ -1122,6 +1280,43 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
   const persistBrowseLocation = () => {
     persistHallKey(storage, getCurrentBrowseCategoryKey())
+  }
+
+  const resetHiddenExitState = () => {
+    hiddenExitState.homeTitleTapCount = 0
+  }
+
+  const maybeRequestWin7ShellExit = (target) => {
+    if (!(target instanceof Element) || !shellExitEnabled) {
+      resetHiddenExitState()
+      return false
+    }
+
+    if (target.closest("[data-shift-category], [data-language-option], [data-home-company-entry-card]")) {
+      resetHiddenExitState()
+      return false
+    }
+
+    const titleElement = target.closest("[data-active-category-title]")
+    const swipeHeader = target.closest("[data-swipe-header]")
+    const isHomeTitleRegion =
+      state.activeCategoryId === "home" &&
+      (titleElement instanceof HTMLElement ||
+        (swipeHeader instanceof HTMLElement && swipeHeader.getAttribute("data-active-category-id") === "home"))
+
+    if (!isHomeTitleRegion) {
+      resetHiddenExitState()
+      return false
+    }
+
+    hiddenExitState.homeTitleTapCount += 1
+    if (hiddenExitState.homeTitleTapCount < 5) {
+      return true
+    }
+
+    resetHiddenExitState()
+    requestWin7ShellExit()
+    return true
   }
 
   const activateLoadedConfig = (config) => {
@@ -1265,6 +1460,52 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
   const getSelectedProduct = () => getActiveHall()?.products.find((item) => item.id === state.selectedProductId) ?? null
 
+  const sendWin7NativeCommand = (command) => {
+    root.ownerDocument?.defaultView?.console?.log(`${WIN7_NATIVE_COMMAND_PREFIX}${JSON.stringify(command)}`)
+  }
+
+  const openProductAttachment = (attachmentIndex) => {
+    const product = getSelectedProduct()
+    if (!product) {
+      throw new Error("KIOSK_PRODUCT_ATTACHMENT_OPEN_INVALID_STATE: no selected product.")
+    }
+
+    const attachments = getProductAttachments(product)
+    const attachment = attachments[attachmentIndex]
+    if (!attachment) {
+      throw new Error(`KIOSK_PRODUCT_ATTACHMENT_NOT_FOUND: attachment ${attachmentIndex} is not present.`)
+    }
+
+    if (!shellExitEnabled) {
+      state.productAttachmentOpenErrorMessage = getUiCopy(state.language).productAttachmentShellOnly
+      render()
+      return
+    }
+
+    state.productAttachmentOpenErrorMessage = ""
+    sendWin7NativeCommand(createWin7OpenReleaseAssetCommand(attachment))
+    render()
+  }
+
+  const handleWin7NativeOpenResult = (event) => {
+    if (!root.isConnected) {
+      return
+    }
+
+    const detail = event instanceof CustomEvent && typeof event.detail === "object" && event.detail ? event.detail : null
+    if (!detail || detail.command !== "openReleaseAsset") {
+      return
+    }
+
+    state.productAttachmentOpenErrorMessage =
+      detail.success === true
+        ? ""
+        : typeof detail.message === "string" && detail.message.trim() !== ""
+          ? detail.message.trim()
+          : getUiCopy(state.language).productAttachmentOpenFailed
+    render()
+  }
+
   const resolveAudioSource = () => {
     if (!state.config) {
       return ""
@@ -1277,6 +1518,11 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     if (state.screen === "home" || state.screen === "company") {
       return getCompanyAudioSrc(state.config.company, state.language)
+    }
+
+    if (state.screen === "gallery") {
+      const hall = getActiveHall()
+      return hall ? getHallAudioSrc(hall, state.language) : ""
     }
 
     return ""
@@ -1576,6 +1822,14 @@ export const createMedicalKioskApp = (root, options = {}) => {
     }
   }
 
+  const continuePlaybackIfNeeded = (shouldContinue) => {
+    if (!shouldContinue) {
+      return
+    }
+
+    void playAudio()
+  }
+
   const resetInteractiveState = () => {
     destroyAudio()
     resetPlaybackState()
@@ -1626,6 +1880,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
+    const shouldContinuePlayback = state.playbackStatus === "playing"
     const totalSlots = state.config.showrooms.length + 1
     state.activeHallSlot = (state.activeHallSlot + delta + totalSlots) % totalSlots
     state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
@@ -1634,6 +1889,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     state.isVoicePanelExpanded = false
     resetInteractiveState()
     render()
+    continuePlaybackIfNeeded(shouldContinuePlayback)
   }
 
   const openCompanyDetail = () => {
@@ -1643,6 +1899,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
+    state.productAttachmentOpenErrorMessage = ""
     saveBrowseScrollPosition()
     destroyAudio()
     resetPlaybackState()
@@ -1684,6 +1941,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     persistBrowseLocation()
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
+    state.productAttachmentOpenErrorMessage = ""
     state.selectedProductId = null
     render()
     restoreBrowseScrollPosition()
@@ -1762,11 +2020,13 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
+    const shouldContinuePlayback = state.playbackStatus === "playing"
     destroyAudio()
     resetPlaybackState()
     state.language = resolvedLanguage
     persistLanguage(storage, resolvedLanguage)
     render()
+    continuePlaybackIfNeeded(shouldContinuePlayback)
   }
 
   const applySwipeFeedback = (surface, { dragging = false, axis = "idle", shiftPx = 0 } = {}) => {
@@ -2004,6 +2264,10 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
+    if (maybeRequestWin7ShellExit(target)) {
+      return
+    }
+
     const languageButton = target.closest("[data-language-option]")
     if (languageButton instanceof HTMLElement) {
       switchLanguage(languageButton.dataset.languageOption)
@@ -2041,6 +2305,12 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
+    const productAttachment = target.closest("[data-product-attachment-index]")
+    if (productAttachment instanceof HTMLElement && productAttachment.dataset.productAttachmentIndex) {
+      openProductAttachment(Number(productAttachment.dataset.productAttachmentIndex))
+      return
+    }
+
     const productCard = target.closest("[data-product-id]")
     if (productCard instanceof HTMLElement && productCard.dataset.productId) {
       void openProductDetail(productCard.dataset.productId)
@@ -2066,6 +2336,8 @@ export const createMedicalKioskApp = (root, options = {}) => {
       toggleVoicePanel()
     }
   })
+
+  root.ownerDocument?.defaultView?.addEventListener(WIN7_NATIVE_OPEN_RESULT_EVENT, handleWin7NativeOpenResult)
 
   void load()
 

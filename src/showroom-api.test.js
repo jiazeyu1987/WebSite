@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 import {
   createShowroomScopeKey,
+  createDocumentIntegrityPayload,
   fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
+  mapReleaseDocumentPayload,
   mapShowroomWebsiteConfig,
   MAX_LOCAL_CACHE_BYTES,
   MAX_LOCAL_RELEASES
@@ -93,6 +95,8 @@ const createWebsiteConfigPayload = ({
       description: "",
       descriptionEn: "",
       previewImageUrl: `/admin-api/infra/file/28/get/showroom/preview/temp/20260519/hall-${releaseLabel}.png`,
+      audioZhUrl: `/admin-api/infra/file/28/get/showroom/narration/20260522/hall-1-zh-${releaseLabel}.wav`,
+      audioEnUrl: `/admin-api/infra/file/28/get/showroom/narration/20260522/hall-1-en-${releaseLabel}.wav`,
       products: [
         {
           productId: 240,
@@ -126,6 +130,38 @@ const createWebsiteConfigPayload = ({
               labelEn: "Product Ownership / Type",
               valueZh: "盈泰产品",
               valueEn: "Yingtai Product"
+            }
+          ],
+          attachments: [
+            {
+              assetType: "image",
+              fileId: `image-${releaseLabel}`,
+              originalName: `guidewire-${releaseLabel}.png`,
+              mimeType: "image/png",
+              bytes: 12345,
+              displayOrder: 0,
+              assetId: `product-240-attachment-image-${releaseLabel}`,
+              contentHash: `hash-image-${releaseLabel}`
+            },
+            {
+              assetType: "video",
+              fileId: `video-${releaseLabel}`,
+              originalName: `guidewire-${releaseLabel}.mp4`,
+              mimeType: "video/mp4",
+              bytes: 223344,
+              displayOrder: 1,
+              assetId: `product-240-attachment-video-${releaseLabel}`,
+              contentHash: `hash-video-${releaseLabel}`
+            },
+            {
+              assetType: "text",
+              fileId: `text-${releaseLabel}`,
+              originalName: `guidewire-${releaseLabel}.pdf`,
+              mimeType: "application/pdf",
+              bytes: 33445,
+              displayOrder: 2,
+              assetId: `product-240-attachment-text-${releaseLabel}`,
+              contentHash: `hash-text-${releaseLabel}`
             }
           ]
         }
@@ -239,8 +275,46 @@ describe("mapShowroomWebsiteConfig", () => {
       valueZh: "瑛泰医疗",
       valueEn: "Yingtai Medical"
     })
+    expect(mapped.showrooms[0].products[0].attachments).toEqual([
+      {
+        assetId: "product-240-attachment-image-A",
+        contentHash: "hash-image-A",
+        mimeType: "image/png",
+        bytes: 12345,
+        assetType: "image",
+        fileId: "image-A",
+        originalName: "guidewire-A.png",
+        displayOrder: 0
+      },
+      {
+        assetId: "product-240-attachment-video-A",
+        contentHash: "hash-video-A",
+        mimeType: "video/mp4",
+        bytes: 223344,
+        assetType: "video",
+        fileId: "video-A",
+        originalName: "guidewire-A.mp4",
+        displayOrder: 1
+      },
+      {
+        assetId: "product-240-attachment-text-A",
+        contentHash: "hash-text-A",
+        mimeType: "application/pdf",
+        bytes: 33445,
+        assetType: "text",
+        fileId: "text-A",
+        originalName: "guidewire-A.pdf",
+        displayOrder: 2
+      }
+    ])
     expect(mapped.showrooms[0].code).toBe("hall_01")
     expect(mapped.showrooms[0].description).toBe("")
+    expect(mapped.showrooms[0].audioZh).toBe(
+      "/admin-api/infra/file/28/get/showroom/narration/20260522/hall-1-zh-A.wav"
+    )
+    expect(mapped.showrooms[0].audioEn).toBe(
+      "/admin-api/infra/file/28/get/showroom/narration/20260522/hall-1-en-A.wav"
+    )
   })
 
   it("preserves an explicitly empty product Chinese name from the aggregate payload", () => {
@@ -268,6 +342,20 @@ describe("mapShowroomWebsiteConfig", () => {
     expect(() => mapShowroomWebsiteConfig(payload)).toThrow(
       "showrooms[0].products[0].bilingualPublicFields is required."
     )
+  })
+
+  it("fails fast when product attachments are missing from the aggregate payload", () => {
+    const payload = createWebsiteConfigPayload()
+    delete payload.showrooms[0].products[0].attachments
+
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("showrooms[0].products[0].attachments is required.")
+  })
+
+  it("fails fast when showroom bilingual audio is missing from the aggregate payload", () => {
+    const payload = createWebsiteConfigPayload()
+    delete payload.showrooms[0].audioZhUrl
+
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("showrooms[0].audioZhUrl is required.")
   })
 })
 
@@ -594,10 +682,70 @@ describe("createShowroomReleaseRuntime", () => {
       valueZh: "瑛泰医疗",
       valueEn: "Yingtai Medical"
     })
+    expect(activeConfig.showrooms[0].products[0].attachments).toEqual([
+      {
+        assetId: "product-240-attachment-image-A",
+        contentHash: fixture.assets.get("product-240-attachment-image-A").contentHash,
+        mimeType: "image/png",
+        bytes: fixture.assets.get("product-240-attachment-image-A").bytes,
+        assetType: "image",
+        fileId: "image-A",
+        originalName: "guidewire-A.png",
+        displayOrder: 0
+      },
+      {
+        assetId: "product-240-attachment-video-A",
+        contentHash: fixture.assets.get("product-240-attachment-video-A").contentHash,
+        mimeType: "video/mp4",
+        bytes: fixture.assets.get("product-240-attachment-video-A").bytes,
+        assetType: "video",
+        fileId: "video-A",
+        originalName: "guidewire-A.mp4",
+        displayOrder: 1
+      },
+      {
+        assetId: "product-240-attachment-text-A",
+        contentHash: fixture.assets.get("product-240-attachment-text-A").contentHash,
+        mimeType: "application/pdf",
+        bytes: fixture.assets.get("product-240-attachment-text-A").bytes,
+        assetType: "text",
+        fileId: "text-A",
+        originalName: "guidewire-A.pdf",
+        displayOrder: 2
+      }
+    ])
     expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
     expect(installedState.releases).toHaveLength(1)
     expect(installedState.releases[0].state).toBe("active")
     expect(statuses).toEqual(["checking", "downloading", "verifying", "ready"])
+  })
+
+  it("maps product detail attachments from release documents and includes them in document integrity", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+    const detailDocument = fixture.documents.get("product-detail-240")
+
+    const mapped = mapReleaseDocumentPayload(detailDocument)
+    const mutated = {
+      ...detailDocument,
+      attachments: detailDocument.attachments.map((attachment, index) =>
+        index === 0 ? { ...attachment, originalName: "changed-name.png" } : attachment
+      )
+    }
+
+    expect(mapped.attachments.map((attachment) => attachment.assetType)).toEqual(["image", "video", "text"])
+    expect(mapped.attachments[1]).toMatchObject({
+      assetId: "product-240-attachment-video-A",
+      fileId: "video-A",
+      originalName: "guidewire-A.mp4",
+      mimeType: "video/mp4",
+      displayOrder: 1
+    })
+    expect(fixture.manifest.assets.map((asset) => asset.assetType)).toEqual(
+      expect.arrayContaining(["image", "audio", "video", "text"])
+    )
+    expect(createDocumentIntegrityPayload(mutated)).not.toBe(createDocumentIntegrityPayload(detailDocument))
   })
 
   it("installs a release when a product Chinese name is explicitly empty", async () => {

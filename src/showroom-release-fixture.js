@@ -47,6 +47,19 @@ const createAudioAsset = async (assetId, label, index = 0) => {
   }
 }
 
+const createAttachmentAsset = async (assetId, label, assetType, mimeType, index = 0) => {
+  const bytes = textEncoder.encode(`mock-${assetType}:${label}-${index}`)
+  const contentHash = await createSha256Hex(bytes)
+  return {
+    assetId,
+    contentHash,
+    assetType,
+    mimeType,
+    bytes: bytes.byteLength,
+    body: bytes
+  }
+}
+
 export const createMockShowroomReleaseFixture = async ({
   websiteConfig,
   releaseId = "20260523T101500Z-a1b2c3d4e5f6",
@@ -55,7 +68,7 @@ export const createMockShowroomReleaseFixture = async ({
 }) => {
   const assets = new Map()
 
-  const ensureAsset = async (assetId, type, label, index = 0) => {
+  const ensureAsset = async (assetId, type, label, index = 0, mimeType = "") => {
     if (assets.has(assetId)) {
       return assets.get(assetId)
     }
@@ -63,7 +76,9 @@ export const createMockShowroomReleaseFixture = async ({
     const asset =
       type === "audio"
         ? await createAudioAsset(assetId, label, index)
-        : await createImageAsset(assetId, label, index)
+        : type === "image" && mimeType === ""
+          ? await createImageAsset(assetId, label, index)
+          : await createAttachmentAsset(assetId, label, type, mimeType, index)
     assets.set(assetId, asset)
     return asset
   }
@@ -108,6 +123,8 @@ export const createMockShowroomReleaseFixture = async ({
 
   for (const [hallIndex, hall] of websiteConfig.showrooms.entries()) {
     const hallPreview = await ensureAsset(`hall-${hall.hallId}-preview`, "image", hall.previewImageUrl, hallIndex)
+    const hallAudioZh = await ensureAsset(`hall-${hall.hallId}-audio-zh`, "audio", hall.audioZhUrl)
+    const hallAudioEn = await ensureAsset(`hall-${hall.hallId}-audio-en`, "audio", hall.audioEnUrl)
     const showroomEntry = {
       hallId: String(hall.hallId),
       hallCode: hall.hallCode,
@@ -120,6 +137,18 @@ export const createMockShowroomReleaseFixture = async ({
         contentHash: hallPreview.contentHash,
         mimeType: hallPreview.mimeType,
         bytes: hallPreview.bytes
+      },
+      audioZh: {
+        assetId: hallAudioZh.assetId,
+        contentHash: hallAudioZh.contentHash,
+        mimeType: hallAudioZh.mimeType,
+        bytes: hallAudioZh.bytes
+      },
+      audioEn: {
+        assetId: hallAudioEn.assetId,
+        contentHash: hallAudioEn.contentHash,
+        mimeType: hallAudioEn.mimeType,
+        bytes: hallAudioEn.bytes
       },
       products: []
     }
@@ -134,6 +163,30 @@ export const createMockShowroomReleaseFixture = async ({
       const audioZh = await ensureAsset(`product-${product.productId}-audio-zh`, "audio", product.audioZhUrl)
       const audioEn = await ensureAsset(`product-${product.productId}-audio-en`, "audio", product.audioEnUrl)
       const detailDocumentId = `product-detail-${product.productId}`
+      if (!Array.isArray(product.attachments)) {
+        throw new Error(`products[${productIndex}].attachments is required.`)
+      }
+      const attachments = []
+      for (const [attachmentIndex, attachment] of product.attachments.entries()) {
+        const attachmentAssetId = `product-${product.productId}-attachment-${attachment.fileId}`
+        const attachmentAsset = await ensureAsset(
+          attachmentAssetId,
+          attachment.assetType,
+          attachment.originalName,
+          attachmentIndex,
+          attachment.mimeType
+        )
+        attachments.push({
+          assetType: attachment.assetType,
+          fileId: String(attachment.fileId),
+          originalName: attachment.originalName,
+          mimeType: attachmentAsset.mimeType,
+          bytes: attachmentAsset.bytes,
+          displayOrder: attachment.displayOrder,
+          assetId: attachmentAsset.assetId,
+          contentHash: attachmentAsset.contentHash
+        })
+      }
       showroomEntry.products.push({
         productId: String(product.productId),
         productCode: product.productCode,
@@ -167,7 +220,8 @@ export const createMockShowroomReleaseFixture = async ({
           mimeType: audioEn.mimeType,
           bytes: audioEn.bytes
         },
-        bilingualPublicFields: product.bilingualPublicFields
+        bilingualPublicFields: product.bilingualPublicFields,
+        attachments
       })
     }
 
@@ -213,6 +267,8 @@ export const createMockShowroomReleaseFixture = async ({
       referencedBy:
         asset.assetId === "company-home-image" || asset.assetId === "company-audio-zh" || asset.assetId === "company-audio-en"
           ? ["website-index"]
+          : asset.assetId.startsWith("hall-") && asset.assetId.includes("-audio-")
+            ? ["website-index"]
           : asset.assetId.includes("-preview")
             ? ["website-index"]
             : [`product-detail-${asset.assetId.split("-")[1]}`]

@@ -87,6 +87,8 @@ const createMappedWebsiteConfig = () => ({
       description: "Chinese hall description",
       descriptionEn: "English hall description",
       previewImageUrl: "https://cdn.example.com/hall-cardiology.png",
+      audioZh: "https://cdn.example.com/hall-cardiology-zh.mp3",
+      audioEn: "https://cdn.example.com/hall-cardiology-en.mp3",
       products: [
         {
           id: "101",
@@ -121,6 +123,38 @@ const createMappedWebsiteConfig = () => ({
               valueZh: "瑛泰医疗",
               valueEn: "Yingtai Medical"
             }
+          ],
+          attachments: [
+            {
+              assetId: "product-101-attachment-image",
+              contentHash: "hash-image-101",
+              mimeType: "image/png",
+              bytes: 153600,
+              assetType: "image",
+              fileId: "image-101",
+              originalName: "guidewire-image.png",
+              displayOrder: 0
+            },
+            {
+              assetId: "product-101-attachment-video",
+              contentHash: "hash-video-101",
+              mimeType: "video/mp4",
+              bytes: 5242880,
+              assetType: "video",
+              fileId: "video-101",
+              originalName: "guidewire-demo.mp4",
+              displayOrder: 1
+            },
+            {
+              assetId: "product-101-attachment-text",
+              contentHash: "hash-text-101",
+              mimeType: "application/pdf",
+              bytes: 40960,
+              assetType: "text",
+              fileId: "text-101",
+              originalName: "guidewire-brochure.pdf",
+              displayOrder: 2
+            }
           ]
         }
       ]
@@ -133,6 +167,8 @@ const createMappedWebsiteConfig = () => ({
       description: "Neurology hall description",
       descriptionEn: "Neurology hall description in English",
       previewImageUrl: "https://cdn.example.com/hall-neuro.png",
+      audioZh: "https://cdn.example.com/hall-neuro-zh.mp3",
+      audioEn: "https://cdn.example.com/hall-neuro-en.mp3",
       products: [
         {
           id: "201",
@@ -160,7 +196,8 @@ const createMappedWebsiteConfig = () => ({
               valueZh: "更稳定",
               valueEn: "More stable support"
             }
-          ]
+          ],
+          attachments: []
         }
       ]
     }
@@ -336,6 +373,46 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-swipe-progress]")).toBeNull()
     expect(root.querySelectorAll("[data-product-card]")).toHaveLength(1)
     expect(root.querySelector("[data-product-card]")?.getAttribute("aria-label")).toContain("Guidewire System CN")
+  })
+
+  it("requests a Win7 shell exit after five consecutive home-title clicks only in the Win7 shell host", async () => {
+    const onWin7ExitRequested = vi.fn()
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "YingtaiShowroomClient.Win7.Native/1.0",
+      onWin7ExitRequested
+    })
+    await flush()
+
+    const homeTitle = root.querySelector("[data-active-category-title]")
+    expect(homeTitle?.textContent).toContain("首页")
+
+    for (let index = 0; index < 4; index += 1) {
+      homeTitle?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    }
+
+    expect(onWin7ExitRequested).not.toHaveBeenCalled()
+
+    homeTitle?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    expect(onWin7ExitRequested).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not request a shell exit from five home-title clicks in a normal browser host", async () => {
+    const onWin7ExitRequested = vi.fn()
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0",
+      onWin7ExitRequested
+    })
+    await flush()
+
+    const homeTitle = root.querySelector("[data-active-category-title]")
+    for (let index = 0; index < 5; index += 1) {
+      homeTitle?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    }
+
+    expect(onWin7ExitRequested).not.toHaveBeenCalled()
   })
 
   it("defaults the narration panel to the hall description when switching halls", async () => {
@@ -914,6 +991,97 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
+  it("renders product attachments grouped by image, video, and text below public fields", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-product-attachments-section]")).not.toBeNull()
+    expect(root.querySelector("[data-product-attachments-title]")?.textContent).toBe("附件资料")
+    expect(root.querySelector('[data-product-attachment-group="image"]')?.textContent).toContain("guidewire-image.png")
+    expect(root.querySelector('[data-product-attachment-group="video"]')?.textContent).toContain("guidewire-demo.mp4")
+    expect(root.querySelector('[data-product-attachment-group="text"]')?.textContent).toContain("guidewire-brochure.pdf")
+    expect(root.querySelectorAll("[data-product-attachment-index]")).toHaveLength(3)
+    expect(root.querySelector('[data-product-attachment-index="1"]')?.textContent).toContain("5.0 MB")
+  })
+
+  it("sends a structured Win7 native command when opening a product attachment in the shell host", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="2"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const commandLine = consoleLog.mock.calls.map(([value]) => value).find((value) => value.startsWith("win7_native_command "))
+    const command = JSON.parse(commandLine.replace("win7_native_command ", ""))
+    expect(command).toMatchObject({
+      command: "openReleaseAsset",
+      assetId: "product-101-attachment-text",
+      contentHash: "hash-text-101",
+      originalName: "guidewire-brochure.pdf",
+      mimeType: "application/pdf",
+      assetType: "text",
+      bytes: 40960
+    })
+    expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
+    consoleLog.mockRestore()
+  })
+
+  it("shows an explicit error instead of opening or downloading attachments outside the Win7 shell", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 Chrome/120"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="0"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    expect(root.querySelector("[data-product-attachment-error]")?.textContent).toContain("只能在 Win7 展厅客户端")
+    expect(consoleLog.mock.calls.some(([value]) => String(value).startsWith("win7_native_command "))).toBe(false)
+    consoleLog.mockRestore()
+  })
+
+  it("surfaces Win7 native attachment open failures returned by the shell", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="0"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    window.dispatchEvent(
+      new CustomEvent("win7_native_open_result", {
+        detail: {
+          command: "openReleaseAsset",
+          success: false,
+          message: "系统无默认关联程序。"
+        }
+      })
+    )
+
+    expect(root.querySelector("[data-product-attachment-error]")?.textContent).toContain("系统无默认关联程序")
+    consoleLog.mockRestore()
+  })
+
   it("places the product narration panel in the right-side detail column", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
@@ -1156,6 +1324,39 @@ describe("createMedicalKioskApp", () => {
     expect(playbackButton?.getAttribute("aria-label")).toBe("\u64ad\u653e\u8bb2\u89e3")
     expect(playbackButton?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("play")
     expect(window.getComputedStyle(playbackButton).backgroundColor).toBe("rgb(31, 111, 74)")
+  })
+
+  it("plays the active showroom audio and continues with the matching language when switching language or showroom", async () => {
+    const audioFactory = createAudioFactoryStub()
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      createAudio: audioFactory.factory
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(1)
+    expect(audioFactory.controllers[0].src).toBe("https://cdn.example.com/hall-cardiology-zh.mp3")
+    expect(audioFactory.controllers[0].play).toHaveBeenCalledTimes(1)
+
+    root.querySelector("[data-language-toggle-button]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(2)
+    expect(audioFactory.controllers[1].src).toBe("https://cdn.example.com/hall-cardiology-en.mp3")
+    expect(audioFactory.controllers[1].play).toHaveBeenCalledTimes(1)
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(3)
+    expect(audioFactory.controllers[2].src).toBe("https://cdn.example.com/hall-neuro-en.mp3")
+    expect(audioFactory.controllers[2].play).toHaveBeenCalledTimes(1)
+    expect(root.querySelector("[data-active-category-title]")?.textContent).toContain("Neurology Hall")
   })
 
   it("hides the public narration title text while keeping the voice card controls available", async () => {

@@ -418,6 +418,24 @@ const mapReleaseAssetRef = (asset, label) => {
   }
 }
 
+const PRODUCT_ATTACHMENT_ASSET_TYPES = new Set(["image", "video", "text"])
+
+const mapProductAttachment = (attachment, label) => {
+  const attachmentObject = requireObject(attachment, label)
+  const assetType = requireString(attachmentObject.assetType, `${label}.assetType`)
+  if (!PRODUCT_ATTACHMENT_ASSET_TYPES.has(assetType)) {
+    throw new Error(`${label}.assetType ${assetType} is not supported.`)
+  }
+
+  return {
+    ...mapReleaseAssetRef(attachmentObject, label),
+    assetType,
+    fileId: requireString(attachmentObject.fileId, `${label}.fileId`),
+    originalName: requireString(attachmentObject.originalName, `${label}.originalName`),
+    displayOrder: requireInteger(attachmentObject.displayOrder, `${label}.displayOrder`)
+  }
+}
+
 const mapReleaseDocumentEntry = (documentEntry, label) => {
   const documentObject = requireObject(documentEntry, label)
   const kind = requireString(documentObject.kind, `${label}.kind`)
@@ -467,6 +485,9 @@ const mapShowroomProduct = (product, label) => {
     audioEn: requireString(productObject.audioEnUrl, `${label}.audioEnUrl`),
     bilingualPublicFields: requireArray(productObject.bilingualPublicFields, `${label}.bilingualPublicFields`).map(
       (field, fieldIndex) => mapProductBilingualPublicField(field, `${label}.bilingualPublicFields[${fieldIndex}]`)
+    ),
+    attachments: requireArray(productObject.attachments, `${label}.attachments`).map((attachment, attachmentIndex) =>
+      mapProductAttachment(attachment, `${label}.attachments[${attachmentIndex}]`)
     )
   }
 }
@@ -485,6 +506,8 @@ const mapShowroomList = (showrooms, label) =>
       description: requirePresentString(showroomObject.description, `${showroomLabel}.description`),
       descriptionEn: requirePresentString(showroomObject.descriptionEn, `${showroomLabel}.descriptionEn`),
       previewImageUrl: requireString(showroomObject.previewImageUrl, `${showroomLabel}.previewImageUrl`),
+      audioZh: requireString(showroomObject.audioZhUrl, `${showroomLabel}.audioZhUrl`),
+      audioEn: requireString(showroomObject.audioEnUrl, `${showroomLabel}.audioEnUrl`),
       products: products.map((product, productIndex) => mapShowroomProduct(product, `${showroomLabel}.products[${productIndex}]`))
     }
   })
@@ -570,6 +593,8 @@ const mapWebsiteIndexDocument = (payload) => {
         description: requirePresentString(showroomObject.description, `${showroomLabel}.description`),
         descriptionEn: requirePresentString(showroomObject.descriptionEn, `${showroomLabel}.descriptionEn`),
         previewImage: mapReleaseAssetRef(showroomObject.previewImage, `${showroomLabel}.previewImage`),
+        audioZh: mapReleaseAssetRef(showroomObject.audioZh, `${showroomLabel}.audioZh`),
+        audioEn: mapReleaseAssetRef(showroomObject.audioEn, `${showroomLabel}.audioEn`),
         products: requireArray(showroomObject.products, `${showroomLabel}.products`).map((product, productIndex) => {
           const productLabel = `${showroomLabel}.products[${productIndex}]`
           const productObject = requireObject(product, productLabel)
@@ -604,6 +629,9 @@ const mapProductDetailDocument = (payload) => {
     audioEn: mapReleaseAssetRef(document.audioEn, "audioEn"),
     bilingualPublicFields: requireArray(document.bilingualPublicFields, "bilingualPublicFields").map((field, index) =>
       mapProductBilingualPublicField(field, `bilingualPublicFields[${index}]`)
+    ),
+    attachments: requireArray(document.attachments, "attachments").map((attachment, index) =>
+      mapProductAttachment(attachment, `attachments[${index}]`)
     )
   }
 }
@@ -676,6 +704,10 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
           `${product.detailDocumentId}.bilingualPublicFields`
         ).map((field, fieldIndex) =>
           mapProductBilingualPublicField(field, `${product.detailDocumentId}.bilingualPublicFields[${fieldIndex}]`)
+        ),
+        attachments: requireArray(detail.attachments, `${product.detailDocumentId}.attachments`).map(
+          (attachment, attachmentIndex) =>
+            mapProductAttachment(attachment, `${product.detailDocumentId}.attachments[${attachmentIndex}]`)
         )
       })
     }
@@ -688,6 +720,8 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
       description: showroom.description,
       descriptionEn: showroom.descriptionEn,
       previewImageUrl: await resolveAssetUrl(showroom.previewImage, assetUrlResolver),
+      audioZh: await resolveAssetUrl(showroom.audioZh, assetUrlResolver),
+      audioEn: await resolveAssetUrl(showroom.audioEn, assetUrlResolver),
       products: mappedProducts
     })
   }
@@ -718,6 +752,8 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
     description: showroom.description,
     descriptionEn: showroom.descriptionEn,
     previewImageUrl: showroom.previewImageUrl,
+    audioZhUrl: showroom.audioZh,
+    audioEnUrl: showroom.audioEn,
     products: showroom.products.map((product) => ({
       productId: product.id,
       productCode: product.code,
@@ -729,7 +765,8 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
       subtitleEn: product.subtitleEn,
       audioZhUrl: product.audioZh,
       audioEnUrl: product.audioEn,
-      bilingualPublicFields: product.bilingualPublicFields
+      bilingualPublicFields: product.bilingualPublicFields,
+      attachments: product.attachments
     }))
   }))
 })
@@ -765,7 +802,8 @@ export const createDocumentIntegrityPayload = (document) => {
       subtitleEn: document.subtitleEn,
       audioZh: document.audioZh,
       audioEn: document.audioEn,
-      bilingualPublicFields: document.bilingualPublicFields
+      bilingualPublicFields: document.bilingualPublicFields,
+      attachments: document.attachments
     })
   }
 
