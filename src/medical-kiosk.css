@@ -638,36 +638,6 @@ body::before {
   font-size: var(--kiosk-company-detail-card-title-font-size, 18px);
 }
 
-.kiosk-company-detail__panel-header {
-  justify-content: flex-start;
-  gap: 14px;
-}
-
-.kiosk-company-detail__panel-play {
-  flex: 0 0 auto;
-  width: clamp(74px, 7.4vw, 104px);
-  min-height: 54px;
-  padding: 10px 14px;
-  background: #1f6f4a;
-}
-
-.kiosk-company-detail__panel-play:hover {
-  background: #1f6f4a;
-}
-
-.kiosk-company-detail__panel-play:active {
-  background: #185c3d;
-}
-
-.kiosk-company-detail__panel-play:focus-visible {
-  outline-color: rgba(31, 111, 74, 0.28);
-}
-
-.kiosk-company-detail__panel-play .runtime-playback-button__icon-wrap {
-  width: 34px;
-  height: 34px;
-}
-
 .kiosk-company-detail__play-dock {
   display: grid;
   align-items: stretch;
@@ -1316,7 +1286,8 @@ body::before {
   justify-self: stretch;
 }
 
-.kiosk-detail__narration-panel .kiosk-detail__speak {
+.kiosk-detail__narration-panel .kiosk-detail__speak,
+.kiosk-voice__toggle-slot--product-playback .kiosk-detail__speak {
   justify-self: start;
   align-self: center;
   width: clamp(74px, 7.4vw, 104px);
@@ -1325,19 +1296,23 @@ body::before {
   background: #1f6f4a;
 }
 
-.kiosk-detail__narration-panel .kiosk-detail__speak:hover {
+.kiosk-detail__narration-panel .kiosk-detail__speak:hover,
+.kiosk-voice__toggle-slot--product-playback .kiosk-detail__speak:hover {
   background: #1f6f4a;
 }
 
-.kiosk-detail__narration-panel .kiosk-detail__speak:active {
+.kiosk-detail__narration-panel .kiosk-detail__speak:active,
+.kiosk-voice__toggle-slot--product-playback .kiosk-detail__speak:active {
   background: #185c3d;
 }
 
-.kiosk-detail__narration-panel .kiosk-detail__speak:focus-visible {
+.kiosk-detail__narration-panel .kiosk-detail__speak:focus-visible,
+.kiosk-voice__toggle-slot--product-playback .kiosk-detail__speak:focus-visible {
   outline-color: rgba(31, 111, 74, 0.28);
 }
 
-.kiosk-detail__narration-panel .kiosk-detail__speak .runtime-playback-button__icon-wrap {
+.kiosk-detail__narration-panel .kiosk-detail__speak .runtime-playback-button__icon-wrap,
+.kiosk-voice__toggle-slot--product-playback .kiosk-detail__speak .runtime-playback-button__icon-wrap {
   width: 34px;
   height: 34px;
 }

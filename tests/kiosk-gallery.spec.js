@@ -831,7 +831,7 @@ test("company detail dual-column bottom gap keeps the screen panel and voice pan
   expect(layout.imageHeight).toBeGreaterThanOrEqual(layout.wrapHeight - 8)
 })
 
-test("company detail keeps the top-left playback button and the company introduction scrolling inside the fixed panel", async ({ page }) => {
+test("company detail keeps the voice-panel playback button and the company introduction scrolling inside the fixed panel", async ({ page }) => {
   await page.addInitScript(() => {
     class MockAudio {
       constructor(src = "") {
@@ -908,25 +908,35 @@ test("company detail keeps the top-left playback button and the company introduc
     const playDock = document.querySelector("[data-company-detail-play-dock]")
     const playButton = document.querySelector("[data-company-detail-playback-button]")
     const rightPanel = document.querySelector('[data-company-detail-cards-panel="right"]')
+    const voiceToggleSlot = document.querySelector("[data-kiosk-voice-region] [data-voice-panel-toggle-slot]")
+    const voicePanel = document.querySelector("[data-kiosk-voice-region] [data-voice-panel]")
+    const voiceControls = document.querySelector("[data-kiosk-voice-region] [data-voice-panel-controls]")
+    const voiceCopy = document.querySelector("[data-kiosk-voice-region] [data-voice-copy]")
     const introPanel = document.querySelector("[data-company-detail-introduction-panel]")
     const introBody = document.querySelector("[data-company-detail-introduction-section-body]")
     const screenStyle = screenPanel ? window.getComputedStyle(screenPanel) : null
     const introPanelStyle = introPanel ? window.getComputedStyle(introPanel) : null
     const introBodyStyle = introBody ? window.getComputedStyle(introBody) : null
     const playButtonRect = playButton?.getBoundingClientRect()
-    const rightPanelRect = rightPanel?.getBoundingClientRect()
-    const introPanelRect = introPanel?.getBoundingClientRect()
+    const voiceToggleSlotRect = voiceToggleSlot?.getBoundingClientRect()
+    const voicePanelRect = voicePanel?.getBoundingClientRect()
+    const voiceControlsRect = voiceControls?.getBoundingClientRect()
+    const voiceCopyRect = voiceCopy?.getBoundingClientRect()
 
     return {
       playDockExists: Boolean(playDock),
       rightPanelContainsPlay: Boolean(rightPanel && playButton && rightPanel.contains(playButton)),
+      voiceToggleSlotContainsPlay: Boolean(voiceToggleSlot && playButton && voiceToggleSlot.contains(playButton)),
+      voiceToggleSlotHasPanelClass: Boolean(voiceToggleSlot?.classList.contains("kiosk-voice__toggle-slot--product-playback")),
       playButtonWidth: playButtonRect?.width ?? 0,
       playButtonHeight: playButtonRect?.height ?? 0,
       playButtonLeft: playButtonRect?.left ?? 0,
       playButtonRight: playButtonRect?.right ?? 0,
       playButtonTop: playButtonRect?.top ?? 0,
-      introPanelTop: introPanelRect?.top ?? 0,
-      rightPanelLeft: rightPanelRect?.left ?? 0,
+      voiceToggleSlotLeft: voiceToggleSlotRect?.left ?? 0,
+      voicePanelLeft: voicePanelRect?.left ?? 0,
+      voiceControlsLeft: voiceControlsRect?.left ?? 0,
+      voiceCopyTop: voiceCopyRect?.top ?? 0,
       screenOverflowY: screenStyle?.overflowY ?? "",
       introOverflowY: introPanelStyle?.overflowY ?? "",
       introTouchAction: introPanelStyle?.touchAction ?? "",
@@ -939,9 +949,13 @@ test("company detail keeps the top-left playback button and the company introduc
   })
 
   expect(layout.playDockExists).toBe(false)
-  expect(layout.rightPanelContainsPlay).toBe(true)
-  expect(layout.playButtonLeft).toBeGreaterThanOrEqual(layout.rightPanelLeft)
-  expect(layout.playButtonTop).toBeLessThan(layout.introPanelTop)
+  expect(layout.rightPanelContainsPlay).toBe(false)
+  expect(layout.voiceToggleSlotContainsPlay).toBe(true)
+  expect(layout.voiceToggleSlotHasPanelClass).toBe(true)
+  expect(layout.playButtonLeft).toBeGreaterThanOrEqual(layout.voiceToggleSlotLeft)
+  expect(layout.playButtonLeft).toBeGreaterThanOrEqual(layout.voicePanelLeft)
+  expect(layout.playButtonRight).toBeLessThan(layout.voiceControlsLeft)
+  expect(layout.playButtonTop).toBeLessThan(layout.voiceCopyTop)
   expect(layout.playButtonWidth).toBeGreaterThanOrEqual(74)
   expect(layout.playButtonWidth).toBeLessThanOrEqual(128)
   expect(layout.playButtonHeight).toBeGreaterThanOrEqual(54)
@@ -972,7 +986,7 @@ test("company detail keeps the top-left playback button and the company introduc
   expect(Math.abs(afterPlaybackScrollTop - beforePlaybackScrollTop)).toBeLessThanOrEqual(8)
 })
 
-test("reference polish keeps company detail as left image and right-side introduction with top-left playback", async ({ page }) => {
+test("reference polish keeps company detail as left image and right-side introduction with voice-panel playback", async ({ page }) => {
   await page.addInitScript(() => {
     class MockAudio {
       constructor(src = "") {
@@ -1003,7 +1017,9 @@ test("reference polish keeps company detail as left image and right-side introdu
   await expect(page.locator("[data-company-detail-media-card]")).toBeVisible()
   await expect(page.locator("[data-company-detail-play-dock]")).toHaveCount(0)
   await expect(page.locator('[data-company-detail-cards-panel="right"]')).toBeVisible()
-  await expect(page.locator('[data-company-detail-cards-panel="right"] [data-company-detail-playback-button]')).toHaveCount(1)
+  await expect(page.locator('[data-company-detail-cards-panel="right"] [data-company-detail-playback-button]')).toHaveCount(0)
+  await expect(page.locator('[data-kiosk-voice-region] [data-voice-panel-toggle-slot] [data-company-detail-playback-button]')).toHaveCount(1)
+  await expect(page.locator('[data-kiosk-voice-region] [data-voice-panel-toggle-slot]')).toHaveClass(/kiosk-voice__toggle-slot--product-playback/)
   await expect(page.locator("[data-company-detail-field]")).toHaveCount(0)
   await expect(page.locator('[data-company-detail-cards-panel="right"] .kiosk-detail__description-title')).toContainText("Company Profile")
   await expect(page.locator("[data-company-detail-introduction-section]")).toHaveCount(4)
@@ -1034,25 +1050,42 @@ test("reference polish keeps company detail as left image and right-side introdu
   const layout = await page.evaluate(() => {
     const media = document.querySelector("[data-company-detail-media-card]")
     const rightPanel = document.querySelector('[data-company-detail-cards-panel="right"]')
+    const voiceToggleSlot = document.querySelector("[data-kiosk-voice-region] [data-voice-panel-toggle-slot]")
+    const voicePanel = document.querySelector("[data-kiosk-voice-region] [data-voice-panel]")
+    const voiceControls = document.querySelector("[data-kiosk-voice-region] [data-voice-panel-controls]")
+    const voiceCopy = document.querySelector("[data-kiosk-voice-region] [data-voice-copy]")
     const intro = document.querySelector("[data-company-detail-introduction]")
-    const introPanel = document.querySelector("[data-company-detail-introduction-panel]")
     const playButton = document.querySelector("[data-company-detail-playback-button]")
-    const followingPosition = Node.DOCUMENT_POSITION_FOLLOWING
+    const playButtonRect = playButton?.getBoundingClientRect()
+    const voicePanelRect = voicePanel?.getBoundingClientRect()
+    const voiceControlsRect = voiceControls?.getBoundingClientRect()
+    const voiceCopyRect = voiceCopy?.getBoundingClientRect()
     return {
       mediaRight: media?.getBoundingClientRect().right ?? 0,
       rightPanelLeft: rightPanel?.getBoundingClientRect().left ?? 0,
       rightPanelContainsPlay: Boolean(rightPanel && playButton && rightPanel.contains(playButton)),
-      playBeforeIntroPanel: Boolean(playButton && introPanel && playButton.compareDocumentPosition(introPanel) & followingPosition),
+      voiceToggleSlotContainsPlay: Boolean(voiceToggleSlot && playButton && voiceToggleSlot.contains(playButton)),
+      voiceToggleSlotHasPanelClass: Boolean(voiceToggleSlot?.classList.contains("kiosk-voice__toggle-slot--product-playback")),
+      playButtonLeft: playButtonRect?.left ?? 0,
+      playButtonRight: playButtonRect?.right ?? 0,
+      playButtonTop: playButtonRect?.top ?? 0,
+      voicePanelLeft: voicePanelRect?.left ?? 0,
+      voiceControlsLeft: voiceControlsRect?.left ?? 0,
+      voiceCopyTop: voiceCopyRect?.top ?? 0,
       introWidth: intro?.getBoundingClientRect().width ?? 0,
-      playWidth: playButton?.getBoundingClientRect().width ?? 0,
-      playHeight: playButton?.getBoundingClientRect().height ?? 0,
+      playWidth: playButtonRect?.width ?? 0,
+      playHeight: playButtonRect?.height ?? 0,
       playBackgroundColor: playButton ? getComputedStyle(playButton).backgroundColor : ""
     }
   })
 
   expect(layout.rightPanelLeft).toBeGreaterThan(layout.mediaRight)
-  expect(layout.rightPanelContainsPlay).toBe(true)
-  expect(layout.playBeforeIntroPanel).toBe(true)
+  expect(layout.rightPanelContainsPlay).toBe(false)
+  expect(layout.voiceToggleSlotContainsPlay).toBe(true)
+  expect(layout.voiceToggleSlotHasPanelClass).toBe(true)
+  expect(layout.playButtonLeft).toBeGreaterThanOrEqual(layout.voicePanelLeft)
+  expect(layout.playButtonRight).toBeLessThan(layout.voiceControlsLeft)
+  expect(layout.playButtonTop).toBeLessThan(layout.voiceCopyTop)
   expect(layout.introWidth).toBeGreaterThan(240)
   expect(layout.playWidth).toBeGreaterThanOrEqual(74)
   expect(layout.playWidth).toBeLessThanOrEqual(128)

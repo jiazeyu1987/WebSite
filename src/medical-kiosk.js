@@ -607,20 +607,6 @@ const createCompanyDetailMarkup = (company, state) => {
   const companyName = getCompanyName(company, state.language)
   const visibleFields = resolveCompanyDetailFields(company, state.language)
   const companyIntroductionSections = formatCompanyIntroductionSections(visibleFields)
-  const playbackLabel = state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel
-  const companyDetailPlaybackButtonMarkup = createRuntimePlaybackButtonMarkup({
-    isPlaying: state.playbackStatus === "playing",
-    label: playbackLabel,
-    className: "kiosk-company-detail__panel-play",
-    size: "panel",
-    buttonAttributes: {
-      "data-speech-toggle": true,
-      "data-company-detail-playback-button": true
-    },
-    iconAttributes: {
-      "data-company-detail-playback-icon": true
-    }
-  })
   const playbackFailureMarkup =
     state.playbackStatus === "failed"
       ? `<p class="kiosk-detail__state kiosk-company-detail__playback-hint" data-speaking-state>${state.playbackMessage}</p>`
@@ -671,8 +657,7 @@ const createCompanyDetailMarkup = (company, state) => {
             companyIntroductionSections.length > 0
               ? `
                 <section class="kiosk-detail__description kiosk-company-detail__cards-panel" data-company-detail-cards-panel="right">
-                  <div class="kiosk-detail__description-header kiosk-company-detail__panel-header">
-                    ${companyDetailPlaybackButtonMarkup}
+                  <div class="kiosk-detail__description-header">
                     <h3 class="kiosk-detail__description-title">${copy.companyDetailCardsTitle}</h3>
                   </div>
                   <div class="kiosk-company-detail__introduction-scroll" data-company-detail-introduction-panel>
@@ -688,8 +673,7 @@ const createCompanyDetailMarkup = (company, state) => {
                   data-company-detail-cards-panel="right"
                   data-company-detail-empty
                 >
-                  <div class="kiosk-detail__description-header kiosk-company-detail__panel-header">
-                    ${companyDetailPlaybackButtonMarkup}
+                  <div class="kiosk-detail__description-header">
                     <h3>${copy.companyDetailEmptyTitle}</h3>
                   </div>
                   <p>${copy.companyDetailEmptyBody}</p>
@@ -787,17 +771,19 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
 const createVoicePanelMarkup = (state, lines, hasAudio) => {
   const copy = getUiCopy(state.language)
   const isExpanded = state.isVoicePanelExpanded
-  const shouldRenderProductDetailPlaybackInHeader = hasAudio && state.screen === "product"
-  const shouldRenderPanelPlaybackAfterCopy =
-    hasAudio && state.screen !== "company" && !shouldRenderProductDetailPlaybackInHeader
+  const shouldRenderVoicePanelPlaybackInHeader = hasAudio && (state.screen === "product" || state.screen === "company")
+  const shouldRenderCompanyDetailPlayback = state.screen === "company"
+  const shouldRenderPanelPlaybackAfterCopy = hasAudio && !shouldRenderVoicePanelPlaybackInHeader
   const panelPlaybackMarkup = createRuntimePlaybackButtonMarkup({
     isPlaying: state.playbackStatus === "playing",
     label: state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel,
     className: "kiosk-detail__speak",
     size: "panel",
     buttonAttributes: {
-      "data-speech-toggle": true
-    }
+      "data-speech-toggle": true,
+      ...(shouldRenderCompanyDetailPlayback ? { "data-company-detail-playback-button": true } : {})
+    },
+    iconAttributes: shouldRenderCompanyDetailPlayback ? { "data-company-detail-playback-icon": true } : {}
   })
 
   return `
@@ -809,10 +795,10 @@ const createVoicePanelMarkup = (state, lines, hasAudio) => {
     >
       <div class="kiosk-voice__header">
         <div
-          class="kiosk-voice__toggle-slot${shouldRenderProductDetailPlaybackInHeader ? " kiosk-voice__toggle-slot--product-playback" : ""}"
+          class="kiosk-voice__toggle-slot${shouldRenderVoicePanelPlaybackInHeader ? " kiosk-voice__toggle-slot--product-playback" : ""}"
           data-voice-panel-toggle-slot
         >
-          ${shouldRenderProductDetailPlaybackInHeader ? panelPlaybackMarkup : ""}
+          ${shouldRenderVoicePanelPlaybackInHeader ? panelPlaybackMarkup : ""}
           <button
             class="kiosk-voice__panel-toggle"
             type="button"
