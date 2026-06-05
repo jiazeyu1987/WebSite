@@ -1125,7 +1125,7 @@ body::before {
 }
 
 .kiosk-detail[data-product-detail-id] {
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
   padding-right: 0;

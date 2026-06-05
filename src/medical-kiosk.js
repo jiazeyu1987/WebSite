@@ -735,20 +735,6 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
 
   return `
     <section class="kiosk-detail" data-product-detail-id="${product.id}">
-      <header class="kiosk-detail__header">
-        <button
-          class="kiosk-detail__back"
-          type="button"
-          data-back-to-gallery
-          aria-label="${copy.productBackLabel}"
-          title="${copy.productBackLabel}"
-        >
-          ${createButtonControlIconOnlyMarkup("back-showroom", copy.productBackLabel, {
-            className: "kiosk-action-button__icon"
-          })}
-        </button>
-        ${playbackFailureMarkup}
-      </header>
       <div class="kiosk-detail__layout" data-product-detail-layout>
         <div class="kiosk-detail__main" data-product-detail-main>
           <article class="kiosk-detail__hero">
@@ -790,6 +776,7 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
           </section>
         </div>
         <aside class="kiosk-detail__narration-panel" data-product-detail-narration-panel>
+          ${playbackFailureMarkup}
           <div class="kiosk-detail__voice-slot" data-product-detail-voice-panel>
             ${createVoicePanelMarkup(state, voiceLines, hasAudio)}
           </div>
@@ -940,6 +927,7 @@ const resolveReadyViewData = (state) => {
     currentVoiceLines.length > 0 ? currentVoiceLines : hall ? [copy.hallEmptyBody] : [getCompanySubtitle(company, state.language)]
   const hasAudio = state.audioSource !== ""
   const kioskScreen = state.screen === "product" ? "detail" : "gallery"
+  const isProductDetail = state.screen === "product" && Boolean(hall && product)
 
   return {
     copy,
@@ -951,11 +939,38 @@ const resolveReadyViewData = (state) => {
     activeIconSrc,
     voiceLines,
     hasAudio,
-    kioskScreen
+    kioskScreen,
+    isProductDetail
   }
 }
 
-const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, activeIconSrc }) => `
+const createReadyHeaderLeftButtonMarkup = (copy, isProductDetail) =>
+  isProductDetail
+    ? `
+      <button
+        class="kiosk-title-strip__nav kiosk-title-strip__nav--left kiosk-title-strip__back"
+        type="button"
+        data-back-to-gallery
+        aria-label="${copy.productBackLabel}"
+        title="${copy.productBackLabel}"
+      >
+        ${createButtonControlIconOnlyMarkup("back-showroom", copy.productBackLabel, {
+          className: "kiosk-title-strip__nav-icon"
+        })}
+      </button>
+    `
+    : `
+      <button
+        class="kiosk-title-strip__nav kiosk-title-strip__nav--left"
+        type="button"
+        data-shift-category="-1"
+        aria-label="${copy.previousHallAria}"
+      >
+        ${createButtonControlIconMarkup("previous-showroom", { className: "kiosk-title-strip__nav-icon" })}
+      </button>
+    `
+
+const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, activeIconSrc, isProductDetail }) => `
   <div class="kiosk-header__halo kiosk-header__halo--left"></div>
   <div class="kiosk-header__halo kiosk-header__halo--right"></div>
   <div
@@ -969,14 +984,7 @@ const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, 
     role="group"
     aria-label="${copy.swipeHeaderAria}"
   >
-    <button
-      class="kiosk-title-strip__nav kiosk-title-strip__nav--left"
-      type="button"
-      data-shift-category="-1"
-      aria-label="${copy.previousHallAria}"
-    >
-      ${createButtonControlIconMarkup("previous-showroom", { className: "kiosk-title-strip__nav-icon" })}
-    </button>
+    ${createReadyHeaderLeftButtonMarkup(copy, isProductDetail)}
     <div class="kiosk-title-strip__center">
       <p class="kiosk-title-strip__title" data-active-category-title>${createActiveCategoryTitleMarkup(activeCategoryTitle, activeIconSrc)}</p>
     </div>

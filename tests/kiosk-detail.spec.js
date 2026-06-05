@@ -241,6 +241,8 @@ test("desktop product detail keeps product details left and narration right", as
   await page.locator("[data-product-card]").first().click()
 
   await expect(page.locator("[data-product-detail-id]")).toBeVisible()
+  await expect(page.locator("[data-swipe-header] [data-back-to-gallery]")).toBeVisible()
+  await expect(page.locator("[data-product-detail-id] > .kiosk-detail__header [data-back-to-gallery]")).toHaveCount(0)
   await expect(page.locator("[data-product-detail-main]")).toContainText("Guidewire System CN")
   await expect(page.locator("[data-product-detail-main]")).toContainText("产品详细信息")
   await expect(page.locator("[data-product-detail-main]")).not.toContainText("Chinese product narration")
@@ -249,16 +251,24 @@ test("desktop product detail keeps product details left and narration right", as
   await expect(page.locator("[data-product-detail-narration-panel] [data-speech-toggle]")).toHaveCount(1)
 
   const layout = await page.evaluate(() => {
+    const titleStrip = document.querySelector("[data-swipe-header]")?.getBoundingClientRect()
+    const topBack = document.querySelector("[data-swipe-header] [data-back-to-gallery]")?.getBoundingClientRect()
     const detailMain = document.querySelector("[data-product-detail-main]")?.getBoundingClientRect()
     const narrationPanel = document.querySelector("[data-product-detail-narration-panel]")?.getBoundingClientRect()
 
     return {
+      topBackInsideTitleStrip: Boolean(titleStrip && topBack) &&
+        topBack.left >= titleStrip.left - 1 &&
+        topBack.right <= titleStrip.left + 90 &&
+        topBack.top >= titleStrip.top - 1 &&
+        topBack.bottom <= titleStrip.bottom + 1,
       detailMainRight: detailMain?.right ?? 0,
       narrationPanelLeft: narrationPanel?.left ?? 0,
       sameRow: Boolean(detailMain && narrationPanel) && Math.abs(detailMain.top - narrationPanel.top) <= 1
     }
   })
 
+  expect(layout.topBackInsideTitleStrip).toBe(true)
   expect(layout.narrationPanelLeft).toBeGreaterThanOrEqual(layout.detailMainRight - 1)
   expect(layout.sameRow).toBe(true)
 })

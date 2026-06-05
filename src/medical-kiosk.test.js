@@ -919,7 +919,6 @@ describe("createMedicalKioskApp", () => {
     await flush()
 
     const productDetail = root.querySelector("[data-product-detail-id]")
-    const detailHeader = root.querySelector(".kiosk-detail__header")
     const layout = root.querySelector("[data-product-detail-layout]")
     const detailMain = root.querySelector("[data-product-detail-main]")
     const narrationPanel = root.querySelector("[data-product-detail-narration-panel]")
@@ -928,7 +927,8 @@ describe("createMedicalKioskApp", () => {
     const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
 
     expect(productDetail?.contains(voiceSlot)).toBe(true)
-    expect(detailHeader?.compareDocumentPosition(layout) & followingPosition).toBe(followingPosition)
+    expect(productDetail?.firstElementChild).toBe(layout)
+    expect(productDetail?.querySelector(".kiosk-detail__header [data-back-to-gallery]")).toBeNull()
     expect(detailMain?.contains(hero)).toBe(true)
     expect(narrationPanel?.contains(voiceSlot)).toBe(true)
     expect(detailMain?.contains(voiceSlot)).toBe(false)
@@ -936,6 +936,30 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-detail-id] [data-speaking-state]")).toBeNull()
     expect(productDetail?.textContent).not.toContain("\u70b9\u51fb\u64ad\u653e\u8bed\u97f3\u8bb2\u89e3")
     expect(voiceSlot?.querySelector("[data-speech-toggle]")).not.toBeNull()
+  })
+
+  it("places the product back button in the title strip instead of the detail body", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const titleStrip = root.querySelector("[data-swipe-header]")
+    const titleStripBack = titleStrip?.querySelector("[data-back-to-gallery]")
+    const detailBodyBack = root.querySelector("[data-product-detail-id] > .kiosk-detail__header [data-back-to-gallery]")
+    const previousHallButton = titleStrip?.querySelector('[data-shift-category="-1"]')
+
+    expect(titleStripBack).not.toBeNull()
+    expect(titleStripBack?.classList.contains("kiosk-title-strip__nav")).toBe(true)
+    expect(titleStripBack?.classList.contains("kiosk-title-strip__nav--left")).toBe(true)
+    expect(titleStripBack?.getAttribute("aria-label")).toBe("返回展厅")
+    expect(detailBodyBack).toBeNull()
+    expect(previousHallButton).toBeNull()
   })
 
   it("places product details on the left and narration in the right-side panel", async () => {
