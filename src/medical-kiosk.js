@@ -1887,7 +1887,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
-    if (event.target instanceof Element && event.target.closest("[data-shift-category]")) {
+    if (event.target instanceof Element && event.target.closest("[data-shift-category], [data-back-to-gallery]")) {
       return
     }
 

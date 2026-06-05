@@ -998,6 +998,34 @@ describe("createMedicalKioskApp", () => {
     expect(previousHallButton).toBeNull()
   })
 
+  it("keeps the title-strip product back button out of swipe capture so browser clicks return to the active hall", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const titleStrip = root.querySelector("[data-swipe-header]")
+    const titleStripBack = titleStrip?.querySelector("[data-back-to-gallery]")
+
+    titleStripBack?.dispatchEvent(createPointerGestureEvent("pointerdown", { clientX: 44, clientY: 44 }))
+    titleStrip?.dispatchEvent(createPointerGestureEvent("pointermove", { clientX: 112, clientY: 44 }))
+
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-dragging")).toBe("false")
+    expect(root.querySelector("[data-swipe-header]")?.getAttribute("data-swipe-axis")).toBe("idle")
+
+    titleStripBack?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    expect(root.querySelector("[data-product-detail-id]")).toBeNull()
+    expect(root.querySelector("[data-product-card]")).not.toBeNull()
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("cardiology")
+    expect(root.querySelector("[data-active-category-title]")?.textContent).toContain("Cardiology Hall CN")
+  })
+
   it("places product details on the left and narration in the right-side panel", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
