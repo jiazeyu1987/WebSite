@@ -208,6 +208,44 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
   await expect(page.locator("[data-speech-toggle]")).toHaveAttribute("title", "Play narration")
   await expect(page.locator("[data-speech-toggle]")).toHaveText("")
   await expect(page.locator("[data-speech-toggle] [data-playback-icon]")).toHaveAttribute("data-icon-state", "play")
+  await expect(page.locator("[data-product-detail-narration-panel] [data-voice-panel-toggle-slot] [data-speech-toggle]")).toHaveCount(1)
+
+  const productPlaybackLayout = await page.evaluate(() => {
+    const panel = document.querySelector("[data-product-detail-narration-panel]")
+    const slot = document.querySelector("[data-product-detail-narration-panel] [data-voice-panel-toggle-slot]")
+    const controls = document.querySelector("[data-product-detail-narration-panel] [data-voice-panel-controls]")
+    const play = document.querySelector("[data-product-detail-narration-panel] [data-speech-toggle]")
+    const preview = document.querySelector("[data-product-detail-narration-panel] [data-voice-preview]")
+    const copy = document.querySelector("[data-product-detail-narration-panel] [data-voice-copy]")
+    const panelRect = panel?.getBoundingClientRect()
+    const controlsRect = controls?.getBoundingClientRect()
+    const playRect = play?.getBoundingClientRect()
+    const previewRect = preview?.getBoundingClientRect()
+    const copyRect = copy?.getBoundingClientRect()
+    const textRect = copyRect && copyRect.height > 0 ? copyRect : previewRect
+    const followingPosition = Node.DOCUMENT_POSITION_FOLLOWING
+
+    return {
+      slotContainsPlay: Boolean(slot && play && slot.contains(play)),
+      playBeforeCopy: Boolean(play && copy && play.compareDocumentPosition(copy) & followingPosition),
+      playLeft: playRect?.left ?? 0,
+      playRight: playRect?.right ?? 0,
+      playTop: playRect?.top ?? 0,
+      playBottom: playRect?.bottom ?? 0,
+      panelLeft: panelRect?.left ?? 0,
+      controlsLeft: controlsRect?.left ?? 0,
+      textTop: textRect?.top ?? 0,
+      backgroundColor: play ? getComputedStyle(play).backgroundColor : ""
+    }
+  })
+
+  expect(productPlaybackLayout.slotContainsPlay).toBe(true)
+  expect(productPlaybackLayout.playBeforeCopy).toBe(true)
+  expect(productPlaybackLayout.playLeft).toBeGreaterThanOrEqual(productPlaybackLayout.panelLeft)
+  expect(productPlaybackLayout.playRight).toBeLessThan(productPlaybackLayout.controlsLeft)
+  expect(productPlaybackLayout.playTop).toBeLessThan(productPlaybackLayout.textTop)
+  expect(productPlaybackLayout.playBottom).toBeLessThanOrEqual(productPlaybackLayout.textTop)
+  expect(productPlaybackLayout.backgroundColor).toBe("rgb(31, 111, 74)")
 
   await page.locator("[data-speech-toggle]").click()
   await expect(page.locator("[data-speech-toggle]")).toHaveAttribute("aria-label", "Pause narration")

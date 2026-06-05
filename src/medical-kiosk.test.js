@@ -994,6 +994,32 @@ describe("createMedicalKioskApp", () => {
     expect(detailMain?.contains(descriptionPanel)).toBe(true)
   })
 
+  it("places the product narration play button at the top-left of the narration panel with green panel styling", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const narrationPanel = root.querySelector("[data-product-detail-narration-panel]")
+    const toggleSlot = narrationPanel?.querySelector("[data-voice-panel-toggle-slot]")
+    const playbackButton = narrationPanel?.querySelector("[data-speech-toggle]")
+    const voiceCopy = narrationPanel?.querySelector("[data-voice-copy]")
+    const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
+
+    expect(playbackButton).not.toBeNull()
+    expect(toggleSlot?.contains(playbackButton)).toBe(true)
+    expect(playbackButton?.compareDocumentPosition(voiceCopy) & followingPosition).toBe(followingPosition)
+    expect(playbackButton?.classList.contains("kiosk-detail__speak")).toBe(true)
+    expect(playbackButton?.getAttribute("aria-label")).toBe("\u64ad\u653e\u8bb2\u89e3")
+    expect(playbackButton?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("play")
+    expect(window.getComputedStyle(playbackButton).backgroundColor).toBe("rgb(31, 111, 74)")
+  })
+
   it("renders a compact voice panel state that can expand and collapse on demand", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

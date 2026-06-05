@@ -789,6 +789,18 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
 const createVoicePanelMarkup = (state, lines, hasAudio) => {
   const copy = getUiCopy(state.language)
   const isExpanded = state.isVoicePanelExpanded
+  const shouldRenderProductDetailPlaybackInHeader = hasAudio && state.screen === "product"
+  const shouldRenderPanelPlaybackAfterCopy =
+    hasAudio && state.screen !== "company" && !shouldRenderProductDetailPlaybackInHeader
+  const panelPlaybackMarkup = createRuntimePlaybackButtonMarkup({
+    isPlaying: state.playbackStatus === "playing",
+    label: state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel,
+    className: "kiosk-detail__speak",
+    size: "panel",
+    buttonAttributes: {
+      "data-speech-toggle": true
+    }
+  })
 
   return `
     <aside
@@ -798,7 +810,11 @@ const createVoicePanelMarkup = (state, lines, hasAudio) => {
       data-voice-panel-expanded="${isExpanded ? "true" : "false"}"
     >
       <div class="kiosk-voice__header">
-        <div class="kiosk-voice__toggle-slot" data-voice-panel-toggle-slot>
+        <div
+          class="kiosk-voice__toggle-slot${shouldRenderProductDetailPlaybackInHeader ? " kiosk-voice__toggle-slot--product-playback" : ""}"
+          data-voice-panel-toggle-slot
+        >
+          ${shouldRenderProductDetailPlaybackInHeader ? panelPlaybackMarkup : ""}
           <button
             class="kiosk-voice__panel-toggle"
             type="button"
@@ -840,17 +856,7 @@ const createVoicePanelMarkup = (state, lines, hasAudio) => {
         ${lines.map((line) => `<p>${line}</p>`).join("")}
       </div>
       ${
-        hasAudio && state.screen !== "company"
-          ? createRuntimePlaybackButtonMarkup({
-              isPlaying: state.playbackStatus === "playing",
-              label: state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel,
-              className: "kiosk-detail__speak",
-              size: "panel",
-              buttonAttributes: {
-                "data-speech-toggle": true
-              }
-            })
-          : ""
+        shouldRenderPanelPlaybackAfterCopy ? panelPlaybackMarkup : ""
       }
     </aside>
   `
