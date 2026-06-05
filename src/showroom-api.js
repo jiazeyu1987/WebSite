@@ -436,6 +436,16 @@ const mapProductAttachment = (attachment, label) => {
   }
 }
 
+const mapOptionalProductAttachments = (attachments, label) => {
+  if (attachments == null) {
+    return []
+  }
+
+  return requireArray(attachments, label).map((attachment, attachmentIndex) =>
+    mapProductAttachment(attachment, `${label}[${attachmentIndex}]`)
+  )
+}
+
 const mapReleaseDocumentEntry = (documentEntry, label) => {
   const documentObject = requireObject(documentEntry, label)
   const kind = requireString(documentObject.kind, `${label}.kind`)
@@ -486,9 +496,7 @@ const mapShowroomProduct = (product, label) => {
     bilingualPublicFields: requireArray(productObject.bilingualPublicFields, `${label}.bilingualPublicFields`).map(
       (field, fieldIndex) => mapProductBilingualPublicField(field, `${label}.bilingualPublicFields[${fieldIndex}]`)
     ),
-    attachments: requireArray(productObject.attachments, `${label}.attachments`).map((attachment, attachmentIndex) =>
-      mapProductAttachment(attachment, `${label}.attachments[${attachmentIndex}]`)
-    )
+    attachments: mapOptionalProductAttachments(productObject.attachments, `${label}.attachments`)
   }
 }
 
@@ -630,9 +638,7 @@ const mapProductDetailDocument = (payload) => {
     bilingualPublicFields: requireArray(document.bilingualPublicFields, "bilingualPublicFields").map((field, index) =>
       mapProductBilingualPublicField(field, `bilingualPublicFields[${index}]`)
     ),
-    attachments: requireArray(document.attachments, "attachments").map((attachment, index) =>
-      mapProductAttachment(attachment, `attachments[${index}]`)
-    )
+    attachments: mapOptionalProductAttachments(document.attachments, "attachments")
   }
 }
 
@@ -705,10 +711,7 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
         ).map((field, fieldIndex) =>
           mapProductBilingualPublicField(field, `${product.detailDocumentId}.bilingualPublicFields[${fieldIndex}]`)
         ),
-        attachments: requireArray(detail.attachments, `${product.detailDocumentId}.attachments`).map(
-          (attachment, attachmentIndex) =>
-            mapProductAttachment(attachment, `${product.detailDocumentId}.attachments[${attachmentIndex}]`)
-        )
+        attachments: mapOptionalProductAttachments(detail.attachments, `${product.detailDocumentId}.attachments`)
       })
     }
 

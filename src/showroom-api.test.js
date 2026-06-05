@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 import {
   createShowroomScopeKey,
   createDocumentIntegrityPayload,
+  createManifestIntegrityPayload,
+  createSha256Hex,
   fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
   mapReleaseDocumentPayload,
@@ -344,11 +346,13 @@ describe("mapShowroomWebsiteConfig", () => {
     )
   })
 
-  it("fails fast when product attachments are missing from the aggregate payload", () => {
+  it("maps missing product attachments from the aggregate payload to an empty list", () => {
     const payload = createWebsiteConfigPayload()
     delete payload.showrooms[0].products[0].attachments
 
-    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("showrooms[0].products[0].attachments is required.")
+    const mapped = mapShowroomWebsiteConfig(payload)
+
+    expect(mapped.showrooms[0].products[0].attachments).toEqual([])
   })
 
   it("fails fast when showroom bilingual audio is missing from the aggregate payload", () => {
@@ -746,6 +750,40 @@ describe("createShowroomReleaseRuntime", () => {
       expect.arrayContaining(["image", "audio", "video", "text"])
     )
     expect(createDocumentIntegrityPayload(mutated)).not.toBe(createDocumentIntegrityPayload(detailDocument))
+  })
+
+  it("installs a release when a product detail document omits attachments", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "LEGACY" })
+    })
+    const detailDocument = fixture.documents.get("product-detail-240")
+    delete detailDocument.attachments
+    detailDocument.contentHash = await createSha256Hex(createDocumentIntegrityPayload(detailDocument))
+    fixture.manifest.documents = fixture.manifest.documents.map((entry) =>
+      entry.documentId === detailDocument.documentId
+        ? {
+            ...entry,
+            contentHash: detailDocument.contentHash,
+            bytes: new TextEncoder().encode(JSON.stringify(detailDocument)).byteLength
+          }
+        : entry
+    )
+    fixture.manifest.manifestHash = await createSha256Hex(createManifestIntegrityPayload(fixture.manifest))
+    fixture.probe.manifestHash = fixture.manifest.manifestHash
+
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage: createTestStorage()
+    })
+    let activeConfig = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      }
+    })
+
+    expect(activeConfig.showrooms[0].products[0].attachments).toEqual([])
   })
 
   it("installs a release when a product Chinese name is explicitly empty", async () => {
