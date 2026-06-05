@@ -608,6 +608,19 @@ const createCompanyDetailMarkup = (company, state) => {
   const visibleFields = resolveCompanyDetailFields(company, state.language)
   const companyIntroductionSections = formatCompanyIntroductionSections(visibleFields)
   const playbackLabel = state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel
+  const companyDetailPlaybackButtonMarkup = createRuntimePlaybackButtonMarkup({
+    isPlaying: state.playbackStatus === "playing",
+    label: playbackLabel,
+    className: "kiosk-company-detail__panel-play",
+    size: "panel",
+    buttonAttributes: {
+      "data-speech-toggle": true,
+      "data-company-detail-playback-button": true
+    },
+    iconAttributes: {
+      "data-company-detail-playback-icon": true
+    }
+  })
   const playbackFailureMarkup =
     state.playbackStatus === "failed"
       ? `<p class="kiosk-detail__state kiosk-company-detail__playback-hint" data-speaking-state>${state.playbackMessage}</p>`
@@ -652,32 +665,14 @@ const createCompanyDetailMarkup = (company, state) => {
               <img class="kiosk-detail__hero-image kiosk-company-detail__image" src="${company.homeImage}" alt="${companyName}" />
             </div>
           </article>
-          <section class="kiosk-detail__description kiosk-company-detail__play-dock" data-company-detail-play-dock>
-            <div class="kiosk-company-detail__play-dock-copy" data-company-detail-play-dock-copy hidden>
-              <p class="kiosk-detail__eyebrow">${copy.companyDetailEyebrow}</p>
-              <h2 class="kiosk-company-detail__title kiosk-detail__title">${companyName}</h2>
-            </div>
-            ${createRuntimePlaybackButtonMarkup({
-              isPlaying: state.playbackStatus === "playing",
-              label: playbackLabel,
-              className: "kiosk-company-detail__hero-play",
-              size: "hero",
-              buttonAttributes: {
-                "data-speech-toggle": true,
-                "data-company-detail-playback-button": true
-              },
-              iconAttributes: {
-                "data-company-detail-playback-icon": true
-              }
-            })}
-          </section>
         </div>
         <div class="kiosk-company-detail__reference-column kiosk-company-detail__reference-column--right">
           ${
             companyIntroductionSections.length > 0
               ? `
                 <section class="kiosk-detail__description kiosk-company-detail__cards-panel" data-company-detail-cards-panel="right">
-                  <div class="kiosk-detail__description-header">
+                  <div class="kiosk-detail__description-header kiosk-company-detail__panel-header">
+                    ${companyDetailPlaybackButtonMarkup}
                     <h3 class="kiosk-detail__description-title">${copy.companyDetailCardsTitle}</h3>
                   </div>
                   <div class="kiosk-company-detail__introduction-scroll" data-company-detail-introduction-panel>
@@ -693,7 +688,10 @@ const createCompanyDetailMarkup = (company, state) => {
                   data-company-detail-cards-panel="right"
                   data-company-detail-empty
                 >
-                  <h3>${copy.companyDetailEmptyTitle}</h3>
+                  <div class="kiosk-detail__description-header kiosk-company-detail__panel-header">
+                    ${companyDetailPlaybackButtonMarkup}
+                    <h3>${copy.companyDetailEmptyTitle}</h3>
+                  </div>
                   <p>${copy.companyDetailEmptyBody}</p>
                 </section>
               `

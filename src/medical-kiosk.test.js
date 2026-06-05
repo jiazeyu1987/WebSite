@@ -526,14 +526,15 @@ describe("createMedicalKioskApp", () => {
     root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
+    const cardsPanel = root.querySelector('[data-company-detail-cards-panel="right"]')
+
     expect(root.querySelector("[data-company-detail-panel]")).not.toBeNull()
     expect(root.querySelector("[data-company-detail-media-card]")).not.toBeNull()
     expect(root.querySelector("[data-company-detail-reference-layout]")).not.toBeNull()
-    expect(root.querySelector("[data-company-detail-play-dock]")).not.toBeNull()
-    expect(root.querySelector("[data-company-detail-play-dock-copy]")?.hasAttribute("hidden")).toBe(true)
+    expect(root.querySelector("[data-company-detail-play-dock]")).toBeNull()
     expect(root.querySelector("[data-company-detail-introduction-panel]")).not.toBeNull()
     expect(root.querySelector("[data-company-detail-title]")?.textContent).toContain("Yingtai Medical")
-    expect(root.querySelector('[data-company-detail-cards-panel="right"]')).not.toBeNull()
+    expect(cardsPanel).not.toBeNull()
     expect(root.textContent).toContain("Development History")
     expect(root.textContent).toContain("Yingtai growth history")
     expect(root.querySelector("[data-company-detail-field]")).toBeNull()
@@ -542,6 +543,7 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-company-detail-playback-button]")?.getAttribute("aria-label")).toBe("Play narration")
     expect(root.querySelector("[data-company-detail-playback-button]")?.getAttribute("title")).toBe("Play narration")
     expect(root.querySelector("[data-company-detail-playback-button]")?.classList.contains("runtime-playback-button")).toBe(true)
+    expect(cardsPanel?.contains(root.querySelector("[data-company-detail-playback-button]"))).toBe(true)
     expect(root.querySelector("[data-company-detail-playback-label]")).toBeNull()
     expect(root.querySelector("[data-company-detail-playback-button]")?.textContent?.trim()).toBe("")
     expect(root.querySelector("[data-company-detail-playback-button]")?.querySelector("[data-playback-icon]")).not.toBeNull()
@@ -571,6 +573,30 @@ describe("createMedicalKioskApp", () => {
 
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("aria-label")).toBe("Unmute audio")
     expect(root.querySelector("[data-speech-mute-toggle]")?.getAttribute("data-audio-state")).toBe("muted")
+  })
+
+  it("places the company detail play button at the top-left of the introduction panel with green styling", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const cardsPanel = root.querySelector('[data-company-detail-cards-panel="right"]')
+    const playbackButton = root.querySelector("[data-company-detail-playback-button]")
+    const introductionPanel = root.querySelector("[data-company-detail-introduction-panel]")
+    const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
+
+    expect(root.querySelector("[data-company-detail-play-dock]")).toBeNull()
+    expect(playbackButton).not.toBeNull()
+    expect(cardsPanel?.contains(playbackButton)).toBe(true)
+    expect(playbackButton?.compareDocumentPosition(introductionPanel) & followingPosition).toBe(followingPosition)
+    expect(playbackButton?.classList.contains("kiosk-company-detail__panel-play")).toBe(true)
+    expect(playbackButton?.getAttribute("aria-label")).toBe("\u64ad\u653e\u8bb2\u89e3")
+    expect(playbackButton?.querySelector("[data-company-detail-playback-icon]")?.getAttribute("data-icon-state")).toBe("play")
+    expect(window.getComputedStyle(playbackButton).backgroundColor).toBe("rgb(31, 111, 74)")
   })
 
   it("company detail settings opens a slider panel from the detail header", async () => {
@@ -1406,12 +1432,17 @@ describe("createMedicalKioskApp", () => {
 
     const introduction = root.querySelector("[data-company-detail-introduction]")
     const sections = Array.from(root.querySelectorAll("[data-company-detail-introduction-section]"))
-    const playDock = root.querySelector("[data-company-detail-play-dock]")
+    const cardsPanel = root.querySelector('[data-company-detail-cards-panel="right"]')
+    const playbackButton = root.querySelector("[data-company-detail-playback-button]")
     const mediaCard = root.querySelector("[data-company-detail-media-card]")
     const rightIntroPanel = root.querySelector("[data-company-detail-introduction-panel]")
 
     expect(root.querySelector("[data-company-detail-field]")).toBeNull()
     expect(root.querySelector(".kiosk-detail__description-title")?.textContent).toBe("Company Profile")
+    expect(root.querySelector("[data-company-detail-play-dock]")).toBeNull()
+    expect(cardsPanel).not.toBeNull()
+    expect(playbackButton).not.toBeNull()
+    expect(cardsPanel?.contains(playbackButton)).toBe(true)
     expect(introduction).not.toBeNull()
     expect(sections).toHaveLength(4)
     expect(sections.map((section) => section.querySelector("[data-company-detail-introduction-section-title]")?.textContent?.trim())).toEqual([
@@ -1426,8 +1457,8 @@ describe("createMedicalKioskApp", () => {
     expect(root.textContent).not.toContain("Honors and Awards")
     expect(root.textContent).not.toContain("Core Manufacturing Capability")
     expect(root.querySelector("[data-company-detail-transcript]")).toBeNull()
-    expect(mediaCard?.compareDocumentPosition(playDock ?? null) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(playDock?.compareDocumentPosition(rightIntroPanel ?? null) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(mediaCard?.compareDocumentPosition(cardsPanel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(playbackButton?.compareDocumentPosition(rightIntroPanel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("preserves the company introduction scroll position when playback rerenders the company screen", async () => {

@@ -831,7 +831,7 @@ test("company detail dual-column bottom gap keeps the screen panel and voice pan
   expect(layout.imageHeight).toBeGreaterThanOrEqual(layout.wrapHeight - 8)
 })
 
-test("company detail keeps the playback dock filled and the company introduction scrolling inside the fixed panel", async ({ page }) => {
+test("company detail keeps the top-left playback button and the company introduction scrolling inside the fixed panel", async ({ page }) => {
   await page.addInitScript(() => {
     class MockAudio {
       constructor(src = "") {
@@ -907,29 +907,45 @@ test("company detail keeps the playback dock filled and the company introduction
     const screenPanel = document.querySelector("[data-company-detail-panel]")
     const playDock = document.querySelector("[data-company-detail-play-dock]")
     const playButton = document.querySelector("[data-company-detail-playback-button]")
+    const rightPanel = document.querySelector('[data-company-detail-cards-panel="right"]')
     const introPanel = document.querySelector("[data-company-detail-introduction-panel]")
     const introBody = document.querySelector("[data-company-detail-introduction-section-body]")
     const screenStyle = screenPanel ? window.getComputedStyle(screenPanel) : null
     const introPanelStyle = introPanel ? window.getComputedStyle(introPanel) : null
     const introBodyStyle = introBody ? window.getComputedStyle(introBody) : null
+    const playButtonRect = playButton?.getBoundingClientRect()
+    const rightPanelRect = rightPanel?.getBoundingClientRect()
+    const introPanelRect = introPanel?.getBoundingClientRect()
 
     return {
-      playDockWidth: playDock?.getBoundingClientRect().width ?? 0,
-      playDockHeight: playDock?.getBoundingClientRect().height ?? 0,
-      playButtonWidth: playButton?.getBoundingClientRect().width ?? 0,
-      playButtonHeight: playButton?.getBoundingClientRect().height ?? 0,
+      playDockExists: Boolean(playDock),
+      rightPanelContainsPlay: Boolean(rightPanel && playButton && rightPanel.contains(playButton)),
+      playButtonWidth: playButtonRect?.width ?? 0,
+      playButtonHeight: playButtonRect?.height ?? 0,
+      playButtonLeft: playButtonRect?.left ?? 0,
+      playButtonRight: playButtonRect?.right ?? 0,
+      playButtonTop: playButtonRect?.top ?? 0,
+      introPanelTop: introPanelRect?.top ?? 0,
+      rightPanelLeft: rightPanelRect?.left ?? 0,
       screenOverflowY: screenStyle?.overflowY ?? "",
       introOverflowY: introPanelStyle?.overflowY ?? "",
       introTouchAction: introPanelStyle?.touchAction ?? "",
       introOverscrollBehaviorY: introPanelStyle?.overscrollBehaviorY ?? "",
       introLineHeight: introBodyStyle?.lineHeight ?? "",
       introClientHeight: introPanel?.clientHeight ?? 0,
-      introScrollHeight: introPanel?.scrollHeight ?? 0
+      introScrollHeight: introPanel?.scrollHeight ?? 0,
+      backgroundColor: playButton ? getComputedStyle(playButton).backgroundColor : ""
     }
   })
 
-  expect(layout.playButtonWidth / layout.playDockWidth).toBeGreaterThan(0.94)
-  expect(layout.playButtonHeight / layout.playDockHeight).toBeGreaterThan(0.8)
+  expect(layout.playDockExists).toBe(false)
+  expect(layout.rightPanelContainsPlay).toBe(true)
+  expect(layout.playButtonLeft).toBeGreaterThanOrEqual(layout.rightPanelLeft)
+  expect(layout.playButtonTop).toBeLessThan(layout.introPanelTop)
+  expect(layout.playButtonWidth).toBeGreaterThanOrEqual(74)
+  expect(layout.playButtonWidth).toBeLessThanOrEqual(128)
+  expect(layout.playButtonHeight).toBeGreaterThanOrEqual(54)
+  expect(layout.backgroundColor).toBe("rgb(31, 111, 74)")
   expect(layout.screenOverflowY).toBe("hidden")
   expect(layout.introOverflowY).toBe("auto")
   expect(layout.introTouchAction).toBe("pan-y")
@@ -956,7 +972,7 @@ test("company detail keeps the playback dock filled and the company introduction
   expect(Math.abs(afterPlaybackScrollTop - beforePlaybackScrollTop)).toBeLessThanOrEqual(8)
 })
 
-test("reference polish keeps company detail as left image plus playback and right-side introduction (icon-only playback)", async ({ page }) => {
+test("reference polish keeps company detail as left image and right-side introduction with top-left playback", async ({ page }) => {
   await page.addInitScript(() => {
     class MockAudio {
       constructor(src = "") {
@@ -985,9 +1001,9 @@ test("reference polish keeps company detail as left image plus playback and righ
   await page.locator("[data-home-company-entry-card]").click()
 
   await expect(page.locator("[data-company-detail-media-card]")).toBeVisible()
-  await expect(page.locator("[data-company-detail-play-dock]")).toBeVisible()
-  await expect(page.locator("[data-company-detail-play-dock-copy]")).toBeHidden()
+  await expect(page.locator("[data-company-detail-play-dock]")).toHaveCount(0)
   await expect(page.locator('[data-company-detail-cards-panel="right"]')).toBeVisible()
+  await expect(page.locator('[data-company-detail-cards-panel="right"] [data-company-detail-playback-button]')).toHaveCount(1)
   await expect(page.locator("[data-company-detail-field]")).toHaveCount(0)
   await expect(page.locator('[data-company-detail-cards-panel="right"] .kiosk-detail__description-title')).toContainText("Company Profile")
   await expect(page.locator("[data-company-detail-introduction-section]")).toHaveCount(4)
@@ -1017,26 +1033,29 @@ test("reference polish keeps company detail as left image plus playback and righ
 
   const layout = await page.evaluate(() => {
     const media = document.querySelector("[data-company-detail-media-card]")
-    const playDock = document.querySelector("[data-company-detail-play-dock]")
     const rightPanel = document.querySelector('[data-company-detail-cards-panel="right"]')
     const intro = document.querySelector("[data-company-detail-introduction]")
+    const introPanel = document.querySelector("[data-company-detail-introduction-panel]")
     const playButton = document.querySelector("[data-company-detail-playback-button]")
+    const followingPosition = Node.DOCUMENT_POSITION_FOLLOWING
     return {
-      mediaBottom: media?.getBoundingClientRect().bottom ?? 0,
       mediaRight: media?.getBoundingClientRect().right ?? 0,
-      playDockTop: playDock?.getBoundingClientRect().top ?? 0,
-      playDockLeft: playDock?.getBoundingClientRect().left ?? 0,
       rightPanelLeft: rightPanel?.getBoundingClientRect().left ?? 0,
+      rightPanelContainsPlay: Boolean(rightPanel && playButton && rightPanel.contains(playButton)),
+      playBeforeIntroPanel: Boolean(playButton && introPanel && playButton.compareDocumentPosition(introPanel) & followingPosition),
       introWidth: intro?.getBoundingClientRect().width ?? 0,
       playWidth: playButton?.getBoundingClientRect().width ?? 0,
-      playHeight: playButton?.getBoundingClientRect().height ?? 0
+      playHeight: playButton?.getBoundingClientRect().height ?? 0,
+      playBackgroundColor: playButton ? getComputedStyle(playButton).backgroundColor : ""
     }
   })
 
-  expect(layout.playDockTop).toBeGreaterThan(layout.mediaBottom)
-  expect(layout.playDockLeft).toBeLessThan(layout.rightPanelLeft)
   expect(layout.rightPanelLeft).toBeGreaterThan(layout.mediaRight)
+  expect(layout.rightPanelContainsPlay).toBe(true)
+  expect(layout.playBeforeIntroPanel).toBe(true)
   expect(layout.introWidth).toBeGreaterThan(240)
-  expect(layout.playWidth).toBeGreaterThan(180)
-  expect(layout.playHeight).toBeGreaterThan(88)
+  expect(layout.playWidth).toBeGreaterThanOrEqual(74)
+  expect(layout.playWidth).toBeLessThanOrEqual(128)
+  expect(layout.playHeight).toBeGreaterThanOrEqual(54)
+  expect(layout.playBackgroundColor).toBe("rgb(31, 111, 74)")
 })

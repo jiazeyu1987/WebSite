@@ -614,7 +614,7 @@ body::before {
 }
 
 .kiosk-company-detail__reference-column--left {
-  grid-template-rows: minmax(0, 1fr) minmax(168px, 0.42fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .kiosk-company-detail__reference-column--right {
@@ -636,6 +636,36 @@ body::before {
 
 .kiosk-company-detail__cards-panel .kiosk-detail__description-title {
   font-size: var(--kiosk-company-detail-card-title-font-size, 18px);
+}
+
+.kiosk-company-detail__panel-header {
+  justify-content: flex-start;
+  gap: 14px;
+}
+
+.kiosk-company-detail__panel-play {
+  flex: 0 0 auto;
+  width: clamp(74px, 7.4vw, 104px);
+  min-height: 54px;
+  padding: 10px 14px;
+  background: #1f6f4a;
+}
+
+.kiosk-company-detail__panel-play:hover {
+  background: #1f6f4a;
+}
+
+.kiosk-company-detail__panel-play:active {
+  background: #185c3d;
+}
+
+.kiosk-company-detail__panel-play:focus-visible {
+  outline-color: rgba(31, 111, 74, 0.28);
+}
+
+.kiosk-company-detail__panel-play .runtime-playback-button__icon-wrap {
+  width: 34px;
+  height: 34px;
 }
 
 .kiosk-company-detail__play-dock {
@@ -1558,7 +1588,7 @@ body::before {
   }
 
   .kiosk-company-detail__reference-column--left {
-    grid-template-rows: minmax(0, 1fr) minmax(142px, 0.38fr);
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .kiosk-company-detail__image-wrap,
