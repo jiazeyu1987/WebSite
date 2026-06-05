@@ -352,6 +352,18 @@ const requirePresentString = (value, label) => {
   return value.trim()
 }
 
+const readOptionalString = (value, label) => {
+  if (value == null) {
+    return ""
+  }
+
+  if (typeof value !== "string") {
+    throw new Error(`${label} must be a string.`)
+  }
+
+  return value.trim()
+}
+
 const requirePositiveId = (value, label) => {
   if ((typeof value !== "number" || !Number.isFinite(value) || value <= 0) && (typeof value !== "string" || value.trim() === "")) {
     throw new Error(`${label} is required.`)
@@ -416,6 +428,14 @@ const mapReleaseAssetRef = (asset, label) => {
     mimeType: requireString(assetObject.mimeType, `${label}.mimeType`),
     bytes: requireInteger(assetObject.bytes, `${label}.bytes`)
   }
+}
+
+const mapOptionalReleaseAssetRef = (asset, label) => {
+  if (asset == null) {
+    return null
+  }
+
+  return mapReleaseAssetRef(asset, label)
 }
 
 const PRODUCT_ATTACHMENT_ASSET_TYPES = new Set(["image", "video", "text"])
@@ -514,8 +534,8 @@ const mapShowroomList = (showrooms, label) =>
       description: requirePresentString(showroomObject.description, `${showroomLabel}.description`),
       descriptionEn: requirePresentString(showroomObject.descriptionEn, `${showroomLabel}.descriptionEn`),
       previewImageUrl: requireString(showroomObject.previewImageUrl, `${showroomLabel}.previewImageUrl`),
-      audioZh: requireString(showroomObject.audioZhUrl, `${showroomLabel}.audioZhUrl`),
-      audioEn: requireString(showroomObject.audioEnUrl, `${showroomLabel}.audioEnUrl`),
+      audioZh: readOptionalString(showroomObject.audioZhUrl, `${showroomLabel}.audioZhUrl`),
+      audioEn: readOptionalString(showroomObject.audioEnUrl, `${showroomLabel}.audioEnUrl`),
       products: products.map((product, productIndex) => mapShowroomProduct(product, `${showroomLabel}.products[${productIndex}]`))
     }
   })
@@ -601,8 +621,8 @@ const mapWebsiteIndexDocument = (payload) => {
         description: requirePresentString(showroomObject.description, `${showroomLabel}.description`),
         descriptionEn: requirePresentString(showroomObject.descriptionEn, `${showroomLabel}.descriptionEn`),
         previewImage: mapReleaseAssetRef(showroomObject.previewImage, `${showroomLabel}.previewImage`),
-        audioZh: mapReleaseAssetRef(showroomObject.audioZh, `${showroomLabel}.audioZh`),
-        audioEn: mapReleaseAssetRef(showroomObject.audioEn, `${showroomLabel}.audioEn`),
+        audioZh: mapOptionalReleaseAssetRef(showroomObject.audioZh, `${showroomLabel}.audioZh`),
+        audioEn: mapOptionalReleaseAssetRef(showroomObject.audioEn, `${showroomLabel}.audioEn`),
         products: requireArray(showroomObject.products, `${showroomLabel}.products`).map((product, productIndex) => {
           const productLabel = `${showroomLabel}.products[${productIndex}]`
           const productObject = requireObject(product, productLabel)
@@ -657,10 +677,14 @@ export const mapReleaseDocumentPayload = (payload) => {
   throw new Error(`kind ${kind} is not supported.`)
 }
 
-const resolveAssetUrl = async (asset, assetUrlResolver) => {
-  const resolved = await assetUrlResolver(asset)
-  return requireString(resolved, `asset url for ${asset.assetId}`)
+const resolveAssetUrl = async (asset, assetUrlResolver, label) => {
+  const assetRef = mapReleaseAssetRef(asset, label)
+  const resolved = await assetUrlResolver(assetRef)
+  return requireString(resolved, `asset url for ${assetRef.assetId}`)
 }
+
+const resolveOptionalAssetUrl = async (asset, assetUrlResolver, label) =>
+  asset == null ? "" : resolveAssetUrl(asset, assetUrlResolver, label)
 
 export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
   websiteIndex,
@@ -675,11 +699,11 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
     id: websiteIndex.company.companyId,
     name: websiteIndex.company.name,
     nameEn: websiteIndex.company.nameEn,
-    homeImage: await resolveAssetUrl(websiteIndex.company.homeImage, assetUrlResolver),
+    homeImage: await resolveAssetUrl(websiteIndex.company.homeImage, assetUrlResolver, "company.homeImage"),
     subtitleZh: websiteIndex.company.subtitleZh,
     subtitleEn: websiteIndex.company.subtitleEn,
-    audioZh: await resolveAssetUrl(websiteIndex.company.audioZh, assetUrlResolver),
-    audioEn: await resolveAssetUrl(websiteIndex.company.audioEn, assetUrlResolver),
+    audioZh: await resolveAssetUrl(websiteIndex.company.audioZh, assetUrlResolver, "company.audioZh"),
+    audioEn: await resolveAssetUrl(websiteIndex.company.audioEn, assetUrlResolver, "company.audioEn"),
     bilingualPublicFields: websiteIndex.company.bilingualPublicFields
   }
 
@@ -700,11 +724,11 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
         nameCn: product.nameCn,
         nameEn: product.nameEn,
         incompleteFlag: product.incompleteFlag,
-        previewImageUrl: await resolveAssetUrl(product.previewImage, assetUrlResolver),
+        previewImageUrl: await resolveAssetUrl(product.previewImage, assetUrlResolver, `${product.detailDocumentId}.previewImage`),
         subtitleZh: detail.subtitleZh,
         subtitleEn: detail.subtitleEn,
-        audioZh: await resolveAssetUrl(detail.audioZh, assetUrlResolver),
-        audioEn: await resolveAssetUrl(detail.audioEn, assetUrlResolver),
+        audioZh: await resolveAssetUrl(detail.audioZh, assetUrlResolver, `${product.detailDocumentId}.audioZh`),
+        audioEn: await resolveAssetUrl(detail.audioEn, assetUrlResolver, `${product.detailDocumentId}.audioEn`),
         bilingualPublicFields: requireArray(
           detail.bilingualPublicFields,
           `${product.detailDocumentId}.bilingualPublicFields`
@@ -722,9 +746,9 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
       nameEn: showroom.nameEn,
       description: showroom.description,
       descriptionEn: showroom.descriptionEn,
-      previewImageUrl: await resolveAssetUrl(showroom.previewImage, assetUrlResolver),
-      audioZh: await resolveAssetUrl(showroom.audioZh, assetUrlResolver),
-      audioEn: await resolveAssetUrl(showroom.audioEn, assetUrlResolver),
+      previewImageUrl: await resolveAssetUrl(showroom.previewImage, assetUrlResolver, `${showroom.hallCode}.previewImage`),
+      audioZh: await resolveOptionalAssetUrl(showroom.audioZh, assetUrlResolver, `${showroom.hallCode}.audioZh`),
+      audioEn: await resolveOptionalAssetUrl(showroom.audioEn, assetUrlResolver, `${showroom.hallCode}.audioEn`),
       products: mappedProducts
     })
   }

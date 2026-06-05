@@ -355,11 +355,15 @@ describe("mapShowroomWebsiteConfig", () => {
     expect(mapped.showrooms[0].products[0].attachments).toEqual([])
   })
 
-  it("fails fast when showroom bilingual audio is missing from the aggregate payload", () => {
+  it("maps missing showroom bilingual audio from the aggregate payload to empty strings", () => {
     const payload = createWebsiteConfigPayload()
     delete payload.showrooms[0].audioZhUrl
+    delete payload.showrooms[0].audioEnUrl
 
-    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("showrooms[0].audioZhUrl is required.")
+    const mapped = mapShowroomWebsiteConfig(payload)
+
+    expect(mapped.showrooms[0].audioZh).toBe("")
+    expect(mapped.showrooms[0].audioEn).toBe("")
   })
 })
 
@@ -786,6 +790,42 @@ describe("createShowroomReleaseRuntime", () => {
     expect(activeConfig.showrooms[0].products[0].attachments).toEqual([])
   })
 
+  it("installs a release when the website index omits showroom audio assets", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "NO-HALL-AUDIO" })
+    })
+    const websiteIndex = fixture.documents.get("website-index")
+    delete websiteIndex.showrooms[0].audioZh
+    delete websiteIndex.showrooms[0].audioEn
+    websiteIndex.contentHash = await createSha256Hex(createDocumentIntegrityPayload(websiteIndex))
+    fixture.manifest.documents = fixture.manifest.documents.map((entry) =>
+      entry.documentId === websiteIndex.documentId
+        ? {
+            ...entry,
+            contentHash: websiteIndex.contentHash,
+            bytes: new TextEncoder().encode(JSON.stringify(websiteIndex)).byteLength
+          }
+        : entry
+    )
+    fixture.manifest.manifestHash = await createSha256Hex(createManifestIntegrityPayload(fixture.manifest))
+    fixture.probe.manifestHash = fixture.manifest.manifestHash
+
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage: createTestStorage()
+    })
+    let activeConfig = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      }
+    })
+
+    expect(activeConfig.showrooms[0].audioZh).toBe("")
+    expect(activeConfig.showrooms[0].audioEn).toBe("")
+  })
+
   it("installs a release when a product Chinese name is explicitly empty", async () => {
     const websiteConfig = createWebsiteConfigPayload({ releaseLabel: "EMPTY-CN" })
     websiteConfig.showrooms[0].products[0].nameCn = ""
@@ -1000,6 +1040,37 @@ describe("createShowroomReleaseRuntime", () => {
       valueZh: "瑛泰医疗",
       valueEn: "Yingtai Medical"
     })
+  })
+
+  it("boots an installed release when the cached website index omits showroom audio assets", async () => {
+    const storage = createTestStorage()
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "CACHED-NO-HALL-AUDIO" })
+    })
+
+    await createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    }).start()
+    const cachedWebsiteIndex = structuredClone(fixture.documents.get("website-index"))
+    delete cachedWebsiteIndex.showrooms[0].audioZh
+    delete cachedWebsiteIndex.showrooms[0].audioEn
+    await storage.putDocument(fixture.probe.releaseId, cachedWebsiteIndex)
+
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    })
+    let bootConfig = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        bootConfig = payload.config
+      }
+    })
+
+    expect(bootConfig.showrooms[0].audioZh).toBe("")
+    expect(bootConfig.showrooms[0].audioEn).toBe("")
   })
 
   it("fails fast on the first install when the configured local quota cannot fit the full release", async () => {
