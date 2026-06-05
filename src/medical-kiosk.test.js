@@ -964,7 +964,7 @@ describe("createMedicalKioskApp", () => {
     expect(voiceSlot?.querySelector("[data-speech-toggle]")).not.toBeNull()
   })
 
-  it("places the product back button in the title strip instead of the detail body", async () => {
+  it("hides the title-strip next button on product detail while keeping back navigation", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -977,12 +977,14 @@ describe("createMedicalKioskApp", () => {
 
     const titleStrip = root.querySelector("[data-swipe-header]")
     const titleStripBack = titleStrip?.querySelector("[data-back-to-gallery]")
+    const titleStripNext = titleStrip?.querySelector('[data-shift-category="1"]')
     const detailBodyBack = root.querySelector("[data-product-detail-id] > .kiosk-detail__header [data-back-to-gallery]")
     const previousHallButton = titleStrip?.querySelector('[data-shift-category="-1"]')
 
     expect(titleStripBack).not.toBeNull()
     expect(titleStripBack?.classList.contains("kiosk-title-strip__nav")).toBe(true)
     expect(titleStripBack?.classList.contains("kiosk-title-strip__nav--left")).toBe(true)
+    expect(titleStripNext).toBeNull()
     expect(titleStripBack?.getAttribute("aria-label")).toBe("返回展厅")
     expect(detailBodyBack).toBeNull()
     expect(previousHallButton).toBeNull()

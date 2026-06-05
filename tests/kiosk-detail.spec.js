@@ -156,6 +156,7 @@ test("opens a kiosk product detail page in English, keeps one voice-header toggl
 
   await expect(page.locator("[data-product-detail-id]")).toBeVisible()
   await expect(page.locator("[data-back-to-gallery]")).toContainText("Back to hall")
+  await expect(page.locator("[data-swipe-header] [data-shift-category=\"1\"]")).toHaveCount(0)
   await expect(page.locator("[data-product-description-title]")).toContainText("Product Details")
   await expect(page.locator("[data-product-detail-id] [data-speaking-state]")).toHaveCount(0)
   await expect(page.locator("[data-product-detail-id]")).not.toContainText("Press to play narration")

@@ -992,14 +992,20 @@ const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, 
     <div class="kiosk-title-strip__center">
       <p class="kiosk-title-strip__title" data-active-category-title>${createActiveCategoryTitleMarkup(activeCategoryTitle, activeIconSrc)}</p>
     </div>
-    <button
-      class="kiosk-title-strip__nav kiosk-title-strip__nav--right"
-      type="button"
-      data-shift-category="1"
-      aria-label="${copy.nextHallAria}"
-    >
-      ${createButtonControlIconMarkup("next-showroom", { className: "kiosk-title-strip__nav-icon" })}
-    </button>
+    ${
+      isProductDetail
+        ? ""
+        : `
+          <button
+            class="kiosk-title-strip__nav kiosk-title-strip__nav--right"
+            type="button"
+            data-shift-category="1"
+            aria-label="${copy.nextHallAria}"
+          >
+            ${createButtonControlIconMarkup("next-showroom", { className: "kiosk-title-strip__nav-icon" })}
+          </button>
+        `
+    }
   </div>
 `
 
