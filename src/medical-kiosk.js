@@ -397,6 +397,15 @@ const resolveHallSlotByCategoryKey = (config, categoryKey) => {
   return hallIndex + 1
 }
 
+const findHallSlotByCategoryKey = (config, categoryKey) => {
+  if (categoryKey === "home") {
+    return 0
+  }
+
+  const hallIndex = config.showrooms.findIndex((hall) => getActiveCategoryId(hall) === categoryKey)
+  return hallIndex === -1 ? -1 : hallIndex + 1
+}
+
 const splitParagraphs = (text) => {
   if (typeof text !== "string") {
     return []
@@ -1114,9 +1123,43 @@ export const createMedicalKioskApp = (root, options = {}) => {
   }
 
   const activateLoadedConfig = (config) => {
+    const shouldPreserveCurrentScreen = state.loadState === "ready" && Boolean(state.config)
+    const previousScreen = state.screen
+    const previousSelectedProductId = state.selectedProductId
+    const previousCategoryKey = shouldPreserveCurrentScreen ? getCurrentBrowseCategoryKey() : readPersistedHallKey(storage)
+    const nextActiveHallSlot = shouldPreserveCurrentScreen
+      ? findHallSlotByCategoryKey(config, previousCategoryKey)
+      : resolveHallSlotByCategoryKey(config, previousCategoryKey)
+
+    if (nextActiveHallSlot === -1) {
+      throw new Error(
+        `KIOSK_ACTIVE_HALL_NOT_FOUND: active hall '${previousCategoryKey}' is not present in refreshed showroom config.`
+      )
+    }
+
     state.config = config
-    state.activeHallSlot = resolveHallSlotByCategoryKey(config, readPersistedHallKey(storage))
-    state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
+    state.activeHallSlot = nextActiveHallSlot
+
+    if (shouldPreserveCurrentScreen && previousScreen === "product") {
+      const hall = getActiveHall()
+      const productExists = hall?.products.some((item) => item.id === previousSelectedProductId) ?? false
+
+      if (!productExists) {
+        throw new Error(
+          `KIOSK_ACTIVE_PRODUCT_NOT_FOUND: active product '${previousSelectedProductId}' is not present in refreshed showroom config.`
+        )
+      }
+
+      state.screen = "product"
+      state.selectedProductId = previousSelectedProductId
+    } else if (shouldPreserveCurrentScreen && previousScreen === "company") {
+      state.screen = "company"
+      state.selectedProductId = null
+    } else {
+      state.screen = state.activeHallSlot === 0 ? "home" : "gallery"
+      state.selectedProductId = null
+    }
+
     persistBrowseLocation()
   }
 

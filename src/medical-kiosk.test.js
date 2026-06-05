@@ -1212,6 +1212,37 @@ describe("createMedicalKioskApp", () => {
     expect(root.textContent).not.toContain("当前运行 release 20260523T101500Z-a1b2")
   })
 
+  it("keeps the active product detail open when release runtime refreshes the active config", async () => {
+    let runtimeCallbacks
+    const runtime = {
+      start: vi.fn(async (callbacks) => {
+        runtimeCallbacks = callbacks
+        callbacks.onActiveConfig({
+          config: createMappedWebsiteConfig(),
+          activeReleaseId: "20260523T101500Z-a1b2"
+        })
+      })
+    }
+    const root = mountApp({ releaseRuntime: runtime })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-product-detail-id]")?.getAttribute("data-product-detail-id")).toBe("101")
+
+    runtimeCallbacks.onActiveConfig({
+      config: createMappedWebsiteConfig(),
+      activeReleaseId: "20260523T101500Z-a1b2"
+    })
+    await flush()
+
+    expect(root.querySelector("[data-product-detail-id]")?.getAttribute("data-product-detail-id")).toBe("101")
+    expect(root.querySelector("[data-active-category-id]")?.getAttribute("data-active-category-id")).toBe("cardiology")
+    expect(root.querySelector("[data-product-card]")).toBeNull()
+  })
+
   it("shows explicit update failures after the kiosk has already entered the ready state", async () => {
     const runtime = {
       start: vi.fn(async ({ onActiveConfig, onStatus }) => {
