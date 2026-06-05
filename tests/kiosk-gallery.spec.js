@@ -521,6 +521,87 @@ test("mobile portrait voice panel starts compact and can expand on demand", asyn
   expect(expandedHeight).toBeGreaterThanOrEqual(44)
 })
 
+test("public voice panel keeps playback in the header slot", async ({ page }) => {
+  await page.addInitScript(() => {
+    class MockAudio {
+      constructor(src = "") {
+        this.src = src
+        this.currentTime = 0
+        this.muted = false
+        this.volume = 1
+      }
+
+      play() {
+        return Promise.resolve()
+      }
+
+      pause() {}
+    }
+
+    window.Audio = MockAudio
+  })
+
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }))
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/")
+
+  const voicePanel = page.locator("[data-voice-panel]")
+  const voiceToggle = page.locator("[data-voice-panel-toggle]")
+  const playbackButton = page.locator("[data-voice-panel-toggle-slot] [data-speech-toggle]")
+
+  await expect(playbackButton).toBeVisible()
+  await expect(page.locator("[data-voice-panel-toggle-slot]")).toHaveClass(/kiosk-voice__toggle-slot--product-playback/)
+  await expect(page.locator("[data-voice-copy] + [data-speech-toggle]")).toHaveCount(0)
+
+  await voiceToggle.click()
+  await expect(voicePanel).toHaveAttribute("data-voice-panel-expanded", "true")
+  await expect(page.locator("[data-voice-copy]")).toBeVisible()
+
+  const layout = await page.evaluate(() => {
+    const panel = document.querySelector("[data-voice-panel]")
+    const slot = document.querySelector("[data-voice-panel-toggle-slot]")
+    const play = document.querySelector("[data-voice-panel-toggle-slot] [data-speech-toggle]")
+    const toggle = document.querySelector("[data-voice-panel-toggle]")
+    const controls = document.querySelector("[data-voice-panel-controls]")
+    const copy = document.querySelector("[data-voice-copy]")
+    const panelRect = panel?.getBoundingClientRect()
+    const slotRect = slot?.getBoundingClientRect()
+    const playRect = play?.getBoundingClientRect()
+    const toggleRect = toggle?.getBoundingClientRect()
+    const controlsRect = controls?.getBoundingClientRect()
+    const copyRect = copy?.getBoundingClientRect()
+
+    return {
+      panelLeft: panelRect?.left ?? 0,
+      playLeft: playRect?.left ?? 0,
+      playRight: playRect?.right ?? 0,
+      playTop: playRect?.top ?? 0,
+      playWidth: playRect?.width ?? 0,
+      playHeight: playRect?.height ?? 0,
+      slotLeft: slotRect?.left ?? 0,
+      toggleLeft: toggleRect?.left ?? 0,
+      controlsLeft: controlsRect?.left ?? 0,
+      copyTop: copyRect?.top ?? 0,
+      playBackgroundColor: play ? getComputedStyle(play).backgroundColor : ""
+    }
+  })
+
+  expect(layout.playLeft).toBeGreaterThanOrEqual(layout.panelLeft)
+  expect(layout.playLeft).toBeGreaterThanOrEqual(layout.slotLeft)
+  expect(layout.playRight).toBeLessThan(layout.toggleLeft)
+  expect(layout.playRight).toBeLessThan(layout.controlsLeft)
+  expect(layout.playTop).toBeLessThan(layout.copyTop)
+  expect(layout.playWidth).toBeGreaterThanOrEqual(74)
+  expect(layout.playWidth).toBeLessThanOrEqual(128)
+  expect(layout.playHeight).toBeGreaterThanOrEqual(54)
+  expect(layout.playBackgroundColor).toBe("rgb(31, 111, 74)")
+
+  await playbackButton.click()
+  await expect(playbackButton).toHaveAttribute("aria-label", "暂停讲解")
+  await expect(playbackButton.locator("[data-playback-icon]")).toHaveAttribute("data-icon-state", "pause")
+})
+
 test("returning from product detail restores the desktop gallery internal scroll position", async ({ page }) => {
   await registerReleaseRoutes(page, createApiPayload())
 

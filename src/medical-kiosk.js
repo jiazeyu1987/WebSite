@@ -771,9 +771,8 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
 const createVoicePanelMarkup = (state, lines, hasAudio) => {
   const copy = getUiCopy(state.language)
   const isExpanded = state.isVoicePanelExpanded
-  const shouldRenderVoicePanelPlaybackInHeader = hasAudio && (state.screen === "product" || state.screen === "company")
+  const shouldRenderVoicePanelPlaybackInHeader = hasAudio
   const shouldRenderCompanyDetailPlayback = state.screen === "company"
-  const shouldRenderPanelPlaybackAfterCopy = hasAudio && !shouldRenderVoicePanelPlaybackInHeader
   const panelPlaybackMarkup = createRuntimePlaybackButtonMarkup({
     isPlaying: state.playbackStatus === "playing",
     label: state.playbackStatus === "playing" ? copy.voicePauseLabel : copy.voicePlayLabel,
@@ -839,9 +838,6 @@ const createVoicePanelMarkup = (state, lines, hasAudio) => {
       <div class="kiosk-voice__copy" data-voice-copy>
         ${lines.map((line) => `<p>${line}</p>`).join("")}
       </div>
-      ${
-        shouldRenderPanelPlaybackAfterCopy ? panelPlaybackMarkup : ""
-      }
     </aside>
   `
 }

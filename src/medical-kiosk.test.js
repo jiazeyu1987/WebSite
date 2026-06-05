@@ -1133,6 +1133,31 @@ describe("createMedicalKioskApp", () => {
     expect(voiceToggle?.getAttribute("aria-expanded")).toBe("false")
   })
 
+  it("places the public voice panel play button in the header slot matching detail playback", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    const voicePanel = root.querySelector("[data-voice-panel]")
+    const toggleSlot = root.querySelector("[data-voice-panel-toggle-slot]")
+    const controlsSlot = root.querySelector("[data-voice-panel-controls]")
+    const voiceCopy = root.querySelector("[data-voice-copy]")
+    const playbackButton = root.querySelector("[data-speech-toggle]")
+    const followingPosition = root.ownerDocument.defaultView.Node.DOCUMENT_POSITION_FOLLOWING
+
+    expect(voicePanel?.contains(toggleSlot)).toBe(true)
+    expect(playbackButton).not.toBeNull()
+    expect(toggleSlot?.contains(playbackButton)).toBe(true)
+    expect(toggleSlot?.classList.contains("kiosk-voice__toggle-slot--product-playback")).toBe(true)
+    expect(Boolean(voiceCopy?.nextElementSibling?.matches("[data-speech-toggle]"))).toBe(false)
+    expect(playbackButton?.compareDocumentPosition(controlsSlot ?? null) & followingPosition).toBeTruthy()
+    expect(playbackButton?.classList.contains("kiosk-detail__speak")).toBe(true)
+    expect(playbackButton?.getAttribute("aria-label")).toBe("\u64ad\u653e\u8bb2\u89e3")
+    expect(playbackButton?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("play")
+    expect(window.getComputedStyle(playbackButton).backgroundColor).toBe("rgb(31, 111, 74)")
+  })
+
   it("hides the public narration title text while keeping the voice card controls available", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

@@ -1288,6 +1288,7 @@ body::before {
 
 .kiosk-detail__narration-panel .kiosk-detail__speak,
 .kiosk-voice__toggle-slot--product-playback .kiosk-detail__speak {
+  flex: 0 0 auto;
   justify-self: start;
   align-self: center;
   width: clamp(74px, 7.4vw, 104px);
