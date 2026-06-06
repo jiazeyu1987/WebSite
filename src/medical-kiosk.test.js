@@ -546,6 +546,39 @@ describe("createMedicalKioskApp", () => {
     expect(cards[1].style.height).toBe("100%")
   })
 
+  it("wraps default product rectangle layouts into a grid when runtime config omits layout for many products", async () => {
+    const config = createMappedWebsiteConfig()
+    const guidewire = config.showrooms[0].products[0]
+    config.showrooms[0].products = Array.from({ length: 6 }, (_, index) => ({
+      ...guidewire,
+      id: String(101 + index),
+      code: `P-${101 + index}`,
+      nameCn: `Product ${index + 1} CN`,
+      nameEn: `Product ${index + 1}`,
+      attachments: [],
+      layout: undefined
+    }))
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const cards = root.querySelectorAll("[data-product-card]")
+    expect(cards).toHaveLength(6)
+    expect(cards[0].style.left).toBe("0%")
+    expect(cards[0].style.top).toBe("0%")
+    expect(cards[0].style.width).toBe("33.333333%")
+    expect(cards[0].style.height).toBe("50%")
+    expect(cards[2].style.left).toBe("66.666667%")
+    expect(cards[2].style.top).toBe("0%")
+    expect(cards[3].style.left).toBe("0%")
+    expect(cards[3].style.top).toBe("50%")
+    expect(cards[5].style.left).toBe("66.666667%")
+    expect(cards[5].style.top).toBe("50%")
+  })
+
   it("renders product card names in a centered white label on a blue bottom strip without a separate control button", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

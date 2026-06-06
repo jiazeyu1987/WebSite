@@ -771,12 +771,16 @@ const createDefaultProductLayout = (productIndex = 0, productCount = 1) => {
   const normalizedCount = Number.isInteger(productCount) && productCount > 0 ? productCount : 1
   const normalizedIndex =
     Number.isInteger(productIndex) && productIndex >= 0 && productIndex < normalizedCount ? productIndex : 0
+  const columns = Math.ceil(Math.sqrt(normalizedCount))
+  const rows = Math.ceil(normalizedCount / columns)
+  const column = normalizedIndex % columns
+  const row = Math.floor(normalizedIndex / columns)
 
   return {
-    x: normalizedIndex / normalizedCount,
-    y: 0,
-    width: 1 / normalizedCount,
-    height: 1
+    x: column / columns,
+    y: row / rows,
+    width: 1 / columns,
+    height: 1 / rows
   }
 }
 
