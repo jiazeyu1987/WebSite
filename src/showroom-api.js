@@ -380,6 +380,17 @@ const requireInteger = (value, label) => {
   return value
 }
 
+const DEFAULT_PRODUCT_LAYOUT = Object.freeze({ x: 0, y: 0, width: 1, height: 1 })
+const PRODUCT_LAYOUT_SOURCE_FIELDS = ["layoutX", "layoutY", "layoutWidth", "layoutHeight"]
+
+const createDefaultProductLayout = () => ({ ...DEFAULT_PRODUCT_LAYOUT })
+
+const hasLayoutValue = (value) => value !== undefined && value !== null && !(typeof value === "string" && value.trim() === "")
+
+const warnDefaultProductLayout = (label, reason) => {
+  console.warn(`[showroom] Using default product layout for ${label}: ${reason}.`)
+}
+
 const requireLayoutNumber = (value, label, { positive = false } = {}) => {
   const number =
     typeof value === "number"
@@ -404,6 +415,15 @@ const requireLayoutNumber = (value, label, { positive = false } = {}) => {
 }
 
 const mapProductLayout = (productObject, label) => {
+  const providedLayoutFields = PRODUCT_LAYOUT_SOURCE_FIELDS.filter((field) => hasLayoutValue(productObject[field]))
+  if (providedLayoutFields.length === 0) {
+    warnDefaultProductLayout(label, "legacy payload omitted layout fields")
+    return createDefaultProductLayout()
+  }
+  if (providedLayoutFields.length !== PRODUCT_LAYOUT_SOURCE_FIELDS.length) {
+    throw new Error(`${label}.layout must be fully provided or fully omitted.`)
+  }
+
   const layout = {
     x: requireLayoutNumber(productObject.layoutX, `${label}.layoutX`),
     y: requireLayoutNumber(productObject.layoutY, `${label}.layoutY`),
@@ -416,6 +436,26 @@ const mapProductLayout = (productObject, label) => {
   }
 
   return layout
+}
+
+const normalizeInternalProductLayout = (layout, label) => {
+  if (!layout || typeof layout !== "object") {
+    warnDefaultProductLayout(label, "runtime config omitted product.layout")
+    return createDefaultProductLayout()
+  }
+
+  const normalizedLayout = {
+    x: requireLayoutNumber(layout.x, `${label}.layout.x`),
+    y: requireLayoutNumber(layout.y, `${label}.layout.y`),
+    width: requireLayoutNumber(layout.width, `${label}.layout.width`, { positive: true }),
+    height: requireLayoutNumber(layout.height, `${label}.layout.height`, { positive: true })
+  }
+
+  if (normalizedLayout.x + normalizedLayout.width > 1 || normalizedLayout.y + normalizedLayout.height > 1) {
+    throw new Error(`${label}.layout rectangle exceeds bounds.`)
+  }
+
+  return normalizedLayout
 }
 
 const mapBilingualPublicField = (field, label) => {
@@ -812,7 +852,7 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
     audioEnUrl: config.company.audioEn,
     bilingualPublicFields: config.company.bilingualPublicFields
   },
-  showrooms: config.showrooms.map((showroom) => ({
+  showrooms: config.showrooms.map((showroom, showroomIndex) => ({
     hallId: showroom.id,
     hallCode: showroom.code,
     name: showroom.name,
@@ -822,24 +862,30 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
     previewImageUrl: showroom.previewImageUrl,
     audioZhUrl: showroom.audioZh,
     audioEnUrl: showroom.audioEn,
-    products: showroom.products.map((product) => ({
-      productId: product.id,
-      productCode: product.code,
-      nameCn: product.nameCn,
-      nameEn: product.nameEn,
-      incompleteFlag: product.incompleteFlag,
-      previewImageUrl: product.previewImageUrl,
-      layoutX: product.layout.x,
-      layoutY: product.layout.y,
-      layoutWidth: product.layout.width,
-      layoutHeight: product.layout.height,
-      subtitleZh: product.subtitleZh,
-      subtitleEn: product.subtitleEn,
-      audioZhUrl: product.audioZh,
-      audioEnUrl: product.audioEn,
-      bilingualPublicFields: product.bilingualPublicFields,
-      attachments: product.attachments
-    }))
+    products: showroom.products.map((product, productIndex) => {
+      const layout = normalizeInternalProductLayout(
+        product.layout,
+        `showrooms[${showroomIndex}].products[${productIndex}]`
+      )
+      return {
+        productId: product.id,
+        productCode: product.code,
+        nameCn: product.nameCn,
+        nameEn: product.nameEn,
+        incompleteFlag: product.incompleteFlag,
+        previewImageUrl: product.previewImageUrl,
+        layoutX: layout.x,
+        layoutY: layout.y,
+        layoutWidth: layout.width,
+        layoutHeight: layout.height,
+        subtitleZh: product.subtitleZh,
+        subtitleEn: product.subtitleEn,
+        audioZhUrl: product.audioZh,
+        audioEnUrl: product.audioEn,
+        bilingualPublicFields: product.bilingualPublicFields,
+        attachments: product.attachments
+      }
+    })
   }))
 })
 

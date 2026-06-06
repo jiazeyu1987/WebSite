@@ -490,6 +490,24 @@ describe("createMedicalKioskApp", () => {
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
   })
 
+  it("uses the default product rectangle layout when runtime config omits product layout", async () => {
+    const config = createMappedWebsiteConfig()
+    delete config.showrooms[0].products[0].layout
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const firstProductCard = root.querySelector("[data-product-card]")
+    expect(firstProductCard).not.toBeNull()
+    expect(firstProductCard.style.left).toBe("0%")
+    expect(firstProductCard.style.top).toBe("0%")
+    expect(firstProductCard.style.width).toBe("100%")
+    expect(firstProductCard.style.height).toBe("100%")
+  })
+
   it("renders product card names in a centered white label on a blue bottom strip without a separate control button", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

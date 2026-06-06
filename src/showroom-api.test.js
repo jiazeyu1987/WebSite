@@ -346,11 +346,25 @@ describe("mapShowroomWebsiteConfig", () => {
     expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0.25, y: 0, width: 0.75, height: 1 })
   })
 
-  it("fails fast when an aggregate product rectangle layout field is missing", () => {
+  it("uses the default product rectangle layout when aggregate payload omits all layout fields", () => {
+    const payload = createWebsiteConfigPayload()
+    delete payload.showrooms[0].products[0].layoutX
+    delete payload.showrooms[0].products[0].layoutY
+    delete payload.showrooms[0].products[0].layoutWidth
+    delete payload.showrooms[0].products[0].layoutHeight
+
+    const mapped = mapShowroomWebsiteConfig(payload)
+
+    expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+  })
+
+  it("fails fast when an aggregate product rectangle layout is partially missing", () => {
     const payload = createWebsiteConfigPayload()
     delete payload.showrooms[0].products[0].layoutWidth
 
-    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("showrooms[0].products[0].layoutWidth is required.")
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow(
+      "showrooms[0].products[0].layout must be fully provided or fully omitted."
+    )
   })
 
   it("fails fast when company bilingual detail fields are missing", () => {
@@ -798,6 +812,21 @@ describe("createShowroomReleaseRuntime", () => {
 
     expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
     expect(activeConfig.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+  })
+
+  it("uses the default product rectangle layout when release website-index omits all layout fields", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "LEGACY-LAYOUT" })
+    })
+    const websiteIndexDocument = fixture.documents.get("website-index")
+    delete websiteIndexDocument.showrooms[0].products[0].layoutX
+    delete websiteIndexDocument.showrooms[0].products[0].layoutY
+    delete websiteIndexDocument.showrooms[0].products[0].layoutWidth
+    delete websiteIndexDocument.showrooms[0].products[0].layoutHeight
+
+    const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
+
+    expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
   })
 
   it("installs a release when a product detail document omits attachments", async () => {

@@ -767,10 +767,15 @@ const createCompanyDetailMarkup = (company, state) => {
   `
 }
 
+const DEFAULT_PRODUCT_LAYOUT = Object.freeze({ x: 0, y: 0, width: 1, height: 1 })
+
 const requireProductLayout = (product) => {
   const layout = product?.layout
   if (!layout || typeof layout !== "object") {
-    throw new Error(`KIOSK_PRODUCT_LAYOUT_MISSING: product ${product?.id ?? "<missing>"} layout is required.`)
+    console.warn(
+      `[showroom] Using default product layout for product ${product?.id ?? "<missing>"}: runtime config omitted product.layout.`
+    )
+    return { ...DEFAULT_PRODUCT_LAYOUT }
   }
 
   for (const field of ["x", "y", "width", "height"]) {
