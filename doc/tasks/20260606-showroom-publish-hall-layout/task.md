@@ -47,3 +47,4 @@ completed
 ## Cleanup Keep
 
 - `doc/tasks/20260606-showroom-publish-hall-layout/frontend-feature-evidence.md`
+- `doc/tasks/20260606-showroom-publish-hall-layout/verification-report.md`
