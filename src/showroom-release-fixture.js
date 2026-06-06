@@ -199,6 +199,10 @@ export const createMockShowroomReleaseFixture = async ({
           mimeType: preview.mimeType,
           bytes: preview.bytes
         },
+        layoutX: product.layoutX,
+        layoutY: product.layoutY,
+        layoutWidth: product.layoutWidth,
+        layoutHeight: product.layoutHeight,
         detailDocumentId
       })
       productDetailDocuments.push({

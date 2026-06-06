@@ -107,6 +107,10 @@ const createWebsiteConfigPayload = ({
           nameEn: `Publish Entry Verification ${releaseLabel}`,
           incompleteFlag: false,
           previewImageUrl: `/admin-api/infra/file/28/get/showroom/preview/temp/20260519/product-${releaseLabel}.png`,
+          layoutX: 0,
+          layoutY: 0,
+          layoutWidth: 1,
+          layoutHeight: 1,
           subtitleZh: `发布入口讲解稿 ${releaseLabel}`,
           subtitleEn: `Presentation script for the launch entrance ${releaseLabel}`,
           audioZhUrl: `/admin-api/infra/file/28/get/showroom/narration/20260521/product-240-zh-${releaseLabel}.wav`,
@@ -328,6 +332,25 @@ describe("mapShowroomWebsiteConfig", () => {
 
     expect(mapped.showrooms[0].products[0].nameCn).toBe("")
     expect(mapped.showrooms[0].products[0].bilingualPublicFields[0].valueZh).toBe("")
+  })
+
+  it("maps published product rectangle layout from the aggregate payload", () => {
+    const payload = createWebsiteConfigPayload()
+    payload.showrooms[0].products[0].layoutX = 0.25
+    payload.showrooms[0].products[0].layoutY = 0
+    payload.showrooms[0].products[0].layoutWidth = 0.75
+    payload.showrooms[0].products[0].layoutHeight = 1
+
+    const mapped = mapShowroomWebsiteConfig(payload)
+
+    expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0.25, y: 0, width: 0.75, height: 1 })
+  })
+
+  it("fails fast when an aggregate product rectangle layout field is missing", () => {
+    const payload = createWebsiteConfigPayload()
+    delete payload.showrooms[0].products[0].layoutWidth
+
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("showrooms[0].products[0].layoutWidth is required.")
   })
 
   it("fails fast when company bilingual detail fields are missing", () => {
@@ -754,6 +777,27 @@ describe("createShowroomReleaseRuntime", () => {
       expect.arrayContaining(["image", "audio", "video", "text"])
     )
     expect(createDocumentIntegrityPayload(mutated)).not.toBe(createDocumentIntegrityPayload(detailDocument))
+  })
+
+  it("maps product rectangle layout from release documents into the installed showroom config", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "LAYOUT" })
+    })
+    const websiteIndex = mapReleaseDocumentPayload(fixture.documents.get("website-index"))
+    const runtime = createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage: createTestStorage()
+    })
+    let activeConfig = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      }
+    })
+
+    expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+    expect(activeConfig.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
   })
 
   it("installs a release when a product detail document omits attachments", async () => {

@@ -380,6 +380,44 @@ const requireInteger = (value, label) => {
   return value
 }
 
+const requireLayoutNumber = (value, label, { positive = false } = {}) => {
+  const number =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : Number.NaN
+
+  if (!Number.isFinite(number)) {
+    throw new Error(`${label} is required.`)
+  }
+
+  if (number < 0 || number > 1) {
+    throw new Error(`${label} must be between 0 and 1.`)
+  }
+
+  if (positive && number <= 0) {
+    throw new Error(`${label} must be greater than 0.`)
+  }
+
+  return number
+}
+
+const mapProductLayout = (productObject, label) => {
+  const layout = {
+    x: requireLayoutNumber(productObject.layoutX, `${label}.layoutX`),
+    y: requireLayoutNumber(productObject.layoutY, `${label}.layoutY`),
+    width: requireLayoutNumber(productObject.layoutWidth, `${label}.layoutWidth`, { positive: true }),
+    height: requireLayoutNumber(productObject.layoutHeight, `${label}.layoutHeight`, { positive: true })
+  }
+
+  if (layout.x + layout.width > 1 || layout.y + layout.height > 1) {
+    throw new Error(`${label}.layout rectangle exceeds bounds.`)
+  }
+
+  return layout
+}
+
 const mapBilingualPublicField = (field, label) => {
   const fieldObject = requireObject(field, label)
 
@@ -509,6 +547,7 @@ const mapShowroomProduct = (product, label) => {
     nameEn: requirePresentString(productObject.nameEn, `${label}.nameEn`),
     incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
     previewImageUrl: requireString(productObject.previewImageUrl, `${label}.previewImageUrl`),
+    layout: mapProductLayout(productObject, label),
     subtitleZh: requireString(productObject.subtitleZh, `${label}.subtitleZh`),
     subtitleEn: requireString(productObject.subtitleEn, `${label}.subtitleEn`),
     audioZh: requireString(productObject.audioZhUrl, `${label}.audioZhUrl`),
@@ -634,6 +673,7 @@ const mapWebsiteIndexDocument = (payload) => {
             nameEn: requirePresentString(productObject.nameEn, `${productLabel}.nameEn`),
             incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
             previewImage: mapReleaseAssetRef(productObject.previewImage, `${productLabel}.previewImage`),
+            layout: mapProductLayout(productObject, productLabel),
             detailDocumentId: requireString(productObject.detailDocumentId, `${productLabel}.detailDocumentId`)
           }
         })
@@ -725,6 +765,7 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
         nameEn: product.nameEn,
         incompleteFlag: product.incompleteFlag,
         previewImageUrl: await resolveAssetUrl(product.previewImage, assetUrlResolver, `${product.detailDocumentId}.previewImage`),
+        layout: product.layout,
         subtitleZh: detail.subtitleZh,
         subtitleEn: detail.subtitleEn,
         audioZh: await resolveAssetUrl(detail.audioZh, assetUrlResolver, `${product.detailDocumentId}.audioZh`),
@@ -788,6 +829,10 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
       nameEn: product.nameEn,
       incompleteFlag: product.incompleteFlag,
       previewImageUrl: product.previewImageUrl,
+      layoutX: product.layout.x,
+      layoutY: product.layout.y,
+      layoutWidth: product.layout.width,
+      layoutHeight: product.layout.height,
       subtitleZh: product.subtitleZh,
       subtitleEn: product.subtitleEn,
       audioZhUrl: product.audioZh,

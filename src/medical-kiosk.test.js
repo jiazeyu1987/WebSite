@@ -97,6 +97,7 @@ const createMappedWebsiteConfig = () => ({
           nameCn: "Guidewire System CN",
           nameEn: "Guidewire System",
           previewImageUrl: "https://cdn.example.com/product-101.png",
+          layout: { x: 0, y: 0, width: 1, height: 1 },
           subtitleZh: "Chinese product narration",
           subtitleEn: "English product narration",
           audioZh: "https://cdn.example.com/product-101-zh.mp3",
@@ -177,6 +178,7 @@ const createMappedWebsiteConfig = () => ({
           nameCn: "Catheter System CN",
           nameEn: "Catheter System",
           previewImageUrl: "https://cdn.example.com/product-201.png",
+          layout: { x: 0, y: 0, width: 1, height: 1 },
           subtitleZh: "Chinese product narration two",
           subtitleEn: "English product narration two",
           audioZh: "https://cdn.example.com/product-201-zh.mp3",
@@ -440,9 +442,27 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-detail-id]")).toBeNull()
   })
 
-  it("keeps the home hero unchanged while restoring non-home product cards to the rectangular layout", async () => {
+  it("keeps the home hero unchanged while rendering product cards at published rectangle coordinates", async () => {
+    const config = createMappedWebsiteConfig()
+    const guidewire = config.showrooms[0].products[0]
+    config.showrooms[0].products = [
+      {
+        ...guidewire,
+        layout: { x: 0, y: 0, width: 0.3, height: 1 }
+      },
+      {
+        ...guidewire,
+        id: "102",
+        code: "P-102",
+        nameCn: "Balloon Catheter CN",
+        nameEn: "Balloon Catheter",
+        previewImageUrl: "https://cdn.example.com/product-102.png",
+        attachments: [],
+        layout: { x: 0.3, y: 0, width: 0.7, height: 1 }
+      }
+    ]
     const root = mountApp({
-      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
     })
     await flush()
 
@@ -452,8 +472,21 @@ describe("createMedicalKioskApp", () => {
 
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
-    const firstProductCard = root.querySelector("[data-product-card]")
+    const galleryLayout = root.querySelector("[data-gallery-layout='canvas']")
+    const cards = root.querySelectorAll("[data-product-card]")
+    const firstProductCard = cards[0]
+    const secondProductCard = cards[1]
+    expect(galleryLayout).not.toBeNull()
     expect(firstProductCard).not.toBeNull()
+    expect(secondProductCard).not.toBeNull()
+    expect(firstProductCard.style.left).toBe("0%")
+    expect(firstProductCard.style.top).toBe("0%")
+    expect(firstProductCard.style.width).toBe("30%")
+    expect(firstProductCard.style.height).toBe("100%")
+    expect(secondProductCard.style.left).toBe("30%")
+    expect(secondProductCard.style.top).toBe("0%")
+    expect(secondProductCard.style.width).toBe("70%")
+    expect(secondProductCard.style.height).toBe("100%")
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
   })
 

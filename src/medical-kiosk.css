@@ -337,6 +337,17 @@ body::before {
   min-height: 0;
 }
 
+.kiosk-gallery__grid--canvas {
+  position: relative;
+  display: block;
+  gap: 0;
+}
+
+.kiosk-gallery__grid--canvas .kiosk-card {
+  position: absolute;
+  margin: 0;
+}
+
 .kiosk-shell[data-kiosk-screen="gallery"] .kiosk-gallery__grid {
   height: auto;
   min-height: 100%;

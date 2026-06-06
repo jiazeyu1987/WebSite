@@ -767,6 +767,37 @@ const createCompanyDetailMarkup = (company, state) => {
   `
 }
 
+const requireProductLayout = (product) => {
+  const layout = product?.layout
+  if (!layout || typeof layout !== "object") {
+    throw new Error(`KIOSK_PRODUCT_LAYOUT_MISSING: product ${product?.id ?? "<missing>"} layout is required.`)
+  }
+
+  for (const field of ["x", "y", "width", "height"]) {
+    if (typeof layout[field] !== "number" || !Number.isFinite(layout[field])) {
+      throw new Error(`KIOSK_PRODUCT_LAYOUT_INVALID: product ${product?.id ?? "<missing>"} layout.${field} is required.`)
+    }
+  }
+
+  if (layout.width <= 0 || layout.height <= 0 || layout.x < 0 || layout.y < 0 || layout.x + layout.width > 1 || layout.y + layout.height > 1) {
+    throw new Error(`KIOSK_PRODUCT_LAYOUT_INVALID: product ${product?.id ?? "<missing>"} layout rectangle is invalid.`)
+  }
+
+  return layout
+}
+
+const formatLayoutPercent = (value) => `${Number((value * 100).toFixed(6))}%`
+
+const createProductLayoutStyle = (product) => {
+  const layout = requireProductLayout(product)
+  return [
+    `left: ${formatLayoutPercent(layout.x)}`,
+    `top: ${formatLayoutPercent(layout.y)}`,
+    `width: ${formatLayoutPercent(layout.width)}`,
+    `height: ${formatLayoutPercent(layout.height)}`
+  ].join("; ")
+}
+
 const createProductCardMarkup = (product, language) => {
   const hasAttachments = getProductAttachments(product).length > 0
   return `
@@ -774,6 +805,8 @@ const createProductCardMarkup = (product, language) => {
     class="kiosk-card${hasAttachments ? " kiosk-card--has-attachments" : ""}"
     data-product-card
     data-product-id="${product.id}"
+    data-product-layout="canvas-rect"
+    style="${createProductLayoutStyle(product)}"
     ${hasAttachments ? 'data-product-has-attachments="true"' : ""}
     aria-label="${getProductName(product, language)}"
   >
@@ -788,7 +821,7 @@ const createProductCardMarkup = (product, language) => {
 
 const createGalleryMarkup = (hall, language) => `
   <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, language)}">
-    <div class="kiosk-gallery__grid">
+    <div class="kiosk-gallery__grid kiosk-gallery__grid--canvas" data-gallery-layout="canvas">
       ${hall.products.map((product) => createProductCardMarkup(product, language)).join("")}
     </div>
   </section>
