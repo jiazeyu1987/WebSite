@@ -1,0 +1,2548 @@
+{
+  "checkedAt": "2026-06-06T18:13:16.546Z",
+  "config": {
+    "adminBaseUrl": "http://127.0.0.1:8081",
+    "websiteBaseUrl": "http://127.0.0.1:4173",
+    "backendBaseUrl": "http://127.0.0.1:48081",
+    "tenant": "测试租户",
+    "username": "aoteman",
+    "siteKey": "yingtai-showroom",
+    "stage": "TEST",
+    "targetHallName": "外周介植入展柜"
+  },
+  "authTenantId": "122",
+  "saveResults": [
+    {
+      "hallId": 10,
+      "hallCode": "hall_01",
+      "hallName": "心内介植入展柜",
+      "productCount": 23,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 252,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 254,
+          "displayOrder": 2,
+          "layoutX": 0.166667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 255,
+          "displayOrder": 3,
+          "layoutX": 0.333333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 256,
+          "displayOrder": 4,
+          "layoutX": 0.5,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 257,
+          "displayOrder": 5,
+          "layoutX": 0.666667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 258,
+          "displayOrder": 6,
+          "layoutX": 0.833333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 259,
+          "displayOrder": 7,
+          "layoutX": 0,
+          "layoutY": 0.25,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 260,
+          "displayOrder": 8,
+          "layoutX": 0.166667,
+          "layoutY": 0.25,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 261,
+          "displayOrder": 9,
+          "layoutX": 0.333333,
+          "layoutY": 0.25,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 262,
+          "displayOrder": 10,
+          "layoutX": 0.5,
+          "layoutY": 0.25,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 263,
+          "displayOrder": 11,
+          "layoutX": 0.666667,
+          "layoutY": 0.25,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 264,
+          "displayOrder": 12,
+          "layoutX": 0.833333,
+          "layoutY": 0.25,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 265,
+          "displayOrder": 13,
+          "layoutX": 0,
+          "layoutY": 0.5,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 266,
+          "displayOrder": 14,
+          "layoutX": 0.166667,
+          "layoutY": 0.5,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 267,
+          "displayOrder": 15,
+          "layoutX": 0.333333,
+          "layoutY": 0.5,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 269,
+          "displayOrder": 16,
+          "layoutX": 0.5,
+          "layoutY": 0.5,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 270,
+          "displayOrder": 17,
+          "layoutX": 0.666667,
+          "layoutY": 0.5,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 271,
+          "displayOrder": 18,
+          "layoutX": 0.833333,
+          "layoutY": 0.5,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 272,
+          "displayOrder": 19,
+          "layoutX": 0,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 273,
+          "displayOrder": 20,
+          "layoutX": 0.2,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 274,
+          "displayOrder": 21,
+          "layoutX": 0.4,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 275,
+          "displayOrder": 22,
+          "layoutX": 0.6,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 276,
+          "displayOrder": 23,
+          "layoutX": 0.8,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        }
+      ]
+    },
+    {
+      "hallId": 11,
+      "hallCode": "hall_02",
+      "hallName": "心脏植入展柜",
+      "productCount": 27,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 278,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 279,
+          "displayOrder": 2,
+          "layoutX": 0.166667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 280,
+          "displayOrder": 3,
+          "layoutX": 0.333333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 281,
+          "displayOrder": 4,
+          "layoutX": 0.5,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 282,
+          "displayOrder": 5,
+          "layoutX": 0.666667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 283,
+          "displayOrder": 6,
+          "layoutX": 0.833333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 284,
+          "displayOrder": 7,
+          "layoutX": 0,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 285,
+          "displayOrder": 8,
+          "layoutX": 0.166667,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 286,
+          "displayOrder": 9,
+          "layoutX": 0.333333,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 287,
+          "displayOrder": 10,
+          "layoutX": 0.5,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 288,
+          "displayOrder": 11,
+          "layoutX": 0.666667,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 289,
+          "displayOrder": 12,
+          "layoutX": 0.833333,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 290,
+          "displayOrder": 13,
+          "layoutX": 0,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 291,
+          "displayOrder": 14,
+          "layoutX": 0.166667,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 292,
+          "displayOrder": 15,
+          "layoutX": 0.333333,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 293,
+          "displayOrder": 16,
+          "layoutX": 0.5,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 294,
+          "displayOrder": 17,
+          "layoutX": 0.666667,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 295,
+          "displayOrder": 18,
+          "layoutX": 0.833333,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 296,
+          "displayOrder": 19,
+          "layoutX": 0,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 297,
+          "displayOrder": 20,
+          "layoutX": 0.166667,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 298,
+          "displayOrder": 21,
+          "layoutX": 0.333333,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 299,
+          "displayOrder": 22,
+          "layoutX": 0.5,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 300,
+          "displayOrder": 23,
+          "layoutX": 0.666667,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 302,
+          "displayOrder": 24,
+          "layoutX": 0.833333,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 303,
+          "displayOrder": 25,
+          "layoutX": 0,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 304,
+          "displayOrder": 26,
+          "layoutX": 0.333333,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333334,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 305,
+          "displayOrder": 27,
+          "layoutX": 0.666667,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.2
+        }
+      ]
+    },
+    {
+      "hallId": 12,
+      "hallCode": "hall_03",
+      "hallName": "外周介植入展柜",
+      "productCount": 27,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 306,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 307,
+          "displayOrder": 2,
+          "layoutX": 0.166667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 308,
+          "displayOrder": 3,
+          "layoutX": 0.333333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 309,
+          "displayOrder": 4,
+          "layoutX": 0.5,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 310,
+          "displayOrder": 5,
+          "layoutX": 0.666667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 311,
+          "displayOrder": 6,
+          "layoutX": 0.833333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 312,
+          "displayOrder": 7,
+          "layoutX": 0,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 313,
+          "displayOrder": 8,
+          "layoutX": 0.166667,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 314,
+          "displayOrder": 9,
+          "layoutX": 0.333333,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 315,
+          "displayOrder": 10,
+          "layoutX": 0.5,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 316,
+          "displayOrder": 11,
+          "layoutX": 0.666667,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 317,
+          "displayOrder": 12,
+          "layoutX": 0.833333,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 318,
+          "displayOrder": 13,
+          "layoutX": 0,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 319,
+          "displayOrder": 14,
+          "layoutX": 0.166667,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 320,
+          "displayOrder": 15,
+          "layoutX": 0.333333,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 321,
+          "displayOrder": 16,
+          "layoutX": 0.5,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 322,
+          "displayOrder": 17,
+          "layoutX": 0.666667,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 323,
+          "displayOrder": 18,
+          "layoutX": 0.833333,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 324,
+          "displayOrder": 19,
+          "layoutX": 0,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 325,
+          "displayOrder": 20,
+          "layoutX": 0.166667,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 326,
+          "displayOrder": 21,
+          "layoutX": 0.333333,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 327,
+          "displayOrder": 22,
+          "layoutX": 0.5,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 328,
+          "displayOrder": 23,
+          "layoutX": 0.666667,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 329,
+          "displayOrder": 24,
+          "layoutX": 0.833333,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 330,
+          "displayOrder": 25,
+          "layoutX": 0,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 331,
+          "displayOrder": 26,
+          "layoutX": 0.333333,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333334,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 332,
+          "displayOrder": 27,
+          "layoutX": 0.666667,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.2
+        }
+      ]
+    },
+    {
+      "hallId": 13,
+      "hallCode": "hall_04",
+      "hallName": "神经介植入展柜",
+      "productCount": 15,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 333,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 334,
+          "displayOrder": 2,
+          "layoutX": 0.2,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 335,
+          "displayOrder": 3,
+          "layoutX": 0.4,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 336,
+          "displayOrder": 4,
+          "layoutX": 0.6,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 337,
+          "displayOrder": 5,
+          "layoutX": 0.8,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 338,
+          "displayOrder": 6,
+          "layoutX": 0,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 339,
+          "displayOrder": 7,
+          "layoutX": 0.2,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 341,
+          "displayOrder": 8,
+          "layoutX": 0.4,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 343,
+          "displayOrder": 9,
+          "layoutX": 0.6,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 344,
+          "displayOrder": 10,
+          "layoutX": 0.8,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 345,
+          "displayOrder": 11,
+          "layoutX": 0,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 346,
+          "displayOrder": 12,
+          "layoutX": 0.2,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 347,
+          "displayOrder": 13,
+          "layoutX": 0.4,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 348,
+          "displayOrder": 14,
+          "layoutX": 0.6,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 349,
+          "displayOrder": 15,
+          "layoutX": 0.8,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.333333
+        }
+      ]
+    },
+    {
+      "hallId": 14,
+      "hallCode": "hall_05",
+      "hallName": "外泌体与超声聚焦展柜",
+      "productCount": 10,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 350,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.37881,
+          "layoutHeight": 0.369333
+        },
+        {
+          "productId": 351,
+          "displayOrder": 2,
+          "layoutX": 0.37881,
+          "layoutY": 0,
+          "layoutWidth": 0.12119,
+          "layoutHeight": 0.369333
+        },
+        {
+          "productId": 352,
+          "displayOrder": 3,
+          "layoutX": 0.5,
+          "layoutY": 0,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 353,
+          "displayOrder": 4,
+          "layoutX": 0.75,
+          "layoutY": 0,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 354,
+          "displayOrder": 5,
+          "layoutX": 0,
+          "layoutY": 0.369333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.297334
+        },
+        {
+          "productId": 355,
+          "displayOrder": 6,
+          "layoutX": 0.25,
+          "layoutY": 0.369333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.297334
+        },
+        {
+          "productId": 356,
+          "displayOrder": 7,
+          "layoutX": 0.5,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 357,
+          "displayOrder": 8,
+          "layoutX": 0.75,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 358,
+          "displayOrder": 9,
+          "layoutX": 0,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.5,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 359,
+          "displayOrder": 10,
+          "layoutX": 0.5,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.5,
+          "layoutHeight": 0.333333
+        }
+      ]
+    },
+    {
+      "hallId": 15,
+      "hallCode": "hall_06",
+      "hallName": "骨科与泌尿产品展柜",
+      "productCount": 20,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 360,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 361,
+          "displayOrder": 2,
+          "layoutX": 0.2,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 362,
+          "displayOrder": 3,
+          "layoutX": 0.4,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 363,
+          "displayOrder": 4,
+          "layoutX": 0.6,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 364,
+          "displayOrder": 5,
+          "layoutX": 0.8,
+          "layoutY": 0,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 365,
+          "displayOrder": 6,
+          "layoutX": 0,
+          "layoutY": 0.25,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 366,
+          "displayOrder": 7,
+          "layoutX": 0.2,
+          "layoutY": 0.25,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 367,
+          "displayOrder": 8,
+          "layoutX": 0.4,
+          "layoutY": 0.25,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 368,
+          "displayOrder": 9,
+          "layoutX": 0.6,
+          "layoutY": 0.25,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 369,
+          "displayOrder": 10,
+          "layoutX": 0.8,
+          "layoutY": 0.25,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 370,
+          "displayOrder": 11,
+          "layoutX": 0,
+          "layoutY": 0.5,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 371,
+          "displayOrder": 12,
+          "layoutX": 0.2,
+          "layoutY": 0.5,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 372,
+          "displayOrder": 13,
+          "layoutX": 0.4,
+          "layoutY": 0.5,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 373,
+          "displayOrder": 14,
+          "layoutX": 0.6,
+          "layoutY": 0.5,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 374,
+          "displayOrder": 15,
+          "layoutX": 0.8,
+          "layoutY": 0.5,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 375,
+          "displayOrder": 16,
+          "layoutX": 0,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 376,
+          "displayOrder": 17,
+          "layoutX": 0.2,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 377,
+          "displayOrder": 18,
+          "layoutX": 0.4,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 378,
+          "displayOrder": 19,
+          "layoutX": 0.6,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        },
+        {
+          "productId": 379,
+          "displayOrder": 20,
+          "layoutX": 0.8,
+          "layoutY": 0.75,
+          "layoutWidth": 0.2,
+          "layoutHeight": 0.25
+        }
+      ]
+    },
+    {
+      "hallId": 16,
+      "hallCode": "hall_07",
+      "hallName": "非介入类产品展柜",
+      "productCount": 11,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 380,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 381,
+          "displayOrder": 2,
+          "layoutX": 0.25,
+          "layoutY": 0,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 382,
+          "displayOrder": 3,
+          "layoutX": 0.5,
+          "layoutY": 0,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 383,
+          "displayOrder": 4,
+          "layoutX": 0.75,
+          "layoutY": 0,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 384,
+          "displayOrder": 5,
+          "layoutX": 0,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 385,
+          "displayOrder": 6,
+          "layoutX": 0.25,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 386,
+          "displayOrder": 7,
+          "layoutX": 0.5,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 387,
+          "displayOrder": 8,
+          "layoutX": 0.75,
+          "layoutY": 0.333333,
+          "layoutWidth": 0.25,
+          "layoutHeight": 0.333334
+        },
+        {
+          "productId": 388,
+          "displayOrder": 9,
+          "layoutX": 0,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 389,
+          "displayOrder": 10,
+          "layoutX": 0.333333,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.333334,
+          "layoutHeight": 0.333333
+        },
+        {
+          "productId": 390,
+          "displayOrder": 11,
+          "layoutX": 0.666667,
+          "layoutY": 0.666667,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.333333
+        }
+      ]
+    },
+    {
+      "hallId": 17,
+      "hallCode": "hall_08",
+      "hallName": "医疗标准件展柜",
+      "productCount": 27,
+      "hadCompleteLayout": true,
+      "persisted": false,
+      "layout": [
+        {
+          "productId": 391,
+          "displayOrder": 1,
+          "layoutX": 0,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 392,
+          "displayOrder": 2,
+          "layoutX": 0.166667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 393,
+          "displayOrder": 3,
+          "layoutX": 0.333333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 394,
+          "displayOrder": 4,
+          "layoutX": 0.5,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 395,
+          "displayOrder": 5,
+          "layoutX": 0.666667,
+          "layoutY": 0,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 396,
+          "displayOrder": 6,
+          "layoutX": 0.833333,
+          "layoutY": 0,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 397,
+          "displayOrder": 7,
+          "layoutX": 0,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 398,
+          "displayOrder": 8,
+          "layoutX": 0.166667,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 399,
+          "displayOrder": 9,
+          "layoutX": 0.333333,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 400,
+          "displayOrder": 10,
+          "layoutX": 0.5,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 401,
+          "displayOrder": 11,
+          "layoutX": 0.666667,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 402,
+          "displayOrder": 12,
+          "layoutX": 0.833333,
+          "layoutY": 0.2,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 403,
+          "displayOrder": 13,
+          "layoutX": 0,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 404,
+          "displayOrder": 14,
+          "layoutX": 0.166667,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 405,
+          "displayOrder": 15,
+          "layoutX": 0.333333,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 406,
+          "displayOrder": 16,
+          "layoutX": 0.5,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 407,
+          "displayOrder": 17,
+          "layoutX": 0.666667,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 408,
+          "displayOrder": 18,
+          "layoutX": 0.833333,
+          "layoutY": 0.4,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 409,
+          "displayOrder": 19,
+          "layoutX": 0,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 410,
+          "displayOrder": 20,
+          "layoutX": 0.166667,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 411,
+          "displayOrder": 21,
+          "layoutX": 0.333333,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 412,
+          "displayOrder": 22,
+          "layoutX": 0.5,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 413,
+          "displayOrder": 23,
+          "layoutX": 0.666667,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166666,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 414,
+          "displayOrder": 24,
+          "layoutX": 0.833333,
+          "layoutY": 0.6,
+          "layoutWidth": 0.166667,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 415,
+          "displayOrder": 25,
+          "layoutX": 0,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 416,
+          "displayOrder": 26,
+          "layoutX": 0.333333,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333334,
+          "layoutHeight": 0.2
+        },
+        {
+          "productId": 417,
+          "displayOrder": 27,
+          "layoutX": 0.666667,
+          "layoutY": 0.8,
+          "layoutWidth": 0.333333,
+          "layoutHeight": 0.2
+        }
+      ]
+    }
+  ],
+  "targetAdminHall": {
+    "hallId": 12,
+    "hallCode": "hall_03",
+    "hallName": "外周介植入展柜",
+    "productCount": 27,
+    "hadCompleteLayout": true,
+    "persisted": false,
+    "layout": [
+      {
+        "productId": 306,
+        "displayOrder": 1,
+        "layoutX": 0,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 307,
+        "displayOrder": 2,
+        "layoutX": 0.166667,
+        "layoutY": 0,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 308,
+        "displayOrder": 3,
+        "layoutX": 0.333333,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 309,
+        "displayOrder": 4,
+        "layoutX": 0.5,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 310,
+        "displayOrder": 5,
+        "layoutX": 0.666667,
+        "layoutY": 0,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 311,
+        "displayOrder": 6,
+        "layoutX": 0.833333,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 312,
+        "displayOrder": 7,
+        "layoutX": 0,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 313,
+        "displayOrder": 8,
+        "layoutX": 0.166667,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 314,
+        "displayOrder": 9,
+        "layoutX": 0.333333,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 315,
+        "displayOrder": 10,
+        "layoutX": 0.5,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 316,
+        "displayOrder": 11,
+        "layoutX": 0.666667,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 317,
+        "displayOrder": 12,
+        "layoutX": 0.833333,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 318,
+        "displayOrder": 13,
+        "layoutX": 0,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 319,
+        "displayOrder": 14,
+        "layoutX": 0.166667,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 320,
+        "displayOrder": 15,
+        "layoutX": 0.333333,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 321,
+        "displayOrder": 16,
+        "layoutX": 0.5,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 322,
+        "displayOrder": 17,
+        "layoutX": 0.666667,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 323,
+        "displayOrder": 18,
+        "layoutX": 0.833333,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 324,
+        "displayOrder": 19,
+        "layoutX": 0,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 325,
+        "displayOrder": 20,
+        "layoutX": 0.166667,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 326,
+        "displayOrder": 21,
+        "layoutX": 0.333333,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 327,
+        "displayOrder": 22,
+        "layoutX": 0.5,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 328,
+        "displayOrder": 23,
+        "layoutX": 0.666667,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 329,
+        "displayOrder": 24,
+        "layoutX": 0.833333,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 330,
+        "displayOrder": 25,
+        "layoutX": 0,
+        "layoutY": 0.8,
+        "layoutWidth": 0.333333,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 331,
+        "displayOrder": 26,
+        "layoutX": 0.333333,
+        "layoutY": 0.8,
+        "layoutWidth": 0.333334,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": 332,
+        "displayOrder": 27,
+        "layoutX": 0.666667,
+        "layoutY": 0.8,
+        "layoutWidth": 0.333333,
+        "layoutHeight": 0.2
+      }
+    ]
+  },
+  "publishResult": null,
+  "currentRelease": {
+    "releaseId": "20260606T175241Z-cdf9733a057e-539cd94accf8",
+    "schemaVersion": 1,
+    "manifestHash": "749877c212db5c462fbf0513991d960e9fc3e9f16a4d7fd185bd27ca74b3351f",
+    "publishedAt": "2026-06-06T17:52:42Z",
+    "rootDocumentId": "website-index",
+    "documentCount": 161,
+    "assetCount": 507,
+    "installBytes": 588911149
+  },
+  "manifest": {
+    "releaseId": "20260606T175241Z-cdf9733a057e-539cd94accf8",
+    "rootDocumentId": "website-index",
+    "documentCount": 161
+  },
+  "targetReleaseHall": {
+    "hallId": "12",
+    "hallCode": "hall_03",
+    "hallName": "外周介植入展柜",
+    "productCount": 27,
+    "products": [
+      {
+        "productId": "306",
+        "productCode": "product_054",
+        "nameCn": "分体式分支型胸主动脉覆膜支架系统（WeFlow-Tranch™）",
+        "nameEn": "Fabulous Thoracic Aortic Stent System",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-306-preview",
+          "contentHash": "6a14dc0373ecb41cf8a2c3aad1130a031a6fd544bb11fb9045bb787e8f99d9cb",
+          "mimeType": "image/png",
+          "bytes": 3505
+        },
+        "detailDocumentId": "product-detail-306",
+        "layoutX": 0,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "307",
+        "productCode": "product_055",
+        "nameCn": "静脉腔支架系统（Grency™静脉腔支架系统）",
+        "nameEn": "Iliac Vein Stent System",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-307-preview",
+          "contentHash": "0cf22786df7a312b16c5ea505bb9fa942eb10e83dca71f324722f1a6a0aac1ff",
+          "mimeType": "image/png",
+          "bytes": 3971
+        },
+        "detailDocumentId": "product-detail-307",
+        "layoutX": 0.166667,
+        "layoutY": 0,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "308",
+        "productCode": "product_056",
+        "nameCn": "Fabulous®胸主动脉覆膜支架系统",
+        "nameEn": "WeFlow-Tbranch",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-308-preview",
+          "contentHash": "8ddb00e4cf3460ad252e2b87030234c37ee82b9f27db3dee7cad1ee2179be3c1",
+          "mimeType": "image/png",
+          "bytes": 4522
+        },
+        "detailDocumentId": "product-detail-308",
+        "layoutX": 0.333333,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "309",
+        "productCode": "product_057",
+        "nameCn": "胸主动脉支架系统（Fabulous®）",
+        "nameEn": "Thoracic Aortic Stent",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-309-preview",
+          "contentHash": "6b79fa3400c582097e282685676ae9b9bf6e5cbad0421d477c35172b60e2fc6a",
+          "mimeType": "image/png",
+          "bytes": 5007
+        },
+        "detailDocumentId": "product-detail-309",
+        "layoutX": 0.5,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "310",
+        "productCode": "product_058",
+        "nameCn": "",
+        "nameEn": "Modular Double-Branched Aortic Stent Graft System",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-310-preview",
+          "contentHash": "192f19a00b658d6229843340f08fad38ce729253f975735eafa55cfb6b550032",
+          "mimeType": "image/png",
+          "bytes": 1190341
+        },
+        "detailDocumentId": "product-detail-310",
+        "layoutX": 0.666667,
+        "layoutY": 0,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "311",
+        "productCode": "product_059",
+        "nameCn": "",
+        "nameEn": "Modular Trible-Branched Aortic Stent Graft System",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-311-preview",
+          "contentHash": "c8fc84488ecc73dcf1261cf232e3e23439092ce3bba1f8e94a61e8b7711f83a1",
+          "mimeType": "image/png",
+          "bytes": 1557281
+        },
+        "detailDocumentId": "product-detail-311",
+        "layoutX": 0.833333,
+        "layoutY": 0,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "312",
+        "productCode": "product_060",
+        "nameCn": "",
+        "nameEn": "Stent Graft System for Juxtarenal AAA",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-312-preview",
+          "contentHash": "2ed7abbe415acc46ea8406cd8ecbae833c6f8a365567202e28a4b6defc9ed66a",
+          "mimeType": "image/png",
+          "bytes": 1269676
+        },
+        "detailDocumentId": "product-detail-312",
+        "layoutX": 0,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "313",
+        "productCode": "product_061",
+        "nameCn": "",
+        "nameEn": "ZIPPER AORTIC ARCH STENT GRAFT",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-313-preview",
+          "contentHash": "766ddaacbef6c53928b8733e90caacabb71b1ad84de4d30a8a6f338486e29ac2",
+          "mimeType": "image/png",
+          "bytes": 1507883
+        },
+        "detailDocumentId": "product-detail-313",
+        "layoutX": 0.166667,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "314",
+        "productCode": "product_062",
+        "nameCn": "",
+        "nameEn": "Guiding introducer Sheath",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-314-preview",
+          "contentHash": "f3e78f9079a6d9034b83754ae3e25529881855b7146a6a646b3f5a006c4a286b",
+          "mimeType": "image/png",
+          "bytes": 359383
+        },
+        "detailDocumentId": "product-detail-314",
+        "layoutX": 0.333333,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "315",
+        "productCode": "product_063",
+        "nameCn": "按压式球囊扩充压力泵",
+        "nameEn": "FastFlator Inflation Device",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-315-preview",
+          "contentHash": "3011e558978d6f4bcd66c74ecc5214e6fd2e0cc0cedb738a48eb8168d4d2e844",
+          "mimeType": "image/png",
+          "bytes": 2469
+        },
+        "detailDocumentId": "product-detail-315",
+        "layoutX": 0.5,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "316",
+        "productCode": "product_064",
+        "nameCn": "一次性使用微导管（Rad Cross®外周微导管）",
+        "nameEn": "RAD CROSS® Micro Catheter",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-316-preview",
+          "contentHash": "358252e1f254b9311e3fe48a35894038866b853ee299f20d262d4ba80df2cb50",
+          "mimeType": "image/png",
+          "bytes": 4003
+        },
+        "detailDocumentId": "product-detail-316",
+        "layoutX": 0.666667,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "317",
+        "productCode": "product_065",
+        "nameCn": "一次性使用亲水涂层导丝",
+        "nameEn": "Hydrophilic Guide wire",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-317-preview",
+          "contentHash": "c6f9c3a1bd22848ba948ccac896d76a35998858353f2ada02c8a959ac0cd7183",
+          "mimeType": "image/png",
+          "bytes": 4757
+        },
+        "detailDocumentId": "product-detail-317",
+        "layoutX": 0.833333,
+        "layoutY": 0.2,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "318",
+        "productCode": "product_066",
+        "nameCn": "一次性使用血栓抽吸系统（Aspir Cath®抽吸系统）",
+        "nameEn": "Neural Aspiration Catheter",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-318-preview",
+          "contentHash": "20909dc19f5434dfe5ab842708ac72574a232ff3867e492244a0df31672e4c25",
+          "mimeType": "image/png",
+          "bytes": 4613
+        },
+        "detailDocumentId": "product-detail-318",
+        "layoutX": 0,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "319",
+        "productCode": "product_067",
+        "nameCn": "",
+        "nameEn": "Aspiration Pump",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-319-preview",
+          "contentHash": "5da0ffc9d164eec623f721a993189c38560cdbaabc2958c574d425c575822a69",
+          "mimeType": "image/png",
+          "bytes": 1364825
+        },
+        "detailDocumentId": "product-detail-319",
+        "layoutX": 0.166667,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "320",
+        "productCode": "product_068",
+        "nameCn": "",
+        "nameEn": "Mist Fountain\nDisposable nebulizing micro-catheter for endoscope",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-320-preview",
+          "contentHash": "aa9808e6b8db4130c029ef41f3b282bef5d92b8ab1510a7bf1ea7c5e6779e5be",
+          "mimeType": "image/png",
+          "bytes": 1534063
+        },
+        "detailDocumentId": "product-detail-320",
+        "layoutX": 0.333333,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "321",
+        "productCode": "product_069",
+        "nameCn": "射频房间隔穿刺系统（Athrough™）",
+        "nameEn": "BroncAblate® Disposable Pulmonaryrasiofrequency Ablation Catheter",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-321-preview",
+          "contentHash": "16ca4724fe0cae645d13436753a050fb8c1e49d69123c14440086b22d21f123e",
+          "mimeType": "image/png",
+          "bytes": 1497676
+        },
+        "detailDocumentId": "product-detail-321",
+        "layoutX": 0.5,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "322",
+        "productCode": "product_070",
+        "nameCn": "射频房间隔穿刺系统（Athrough™）",
+        "nameEn": "TLD Targeted Lung Denervation Ablation Catheter",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-322-preview",
+          "contentHash": "30e6b6d8d8adc32f2da2fda8fc27ad9aacaabdea4845511a687bb80a2dcb623c",
+          "mimeType": "image/png",
+          "bytes": 1476140
+        },
+        "detailDocumentId": "product-detail-322",
+        "layoutX": 0.666667,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "323",
+        "productCode": "product_071",
+        "nameCn": "",
+        "nameEn": "InterVapor® Disposable Transbronchoscopic Thermal Vapor Ablation Catheter",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-323-preview",
+          "contentHash": "000c27df753174a277ca44c387684e2d320f9cecf42d54c51292111025e01e91",
+          "mimeType": "image/png",
+          "bytes": 1151740
+        },
+        "detailDocumentId": "product-detail-323",
+        "layoutX": 0.833333,
+        "layoutY": 0.4,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "324",
+        "productCode": "product_072",
+        "nameCn": "",
+        "nameEn": "BroncTru™ Disposable Transbronchial Puncturedilation Catheter",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-324-preview",
+          "contentHash": "36e8ae1cc6d08c40ccfb1dea9316cd846f4f76c1020fddbe300b240a689cf9e7",
+          "mimeType": "image/png",
+          "bytes": 1621372
+        },
+        "detailDocumentId": "product-detail-324",
+        "layoutX": 0,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "325",
+        "productCode": "product_073",
+        "nameCn": "",
+        "nameEn": "BioStar® Ebus Aapiration Needle",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-325-preview",
+          "contentHash": "36e8ae1cc6d08c40ccfb1dea9316cd846f4f76c1020fddbe300b240a689cf9e7",
+          "mimeType": "image/png",
+          "bytes": 1621372
+        },
+        "detailDocumentId": "product-detail-325",
+        "layoutX": 0.166667,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "326",
+        "productCode": "product_074",
+        "nameCn": "",
+        "nameEn": "ATV®FleXNeedleCN",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-326-preview",
+          "contentHash": "baf682e358a2ea069b88401395f0ee5cc94b08f7e15b6bcb0a1096d25b2d754b",
+          "mimeType": "image/png",
+          "bytes": 1128487
+        },
+        "detailDocumentId": "product-detail-326",
+        "layoutX": 0.333333,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "327",
+        "productCode": "product_075",
+        "nameCn": "可降解鼻窦药物支架系统",
+        "nameEn": "Biodegradable Drug Eluting Sinus Stent",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-327-preview",
+          "contentHash": "f54cf6afe03cbb98d9db591b7fc8aa5d9099d7eecb5ae51726474518d2b959a7",
+          "mimeType": "image/png",
+          "bytes": 4414
+        },
+        "detailDocumentId": "product-detail-327",
+        "layoutX": 0.5,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "328",
+        "productCode": "product_076",
+        "nameCn": "鼻腔冲洗液",
+        "nameEn": "Nasal Cleaner",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-328-preview",
+          "contentHash": "13991ed33ae5a941d13d0dd1125f524226b9f67ebd5cf172c55be8b6ebca24d2",
+          "mimeType": "image/png",
+          "bytes": 3159
+        },
+        "detailDocumentId": "product-detail-328",
+        "layoutX": 0.666667,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166666,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "329",
+        "productCode": "product_077",
+        "nameCn": "抗鼻窦过滤凝胶",
+        "nameEn": "Anti Nasal Allerrgy Gel Dressing",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-329-preview",
+          "contentHash": "854dd0179374a5a6279f2ad1da1025e3f2bdb956812c6fda15f0f2271cea1a35",
+          "mimeType": "image/png",
+          "bytes": 70498
+        },
+        "detailDocumentId": "product-detail-329",
+        "layoutX": 0.833333,
+        "layoutY": 0.6,
+        "layoutWidth": 0.166667,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "330",
+        "productCode": "product_078",
+        "nameCn": "咽鼓管球囊扩张导管",
+        "nameEn": "Eustachian Tube Balloon Dilation Catheter",
+        "incompleteFlag": false,
+        "previewImage": {
+          "assetId": "product-330-preview",
+          "contentHash": "7d3d881fdffa3bb171f2f7d05c251cd3b09f3bcaa799a25df1411316c7bc998e",
+          "mimeType": "image/png",
+          "bytes": 2770
+        },
+        "detailDocumentId": "product-detail-330",
+        "layoutX": 0,
+        "layoutY": 0.8,
+        "layoutWidth": 0.333333,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "331",
+        "productCode": "product_079",
+        "nameCn": "",
+        "nameEn": "Fascial Closure System",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-331-preview",
+          "contentHash": "11c1d2e6946507d98b74dd25f9fc7df99e579959ef8684c5f4ef53d81ec8b680",
+          "mimeType": "image/png",
+          "bytes": 1481941
+        },
+        "detailDocumentId": "product-detail-331",
+        "layoutX": 0.333333,
+        "layoutY": 0.8,
+        "layoutWidth": 0.333334,
+        "layoutHeight": 0.2
+      },
+      {
+        "productId": "332",
+        "productCode": "product_080",
+        "nameCn": "",
+        "nameEn": "Absorbable Hemostatic Sponge",
+        "incompleteFlag": true,
+        "previewImage": {
+          "assetId": "product-332-preview",
+          "contentHash": "24c758f2764d15830a0b6dc48733c92b804785b71da4768a3961aeafaa0674ea",
+          "mimeType": "image/png",
+          "bytes": 1638403
+        },
+        "detailDocumentId": "product-detail-332",
+        "layoutX": 0.666667,
+        "layoutY": 0.8,
+        "layoutWidth": 0.333333,
+        "layoutHeight": 0.2
+      }
+    ]
+  },
+  "websiteCards": [
+    {
+      "id": 306,
+      "label": "分体式分支型胸主动脉覆膜支架系统（WeFlow-Tranch™）",
+      "left": 0,
+      "top": 0,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "0%",
+      "styleTop": "0%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0,
+      "layoutY": 0,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 307,
+      "label": "静脉腔支架系统（Grency™静脉腔支架系统）",
+      "left": 166.156,
+      "top": 0,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "16.6667%",
+      "styleTop": "0%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.16666699999999998,
+      "layoutY": 0,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 308,
+      "label": "Fabulous®胸主动脉覆膜支架系统",
+      "left": 332.328,
+      "top": 0,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "33.3333%",
+      "styleTop": "0%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.333333,
+      "layoutY": 0,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 309,
+      "label": "胸主动脉支架系统（Fabulous®）",
+      "left": 498.5,
+      "top": 0,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "50%",
+      "styleTop": "0%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.5,
+      "layoutY": 0,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 310,
+      "label": "",
+      "left": 664.656,
+      "top": 0,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "66.6667%",
+      "styleTop": "0%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.666667,
+      "layoutY": 0,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 311,
+      "label": "",
+      "left": 830.828,
+      "top": 0,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "83.3333%",
+      "styleTop": "0%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.833333,
+      "layoutY": 0,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 312,
+      "label": "",
+      "left": 0,
+      "top": 156.594,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "0%",
+      "styleTop": "20%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0,
+      "layoutY": 0.2,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 313,
+      "label": "",
+      "left": 166.156,
+      "top": 156.594,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "16.6667%",
+      "styleTop": "20%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.16666699999999998,
+      "layoutY": 0.2,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 314,
+      "label": "",
+      "left": 332.328,
+      "top": 156.594,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "33.3333%",
+      "styleTop": "20%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.333333,
+      "layoutY": 0.2,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 315,
+      "label": "按压式球囊扩充压力泵",
+      "left": 498.5,
+      "top": 156.594,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "50%",
+      "styleTop": "20%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.5,
+      "layoutY": 0.2,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 316,
+      "label": "一次性使用微导管（Rad Cross®外周微导管）",
+      "left": 664.656,
+      "top": 156.594,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "66.6667%",
+      "styleTop": "20%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.666667,
+      "layoutY": 0.2,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 317,
+      "label": "一次性使用亲水涂层导丝",
+      "left": 830.828,
+      "top": 156.594,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "83.3333%",
+      "styleTop": "20%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.833333,
+      "layoutY": 0.2,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 318,
+      "label": "一次性使用血栓抽吸系统（Aspir Cath®抽吸系统）",
+      "left": 0,
+      "top": 313.188,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "0%",
+      "styleTop": "40%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0,
+      "layoutY": 0.4,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 319,
+      "label": "",
+      "left": 166.156,
+      "top": 313.188,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "16.6667%",
+      "styleTop": "40%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.16666699999999998,
+      "layoutY": 0.4,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 320,
+      "label": "",
+      "left": 332.328,
+      "top": 313.188,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "33.3333%",
+      "styleTop": "40%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.333333,
+      "layoutY": 0.4,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 321,
+      "label": "射频房间隔穿刺系统（Athrough™）",
+      "left": 498.5,
+      "top": 313.188,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "50%",
+      "styleTop": "40%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.5,
+      "layoutY": 0.4,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 322,
+      "label": "射频房间隔穿刺系统（Athrough™）",
+      "left": 664.656,
+      "top": 313.188,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "66.6667%",
+      "styleTop": "40%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.666667,
+      "layoutY": 0.4,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 323,
+      "label": "",
+      "left": 830.828,
+      "top": 313.188,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "83.3333%",
+      "styleTop": "40%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.833333,
+      "layoutY": 0.4,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 324,
+      "label": "",
+      "left": 0,
+      "top": 469.797,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "0%",
+      "styleTop": "60%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0,
+      "layoutY": 0.6,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 325,
+      "label": "",
+      "left": 166.156,
+      "top": 469.797,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "16.6667%",
+      "styleTop": "60%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.16666699999999998,
+      "layoutY": 0.6,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 326,
+      "label": "",
+      "left": 332.328,
+      "top": 469.797,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "33.3333%",
+      "styleTop": "60%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.333333,
+      "layoutY": 0.6,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 327,
+      "label": "可降解鼻窦药物支架系统",
+      "left": 498.5,
+      "top": 469.797,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "50%",
+      "styleTop": "60%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.5,
+      "layoutY": 0.6,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 328,
+      "label": "鼻腔冲洗液",
+      "left": 664.656,
+      "top": 469.797,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "66.6667%",
+      "styleTop": "60%",
+      "styleWidth": "16.6666%",
+      "styleHeight": "20%",
+      "layoutX": 0.666667,
+      "layoutY": 0.6,
+      "layoutWidth": 0.16666599999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 329,
+      "label": "抗鼻窦过滤凝胶",
+      "left": 830.828,
+      "top": 469.797,
+      "width": 166.156,
+      "height": 156.594,
+      "styleLeft": "83.3333%",
+      "styleTop": "60%",
+      "styleWidth": "16.6667%",
+      "styleHeight": "20%",
+      "layoutX": 0.833333,
+      "layoutY": 0.6,
+      "layoutWidth": 0.16666699999999998,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 330,
+      "label": "咽鼓管球囊扩张导管",
+      "left": 0,
+      "top": 626.391,
+      "width": 332.328,
+      "height": 156.594,
+      "styleLeft": "0%",
+      "styleTop": "80%",
+      "styleWidth": "33.3333%",
+      "styleHeight": "20%",
+      "layoutX": 0,
+      "layoutY": 0.8,
+      "layoutWidth": 0.333333,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 331,
+      "label": "",
+      "left": 332.328,
+      "top": 626.391,
+      "width": 332.328,
+      "height": 156.594,
+      "styleLeft": "33.3333%",
+      "styleTop": "80%",
+      "styleWidth": "33.3334%",
+      "styleHeight": "20%",
+      "layoutX": 0.333333,
+      "layoutY": 0.8,
+      "layoutWidth": 0.33333399999999996,
+      "layoutHeight": 0.2
+    },
+    {
+      "id": 332,
+      "label": "",
+      "left": 664.656,
+      "top": 626.391,
+      "width": 332.328,
+      "height": 156.594,
+      "styleLeft": "66.6667%",
+      "styleTop": "80%",
+      "styleWidth": "33.3333%",
+      "styleHeight": "20%",
+      "layoutX": 0.666667,
+      "layoutY": 0.8,
+      "layoutWidth": 0.333333,
+      "layoutHeight": 0.2
+    }
+  ],
+  "adminReleaseMismatches": [],
+  "releaseWebsiteMismatches": []
+}

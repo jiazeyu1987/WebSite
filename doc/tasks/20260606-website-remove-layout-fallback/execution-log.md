@@ -1,0 +1,38 @@
+# 执行日志：Website 移除缺失布局默认网格
+
+- CHECK: 上一 Website 任务状态 -> PASS，`doc/tasks/20260606-website-layout-default-grid/task.md` 当前状态为 `completed`。
+- BDD: 发布文档缺失布局必须失败 -> Given active release 的 `website-index` 产品缺少任一布局字段 / When Website 映射发布文档 / Then 映射失败并返回 `SHOWROOM_PRODUCT_LAYOUT_MISSING`，不得生成默认网格。
+- BDD: 聚合配置缺失布局必须失败 -> Given legacy `website-config` 产品缺少任一布局字段 / When Website 映射聚合配置 / Then 映射失败并返回 `SHOWROOM_PRODUCT_LAYOUT_MISSING`，不得生成默认矩形。
+- BDD: 运行态配置缺失布局必须失败 -> Given 内部 runtime config 的产品没有 `product.layout` / When 展柜产品墙渲染 / Then 页面进入错误态并显示 `KIOSK_PRODUCT_LAYOUT_MISSING`。
+- BDD: 合法发布布局继续渲染 -> Given 产品携带合法矩形布局 / When 用户打开展柜产品墙 / Then 产品卡片按发布矩形定位和缩放。
+- RED: `npm test -- --run src/showroom-api.test.js src/medical-kiosk.test.js -t "omits.*layout|partially missing|runtime config omits"` -> FAIL，expected reason：10 个缺失布局断言失败，当前代码仍输出 `Using default product layout` 并生成默认矩形/网格。
+- GREEN: `npm test -- --run src/showroom-api.test.js src/medical-kiosk.test.js -t "omits.*layout|partially missing|runtime config omits"` -> PASS，10 tests passed。
+- GREEN: `npm test -- --run src/showroom-api.test.js src/medical-kiosk.test.js` -> PASS，108 tests passed。
+- GREEN: `npm run build` -> PASS。
+- CHECK: 本机 current release 布局只读探测 -> BLOCKED，release `20260606T064824Z-be276b74dfa8-a1aa63e4eddd` 共 164 个产品，`productsWithCompleteLayout=0`，`productsMissingLayout=164`。
+- VERIFY: Playwright 打开 `http://127.0.0.1:5173/` -> PASS，页面进入 `data-load-state="error"`，无产品卡片，错误信息包含 `SHOWROOM_PRODUCT_LAYOUT_MISSING`。
+- GREEN: `python C:\Users\BJB110\.codex\skills\bug-regression-fix-loop\scripts\validate_bug_regression.py --evidence doc\tasks\20260606-website-remove-layout-fallback\bug-regression-evidence.md` -> PASS。
+- CHECK: `python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260606-website-remove-layout-fallback --mode preview` -> PASS，delete/blocked/warnings 均为 `<none>`。
+- CHECK: product 55 当前发布包只读探测 -> BLOCKED，current release `20260606T163443Z-be276b74dfa8-9968d48ea3c2` 共 8 个展柜、164 个产品，`productsWithCompleteLayout=0`，`productsMissingLayout=164`；product 55 位于 `hall_03 / 外周介植入展柜`，发布包字段只有 `detailDocumentId,incompleteFlag,nameCn,nameEn,previewImage,productCode,productId`，缺少 `layoutX/layoutY/layoutWidth/layoutHeight`。
+- CHECK: product 55 数据库映射只读探测 -> PASS，`showroom_hall_product` 中租户 1、`hall_03`、product 55 的布局为 `layout_x=0.000000`、`layout_y=0.000000`、`layout_width=0.225216`、`layout_height=0.280956`，说明 product 55 编辑源数据本身有布局。
+- CHECK: 运行后端 jar 与发布布局提交时间线 -> BLOCKED，48081 当前运行 `E:\Int\CacheData\IntRuoyi\runtime\backend-20260606-181006.jar`，生成时间 2026-06-06 18:10；发布布局提交 `459a890b47 任务: 发布展柜矩形布局` 时间 2026-06-06 21:05，当前运行 jar 早于发布布局代码。
+- CHECK: 展柜布局完整性只读探测 -> BLOCKED，租户 1 共 164 条展柜产品映射，完整布局 27 条、缺失 137 条；租户 1 仅 `hall_03` 完整。租户 122 共 160 条，完整布局 10 条、缺失 150 条；租户 122 仅 `hall_05` 完整。
+- CHECK: 48081 后端运行状态复查 -> PASS，`/actuator/health` 返回 `{"status":"UP"}`，当前进程使用 `E:\Int\CacheData\IntRuoyi\runtime\backend-20260607-011715.jar`。
+- BDD: 手动发布后 Website 与后台画布一致 -> Given 测试租户展柜管理中 `外周介植入展柜` 的产品映射已保存完整画布布局 / When 在 IntRuoyi 后台点击 `手动发布展厅` 并重启 Website / Then Website 中该展柜的产品卡片 `left/top/width/height` 必须与后台画布布局一致。
+- GREEN: `node --check doc\tasks\20260606-website-remove-layout-fallback\scripts\showroom-layout-publish-and-verify.mjs` -> PASS。
+- CHECK: 测试租户后台画布布局持久化 -> PASS，通过真实浏览器登录 `测试租户/aoteman` 后，保存 8 个展柜画布布局；随后只读检查 8 个展柜均有完整布局，`外周介植入展柜` 有 27 个产品，证据：`artifacts/showroom-layout-verify/layout-inspect-1780767185426.json`。
+- RED: `SHOWROOM_VERIFY_WEBSITE=0 node doc\tasks\20260606-website-remove-layout-fallback\scripts\showroom-layout-publish-and-verify.mjs` -> FAIL，expected reason：真实后台点击 `手动发布展厅` 后，后端返回 `SHOWROOM_RELEASE_HALL_BLOCKED: hallId=10 hallCode=hall_01 reason=SHOWROOM_TARGET_NOT_FOUND: live hall ZH narration not found`。
+- CHECK: `芋道源码/admin` 后台画布只读检查 -> PASS，只读登录 `芋道源码/admin` 后可读取 8 个展柜，`外周介植入展柜` 有 27 个产品，证据：`artifacts/showroom-layout-verify/layout-inspect-1780767033177.json`。按项目基线，未获用户明确授权前不得在该租户持久化画布或手动发布。
+- CHECK: 当前 48081 后端运行状态 -> PASS，`/actuator/health` 返回 `{"status":"UP"}`；当前 TEST release 为 `20260606T175241Z-cdf9733a057e-539cd94accf8`，`documentCount=161`，`assetCount=507`，`installBytes=588911149`，`publishedAt=2026-06-06T17:52:42Z`。
+- GREEN: `SHOWROOM_VERIFY_WEBSITE=0 SHOWROOM_ADMIN_API_TIMEOUT_MS=600000 SHOWROOM_PUBLISH_TIMEOUT_MS=600000 node doc\tasks\20260606-website-remove-layout-fallback\scripts\showroom-layout-publish-and-verify.mjs` -> PASS，真实浏览器登录 `测试租户/aoteman` 并点击 `手动发布展厅`，生成 release `20260606T175241Z-cdf9733a057e-539cd94accf8`；`外周介植入展柜` 27 个产品布局与后台画布一致，证据：`artifacts/showroom-layout-verify/layout-publish-verify.json`。
+- GREEN: `run-website.bat` with `WEBSITE_RUNTIME_MODE=preview` and `WEBSITE_PORT=4173` -> PASS，Website 重启到 `http://127.0.0.1:4173/`，当前监听进程为 Vite preview。
+- RED: `SHOWROOM_PUBLISH=0 SHOWROOM_SAVE_LAYOUTS=0 SHOWROOM_WEBSITE_BASE_URL=http://127.0.0.1:4173 SHOWROOM_WEBSITE_READY_TIMEOUT_MS=600000 node doc\tasks\20260606-website-remove-layout-fallback\scripts\showroom-layout-publish-and-verify.mjs` -> FAIL，expected reason：验证脚本直接等待首页出现 `外周介植入展柜`，但 Website 真实路径需要从 `首页` 点击右上角“切换到下一个展厅”三次进入目标展柜。
+- CHECK: Website 真实翻页路径只读探测 -> PASS，Playwright 从 `首页` 依次翻到 `心内介植入展柜`、`心脏植入展柜`、`外周介植入展柜`；目标展柜显示 `data-gallery-layout="canvas"`，`[data-product-card]` 为 27。
+- RED: 修正翻页后首次 DOM 对比 -> FAIL，expected reason：验证脚本用产品 label 作为匹配主键，目标展柜中 13 个产品无中文 label，且 `射频房间隔穿刺系统（Athrough™）` 存在同名产品，导致误判。
+- GREEN: `node --check doc\tasks\20260606-website-remove-layout-fallback\scripts\showroom-layout-publish-and-verify.mjs` -> PASS，验证脚本改为按唯一 `data-product-id` 与 release `productId` 对比。
+- GREEN: `SHOWROOM_PUBLISH=0 SHOWROOM_SAVE_LAYOUTS=0 SHOWROOM_WEBSITE_BASE_URL=http://127.0.0.1:4173 SHOWROOM_WEBSITE_READY_TIMEOUT_MS=600000 SHOWROOM_ADMIN_API_TIMEOUT_MS=300000 SHOWROOM_VERIFY_WEBSITE=1 node doc\tasks\20260606-website-remove-layout-fallback\scripts\showroom-layout-publish-and-verify.mjs` -> PASS，release `20260606T175241Z-cdf9733a057e-539cd94accf8` 的 `外周介植入展柜` 27 个产品布局同时匹配后台画布和 Website DOM；证据：`artifacts/showroom-layout-verify/layout-publish-verify.json`，截图：`artifacts/showroom-layout-verify/website-target-hall.png`。
+- GREEN: `npm test -- --run src/showroom-api.test.js src/medical-kiosk.test.js` -> PASS，108 tests passed。
+- GREEN: `npm run build` -> PASS。
+- GREEN: `python C:\Users\BJB110\.codex\skills\bug-regression-fix-loop\scripts\validate_bug_regression.py --evidence doc\tasks\20260606-website-remove-layout-fallback\bug-regression-evidence.md` -> PASS。
+- CHECK: `python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260606-website-remove-layout-fallback --mode preview` -> PASS，保留 `task.md`、`execution-log.md`、`bug-regression-evidence.md`、验证脚本、最终 JSON 和截图；中间调试产物列为 delete。
+- GREEN: `python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260606-website-remove-layout-fallback --mode apply` -> PASS，已删除本任务中间调试产物，最终证据保留。

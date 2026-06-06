@@ -833,6 +833,7 @@ test("company detail settings sliders update font sizes and narration volume", a
 
   expect(cardLabelColor).toBe("rgb(255, 51, 68)")
 
+  await page.evaluate(() => window.localStorage.removeItem("medical-kiosk-last-opened-hall"))
   await page.reload()
   await page.locator("[data-home-company-entry-card]").click()
   await page.locator("[data-company-detail-settings-toggle]").click()

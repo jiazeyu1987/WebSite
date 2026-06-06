@@ -346,19 +346,17 @@ describe("mapShowroomWebsiteConfig", () => {
     expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0.25, y: 0, width: 0.75, height: 1 })
   })
 
-  it("uses the default product rectangle layout when aggregate payload omits all layout fields", () => {
+  it("fails fast when aggregate payload omits all layout fields", () => {
     const payload = createWebsiteConfigPayload()
     delete payload.showrooms[0].products[0].layoutX
     delete payload.showrooms[0].products[0].layoutY
     delete payload.showrooms[0].products[0].layoutWidth
     delete payload.showrooms[0].products[0].layoutHeight
 
-    const mapped = mapShowroomWebsiteConfig(payload)
-
-    expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
 
-  it("distributes default product rectangle layouts when aggregate payload omits layout for multiple products", () => {
+  it("fails fast when aggregate payload omits layout for multiple products", () => {
     const payload = createWebsiteConfigPayload()
     const secondProduct = {
       ...payload.showrooms[0].products[0],
@@ -375,13 +373,10 @@ describe("mapShowroomWebsiteConfig", () => {
       delete product.layoutHeight
     }
 
-    const mapped = mapShowroomWebsiteConfig(payload)
-
-    expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 0.5, height: 1 })
-    expect(mapped.showrooms[0].products[1].layout).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 })
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
 
-  it("wraps default product rectangle layouts into a grid when aggregate payload omits layout for many products", () => {
+  it("fails fast when aggregate payload omits layout for many products", () => {
     const payload = createWebsiteConfigPayload()
     payload.showrooms[0].products = Array.from({ length: 6 }, (_, index) => ({
       ...payload.showrooms[0].products[0],
@@ -397,21 +392,14 @@ describe("mapShowroomWebsiteConfig", () => {
       delete product.layoutHeight
     }
 
-    const mapped = mapShowroomWebsiteConfig(payload)
-
-    expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1 / 3, height: 0.5 })
-    expect(mapped.showrooms[0].products[2].layout).toEqual({ x: 2 / 3, y: 0, width: 1 / 3, height: 0.5 })
-    expect(mapped.showrooms[0].products[3].layout).toEqual({ x: 0, y: 0.5, width: 1 / 3, height: 0.5 })
-    expect(mapped.showrooms[0].products[5].layout).toEqual({ x: 2 / 3, y: 0.5, width: 1 / 3, height: 0.5 })
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
 
   it("fails fast when an aggregate product rectangle layout is partially missing", () => {
     const payload = createWebsiteConfigPayload()
     delete payload.showrooms[0].products[0].layoutWidth
 
-    expect(() => mapShowroomWebsiteConfig(payload)).toThrow(
-      "showrooms[0].products[0].layout must be fully provided or fully omitted."
-    )
+    expect(() => mapShowroomWebsiteConfig(payload)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
 
   it("fails fast when company bilingual detail fields are missing", () => {
@@ -861,7 +849,7 @@ describe("createShowroomReleaseRuntime", () => {
     expect(activeConfig.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
   })
 
-  it("uses the default product rectangle layout when release website-index omits all layout fields", async () => {
+  it("fails fast when release website-index omits all layout fields", async () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "LEGACY-LAYOUT" })
     })
@@ -871,12 +859,10 @@ describe("createShowroomReleaseRuntime", () => {
     delete websiteIndexDocument.showrooms[0].products[0].layoutWidth
     delete websiteIndexDocument.showrooms[0].products[0].layoutHeight
 
-    const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
-
-    expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+    expect(() => mapReleaseDocumentPayload(websiteIndexDocument)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
 
-  it("distributes default product rectangle layouts when release website-index omits layout for multiple products", async () => {
+  it("fails fast when release website-index omits layout for multiple products", async () => {
     const websiteConfig = createWebsiteConfigPayload({ releaseLabel: "LEGACY-MULTI-LAYOUT" })
     websiteConfig.showrooms[0].products.push({
       ...websiteConfig.showrooms[0].products[0],
@@ -894,13 +880,10 @@ describe("createShowroomReleaseRuntime", () => {
       delete product.layoutHeight
     }
 
-    const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
-
-    expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 0.5, height: 1 })
-    expect(websiteIndex.showrooms[0].products[1].layout).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 })
+    expect(() => mapReleaseDocumentPayload(websiteIndexDocument)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
 
-  it("wraps default product rectangle layouts into a grid when release website-index omits layout for many products", async () => {
+  it("fails fast when release website-index omits layout for many products", async () => {
     const websiteConfig = createWebsiteConfigPayload({ releaseLabel: "LEGACY-GRID-LAYOUT" })
     websiteConfig.showrooms[0].products = Array.from({ length: 6 }, (_, index) => ({
       ...websiteConfig.showrooms[0].products[0],
@@ -918,12 +901,7 @@ describe("createShowroomReleaseRuntime", () => {
       delete product.layoutHeight
     }
 
-    const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
-
-    expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1 / 3, height: 0.5 })
-    expect(websiteIndex.showrooms[0].products[2].layout).toEqual({ x: 2 / 3, y: 0, width: 1 / 3, height: 0.5 })
-    expect(websiteIndex.showrooms[0].products[3].layout).toEqual({ x: 0, y: 0.5, width: 1 / 3, height: 0.5 })
-    expect(websiteIndex.showrooms[0].products[5].layout).toEqual({ x: 2 / 3, y: 0.5, width: 1 / 3, height: 0.5 })
+    expect(() => mapReleaseDocumentPayload(websiteIndexDocument)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
 
   it("installs a release when a product detail document omits attachments", async () => {

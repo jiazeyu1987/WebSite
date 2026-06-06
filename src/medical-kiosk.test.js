@@ -490,7 +490,7 @@ describe("createMedicalKioskApp", () => {
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
   })
 
-  it("uses the default product rectangle layout when runtime config omits product layout", async () => {
+  it("shows an explicit error when runtime config omits product layout", async () => {
     const config = createMappedWebsiteConfig()
     delete config.showrooms[0].products[0].layout
     const root = mountApp({
@@ -500,15 +500,12 @@ describe("createMedicalKioskApp", () => {
 
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
-    const firstProductCard = root.querySelector("[data-product-card]")
-    expect(firstProductCard).not.toBeNull()
-    expect(firstProductCard.style.left).toBe("0%")
-    expect(firstProductCard.style.top).toBe("0%")
-    expect(firstProductCard.style.width).toBe("100%")
-    expect(firstProductCard.style.height).toBe("100%")
+    expect(root.querySelector('[data-load-state="error"]')).not.toBeNull()
+    expect(root.querySelector("[data-product-card]")).toBeNull()
+    expect(root.textContent).toContain("KIOSK_PRODUCT_LAYOUT_MISSING")
   })
 
-  it("distributes default product rectangle layouts when runtime config omits layout for multiple products", async () => {
+  it("shows an explicit error when runtime config omits layout for multiple products", async () => {
     const config = createMappedWebsiteConfig()
     const guidewire = config.showrooms[0].products[0]
     config.showrooms[0].products = [
@@ -534,19 +531,12 @@ describe("createMedicalKioskApp", () => {
 
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
-    const cards = root.querySelectorAll("[data-product-card]")
-    expect(cards).toHaveLength(2)
-    expect(cards[0].style.left).toBe("0%")
-    expect(cards[0].style.top).toBe("0%")
-    expect(cards[0].style.width).toBe("50%")
-    expect(cards[0].style.height).toBe("100%")
-    expect(cards[1].style.left).toBe("50%")
-    expect(cards[1].style.top).toBe("0%")
-    expect(cards[1].style.width).toBe("50%")
-    expect(cards[1].style.height).toBe("100%")
+    expect(root.querySelector('[data-load-state="error"]')).not.toBeNull()
+    expect(root.querySelectorAll("[data-product-card]")).toHaveLength(0)
+    expect(root.textContent).toContain("KIOSK_PRODUCT_LAYOUT_MISSING")
   })
 
-  it("wraps default product rectangle layouts into a grid when runtime config omits layout for many products", async () => {
+  it("shows an explicit error when runtime config omits layout for many products", async () => {
     const config = createMappedWebsiteConfig()
     const guidewire = config.showrooms[0].products[0]
     config.showrooms[0].products = Array.from({ length: 6 }, (_, index) => ({
@@ -565,18 +555,9 @@ describe("createMedicalKioskApp", () => {
 
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
-    const cards = root.querySelectorAll("[data-product-card]")
-    expect(cards).toHaveLength(6)
-    expect(cards[0].style.left).toBe("0%")
-    expect(cards[0].style.top).toBe("0%")
-    expect(cards[0].style.width).toBe("33.333333%")
-    expect(cards[0].style.height).toBe("50%")
-    expect(cards[2].style.left).toBe("66.666667%")
-    expect(cards[2].style.top).toBe("0%")
-    expect(cards[3].style.left).toBe("0%")
-    expect(cards[3].style.top).toBe("50%")
-    expect(cards[5].style.left).toBe("66.666667%")
-    expect(cards[5].style.top).toBe("50%")
+    expect(root.querySelector('[data-load-state="error"]')).not.toBeNull()
+    expect(root.querySelectorAll("[data-product-card]")).toHaveLength(0)
+    expect(root.textContent).toContain("KIOSK_PRODUCT_LAYOUT_MISSING")
   })
 
   it("renders product card names in a centered white label on a blue bottom strip without a separate control button", async () => {

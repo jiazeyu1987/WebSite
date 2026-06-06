@@ -767,30 +767,10 @@ const createCompanyDetailMarkup = (company, state) => {
   `
 }
 
-const createDefaultProductLayout = (productIndex = 0, productCount = 1) => {
-  const normalizedCount = Number.isInteger(productCount) && productCount > 0 ? productCount : 1
-  const normalizedIndex =
-    Number.isInteger(productIndex) && productIndex >= 0 && productIndex < normalizedCount ? productIndex : 0
-  const columns = Math.ceil(Math.sqrt(normalizedCount))
-  const rows = Math.ceil(normalizedCount / columns)
-  const column = normalizedIndex % columns
-  const row = Math.floor(normalizedIndex / columns)
-
-  return {
-    x: column / columns,
-    y: row / rows,
-    width: 1 / columns,
-    height: 1 / rows
-  }
-}
-
-const requireProductLayout = (product, defaultLayout = createDefaultProductLayout()) => {
+const requireProductLayout = (product) => {
   const layout = product?.layout
   if (!layout || typeof layout !== "object") {
-    console.warn(
-      `[showroom] Using default product layout for product ${product?.id ?? "<missing>"}: runtime config omitted product.layout.`
-    )
-    return { ...defaultLayout }
+    throw new Error(`KIOSK_PRODUCT_LAYOUT_MISSING: product ${product?.id ?? "<missing>"} layout is required.`)
   }
 
   for (const field of ["x", "y", "width", "height"]) {
@@ -808,8 +788,8 @@ const requireProductLayout = (product, defaultLayout = createDefaultProductLayou
 
 const formatLayoutPercent = (value) => `${Number((value * 100).toFixed(6))}%`
 
-const createProductLayoutStyle = (product, defaultLayout) => {
-  const layout = requireProductLayout(product, defaultLayout)
+const createProductLayoutStyle = (product) => {
+  const layout = requireProductLayout(product)
   return [
     `left: ${formatLayoutPercent(layout.x)}`,
     `top: ${formatLayoutPercent(layout.y)}`,
@@ -818,7 +798,7 @@ const createProductLayoutStyle = (product, defaultLayout) => {
   ].join("; ")
 }
 
-const createProductCardMarkup = (product, language, defaultLayout) => {
+const createProductCardMarkup = (product, language) => {
   const hasAttachments = getProductAttachments(product).length > 0
   return `
   <article
@@ -826,7 +806,7 @@ const createProductCardMarkup = (product, language, defaultLayout) => {
     data-product-card
     data-product-id="${product.id}"
     data-product-layout="canvas-rect"
-    style="${createProductLayoutStyle(product, defaultLayout)}"
+    style="${createProductLayoutStyle(product)}"
     ${hasAttachments ? 'data-product-has-attachments="true"' : ""}
     aria-label="${getProductName(product, language)}"
   >
@@ -843,9 +823,7 @@ const createGalleryMarkup = (hall, language) => `
   <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, language)}">
     <div class="kiosk-gallery__grid kiosk-gallery__grid--canvas" data-gallery-layout="canvas">
       ${hall.products
-        .map((product, productIndex) =>
-          createProductCardMarkup(product, language, createDefaultProductLayout(productIndex, hall.products.length))
-        )
+        .map((product) => createProductCardMarkup(product, language))
         .join("")}
     </div>
   </section>
