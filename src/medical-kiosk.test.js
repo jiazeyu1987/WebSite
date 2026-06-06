@@ -991,7 +991,7 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
-  it("renders product attachments grouped by image, video, and text below public fields", async () => {
+  it("renders product attachments inside the product summary area below the title tags", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
     })
@@ -1001,6 +1001,11 @@ describe("createMedicalKioskApp", () => {
     root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
+    const summaryContent = root.querySelector("[data-product-summary-content]")
+    const attachmentsSection = root.querySelector("[data-product-attachments-section]")
+
+    expect(summaryContent?.contains(attachmentsSection)).toBe(true)
+    expect(root.querySelector("[data-product-detail-main] > [data-product-attachments-section]")).toBeNull()
     expect(root.querySelector("[data-product-attachments-section]")).not.toBeNull()
     expect(root.querySelector("[data-product-attachments-title]")?.textContent).toBe("附件资料")
     expect(root.querySelector('[data-product-attachment-group="image"]')?.textContent).toContain("guidewire-image.png")
@@ -1008,6 +1013,24 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector('[data-product-attachment-group="text"]')?.textContent).toContain("guidewire-brochure.pdf")
     expect(root.querySelectorAll("[data-product-attachment-index]")).toHaveLength(3)
     expect(root.querySelector('[data-product-attachment-index="1"]')?.textContent).toContain("5.0 MB")
+  })
+
+  it("does not render product attachments copy when the product has no attachments", async () => {
+    const config = createMappedWebsiteConfig()
+    config.showrooms[0].products[0].attachments = []
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector("[data-product-attachments-section]")).toBeNull()
+    expect(root.querySelector("[data-product-attachments-title]")).toBeNull()
+    expect(root.querySelector("[data-product-attachments-empty]")).toBeNull()
+    expect(root.textContent).not.toContain("当前产品未发布附件资料")
   })
 
   it("sends a structured Win7 native command when opening a product attachment in the shell host", async () => {

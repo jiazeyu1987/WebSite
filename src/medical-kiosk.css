@@ -1200,7 +1200,6 @@ body::before {
 
 .kiosk-detail__hero,
 .kiosk-detail__description,
-.kiosk-detail__attachments,
 .kiosk-detail__specs {
   border: 1px solid rgba(78, 125, 221, 0.26);
   border-radius: 18px;
@@ -1442,8 +1441,8 @@ body::before {
 
 .kiosk-detail__attachments {
   display: grid;
-  gap: 16px;
-  padding: 18px 20px;
+  gap: 12px;
+  padding: 2px 0 0;
 }
 
 .kiosk-detail__attachment-error {

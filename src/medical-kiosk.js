@@ -819,6 +819,10 @@ const createProductAttachmentGroupMarkup = (attachments, assetType, copy) => {
 const createProductAttachmentsMarkup = (product, state) => {
   const copy = getUiCopy(state.language)
   const attachments = getProductAttachments(product).map((attachment, index) => ({ attachment, index }))
+  if (attachments.length === 0) {
+    return ""
+  }
+
   const errorMarkup =
     state.productAttachmentOpenErrorMessage.trim() !== ""
       ? `<p class="kiosk-detail__attachment-error" data-product-attachment-error>${state.productAttachmentOpenErrorMessage}</p>`
@@ -830,11 +834,7 @@ const createProductAttachmentsMarkup = (product, state) => {
         <h3 class="kiosk-detail__description-title" data-product-attachments-title>${copy.productAttachmentsTitle}</h3>
       </div>
       ${errorMarkup}
-      ${
-        attachments.length > 0
-          ? PRODUCT_ATTACHMENT_TYPES.map((assetType) => createProductAttachmentGroupMarkup(attachments, assetType, copy)).join("")
-          : `<p class="kiosk-detail__attachments-empty" data-product-attachments-empty>${copy.productAttachmentsEmpty}</p>`
-      }
+      ${PRODUCT_ATTACHMENT_TYPES.map((assetType) => createProductAttachmentGroupMarkup(attachments, assetType, copy)).join("")}
     </section>
   `
 }
@@ -861,13 +861,14 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
                 <img class="kiosk-detail__hero-image" src="${product.previewImageUrl}" alt="${productName}" />
               </div>
             </div>
-            <div class="kiosk-detail__copy">
+            <div class="kiosk-detail__copy" data-product-summary-content>
               <p class="kiosk-detail__eyebrow">${copy.productSummaryEyebrow} / ${hallTitle}</p>
               <h2 class="kiosk-detail__title" data-product-detail-title>${productName}</h2>
               <div class="kiosk-detail__tags" data-product-tags>
                 <span class="kiosk-detail__tag" data-product-tag>${hallTitle}</span>
                 <span class="kiosk-detail__tag" data-product-tag>${copy.productCodeLabel}: ${product.code}</span>
               </div>
+              ${createProductAttachmentsMarkup(product, state)}
             </div>
           </article>
           <section class="kiosk-detail__description" data-product-description-panel>
@@ -891,7 +892,6 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
               }
             </div>
           </section>
-          ${createProductAttachmentsMarkup(product, state)}
         </div>
         <aside class="kiosk-detail__narration-panel" data-product-detail-narration-panel>
           ${playbackFailureMarkup}
