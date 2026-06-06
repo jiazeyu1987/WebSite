@@ -767,8 +767,16 @@ const createCompanyDetailMarkup = (company, state) => {
   `
 }
 
-const createProductCardMarkup = (product, language) => `
-  <article class="kiosk-card" data-product-card data-product-id="${product.id}" aria-label="${getProductName(product, language)}">
+const createProductCardMarkup = (product, language) => {
+  const hasAttachments = getProductAttachments(product).length > 0
+  return `
+  <article
+    class="kiosk-card${hasAttachments ? " kiosk-card--has-attachments" : ""}"
+    data-product-card
+    data-product-id="${product.id}"
+    ${hasAttachments ? 'data-product-has-attachments="true"' : ""}
+    aria-label="${getProductName(product, language)}"
+  >
     <div class="kiosk-card__glow"></div>
     <div class="kiosk-card__art">
       <img class="kiosk-card__image" src="${product.previewImageUrl}" alt="${getProductName(product, language)}" />
@@ -776,6 +784,7 @@ const createProductCardMarkup = (product, language) => `
     <span class="kiosk-card__label" data-product-card-label>${getProductName(product, language)}</span>
   </article>
 `
+}
 
 const createGalleryMarkup = (hall, language) => `
   <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, language)}">

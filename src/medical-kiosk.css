@@ -832,6 +832,16 @@ body::before {
   box-shadow: 0 16px 30px rgba(69, 111, 191, 0.12);
 }
 
+.kiosk-card--has-attachments {
+  border: 2px solid #f2b600;
+  box-shadow: 0 14px 28px rgba(178, 124, 0, 0.2);
+}
+
+.kiosk-card--has-attachments:hover {
+  border-color: #d99b00;
+  box-shadow: 0 16px 32px rgba(178, 124, 0, 0.26);
+}
+
 .kiosk-card__glow {
   position: absolute;
   top: -28px;

@@ -502,6 +502,26 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-detail-id]")).not.toBeNull()
   })
 
+  it("marks product cards with a gold border only when the product has attachments", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const attachedProductCard = root.querySelector("[data-product-card]")
+    expect(attachedProductCard?.classList.contains("kiosk-card--has-attachments")).toBe(true)
+    expect(attachedProductCard?.getAttribute("data-product-has-attachments")).toBe("true")
+    expect(getLastDeclaration(".kiosk-card--has-attachments", "border")).toBe("2px solid #f2b600")
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const plainProductCard = root.querySelector("[data-product-card]")
+    expect(plainProductCard?.classList.contains("kiosk-card--has-attachments")).toBe(false)
+    expect(plainProductCard?.hasAttribute("data-product-has-attachments")).toBe(false)
+  })
+
   it("shows drag feedback during a horizontal pointer swipe and clears it on cancel", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
