@@ -358,6 +358,29 @@ describe("mapShowroomWebsiteConfig", () => {
     expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
   })
 
+  it("distributes default product rectangle layouts when aggregate payload omits layout for multiple products", () => {
+    const payload = createWebsiteConfigPayload()
+    const secondProduct = {
+      ...payload.showrooms[0].products[0],
+      productId: 241,
+      productCode: "P-241",
+      nameCn: "第二产品",
+      nameEn: "Second Product"
+    }
+    payload.showrooms[0].products = [payload.showrooms[0].products[0], secondProduct]
+    for (const product of payload.showrooms[0].products) {
+      delete product.layoutX
+      delete product.layoutY
+      delete product.layoutWidth
+      delete product.layoutHeight
+    }
+
+    const mapped = mapShowroomWebsiteConfig(payload)
+
+    expect(mapped.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 0.5, height: 1 })
+    expect(mapped.showrooms[0].products[1].layout).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 })
+  })
+
   it("fails fast when an aggregate product rectangle layout is partially missing", () => {
     const payload = createWebsiteConfigPayload()
     delete payload.showrooms[0].products[0].layoutWidth
@@ -827,6 +850,30 @@ describe("createShowroomReleaseRuntime", () => {
     const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
 
     expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+  })
+
+  it("distributes default product rectangle layouts when release website-index omits layout for multiple products", async () => {
+    const websiteConfig = createWebsiteConfigPayload({ releaseLabel: "LEGACY-MULTI-LAYOUT" })
+    websiteConfig.showrooms[0].products.push({
+      ...websiteConfig.showrooms[0].products[0],
+      productId: 241,
+      productCode: "P-241",
+      nameCn: "第二产品",
+      nameEn: "Second Product"
+    })
+    const fixture = await createMockShowroomReleaseFixture({ websiteConfig })
+    const websiteIndexDocument = fixture.documents.get("website-index")
+    for (const product of websiteIndexDocument.showrooms[0].products) {
+      delete product.layoutX
+      delete product.layoutY
+      delete product.layoutWidth
+      delete product.layoutHeight
+    }
+
+    const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
+
+    expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 0.5, height: 1 })
+    expect(websiteIndex.showrooms[0].products[1].layout).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 })
   })
 
   it("installs a release when a product detail document omits attachments", async () => {

@@ -380,10 +380,20 @@ const requireInteger = (value, label) => {
   return value
 }
 
-const DEFAULT_PRODUCT_LAYOUT = Object.freeze({ x: 0, y: 0, width: 1, height: 1 })
 const PRODUCT_LAYOUT_SOURCE_FIELDS = ["layoutX", "layoutY", "layoutWidth", "layoutHeight"]
 
-const createDefaultProductLayout = () => ({ ...DEFAULT_PRODUCT_LAYOUT })
+const createDefaultProductLayout = (productIndex = 0, productCount = 1) => {
+  const normalizedCount = Number.isInteger(productCount) && productCount > 0 ? productCount : 1
+  const normalizedIndex =
+    Number.isInteger(productIndex) && productIndex >= 0 && productIndex < normalizedCount ? productIndex : 0
+
+  return {
+    x: normalizedIndex / normalizedCount,
+    y: 0,
+    width: 1 / normalizedCount,
+    height: 1
+  }
+}
 
 const hasLayoutValue = (value) => value !== undefined && value !== null && !(typeof value === "string" && value.trim() === "")
 
@@ -414,11 +424,11 @@ const requireLayoutNumber = (value, label, { positive = false } = {}) => {
   return number
 }
 
-const mapProductLayout = (productObject, label) => {
+const mapProductLayout = (productObject, label, defaultLayout = createDefaultProductLayout()) => {
   const providedLayoutFields = PRODUCT_LAYOUT_SOURCE_FIELDS.filter((field) => hasLayoutValue(productObject[field]))
   if (providedLayoutFields.length === 0) {
     warnDefaultProductLayout(label, "legacy payload omitted layout fields")
-    return createDefaultProductLayout()
+    return { ...defaultLayout }
   }
   if (providedLayoutFields.length !== PRODUCT_LAYOUT_SOURCE_FIELDS.length) {
     throw new Error(`${label}.layout must be fully provided or fully omitted.`)
@@ -438,10 +448,10 @@ const mapProductLayout = (productObject, label) => {
   return layout
 }
 
-const normalizeInternalProductLayout = (layout, label) => {
+const normalizeInternalProductLayout = (layout, label, defaultLayout = createDefaultProductLayout()) => {
   if (!layout || typeof layout !== "object") {
     warnDefaultProductLayout(label, "runtime config omitted product.layout")
-    return createDefaultProductLayout()
+    return { ...defaultLayout }
   }
 
   const normalizedLayout = {
@@ -578,7 +588,7 @@ const mapShowroomCompany = (company, label) => {
   }
 }
 
-const mapShowroomProduct = (product, label) => {
+const mapShowroomProduct = (product, label, defaultLayout = createDefaultProductLayout()) => {
   const productObject = requireObject(product, label)
   return {
     id: requirePositiveId(productObject.productId, `${label}.productId`),
@@ -587,7 +597,7 @@ const mapShowroomProduct = (product, label) => {
     nameEn: requirePresentString(productObject.nameEn, `${label}.nameEn`),
     incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
     previewImageUrl: requireString(productObject.previewImageUrl, `${label}.previewImageUrl`),
-    layout: mapProductLayout(productObject, label),
+    layout: mapProductLayout(productObject, label, defaultLayout),
     subtitleZh: requireString(productObject.subtitleZh, `${label}.subtitleZh`),
     subtitleEn: requireString(productObject.subtitleEn, `${label}.subtitleEn`),
     audioZh: requireString(productObject.audioZhUrl, `${label}.audioZhUrl`),
@@ -615,7 +625,13 @@ const mapShowroomList = (showrooms, label) =>
       previewImageUrl: requireString(showroomObject.previewImageUrl, `${showroomLabel}.previewImageUrl`),
       audioZh: readOptionalString(showroomObject.audioZhUrl, `${showroomLabel}.audioZhUrl`),
       audioEn: readOptionalString(showroomObject.audioEnUrl, `${showroomLabel}.audioEnUrl`),
-      products: products.map((product, productIndex) => mapShowroomProduct(product, `${showroomLabel}.products[${productIndex}]`))
+      products: products.map((product, productIndex) =>
+        mapShowroomProduct(
+          product,
+          `${showroomLabel}.products[${productIndex}]`,
+          createDefaultProductLayout(productIndex, products.length)
+        )
+      )
     }
   })
 
@@ -691,6 +707,7 @@ const mapWebsiteIndexDocument = (payload) => {
     showrooms: showrooms.map((showroom, showroomIndex) => {
       const showroomLabel = `showrooms[${showroomIndex}]`
       const showroomObject = requireObject(showroom, showroomLabel)
+      const showroomProducts = requireArray(showroomObject.products, `${showroomLabel}.products`)
 
       return {
         hallId: requirePositiveId(showroomObject.hallId, `${showroomLabel}.hallId`),
@@ -702,7 +719,7 @@ const mapWebsiteIndexDocument = (payload) => {
         previewImage: mapReleaseAssetRef(showroomObject.previewImage, `${showroomLabel}.previewImage`),
         audioZh: mapOptionalReleaseAssetRef(showroomObject.audioZh, `${showroomLabel}.audioZh`),
         audioEn: mapOptionalReleaseAssetRef(showroomObject.audioEn, `${showroomLabel}.audioEn`),
-        products: requireArray(showroomObject.products, `${showroomLabel}.products`).map((product, productIndex) => {
+        products: showroomProducts.map((product, productIndex) => {
           const productLabel = `${showroomLabel}.products[${productIndex}]`
           const productObject = requireObject(product, productLabel)
 
@@ -713,7 +730,11 @@ const mapWebsiteIndexDocument = (payload) => {
             nameEn: requirePresentString(productObject.nameEn, `${productLabel}.nameEn`),
             incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
             previewImage: mapReleaseAssetRef(productObject.previewImage, `${productLabel}.previewImage`),
-            layout: mapProductLayout(productObject, productLabel),
+            layout: mapProductLayout(
+              productObject,
+              productLabel,
+              createDefaultProductLayout(productIndex, showroomProducts.length)
+            ),
             detailDocumentId: requireString(productObject.detailDocumentId, `${productLabel}.detailDocumentId`)
           }
         })
@@ -865,7 +886,8 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
     products: showroom.products.map((product, productIndex) => {
       const layout = normalizeInternalProductLayout(
         product.layout,
-        `showrooms[${showroomIndex}].products[${productIndex}]`
+        `showrooms[${showroomIndex}].products[${productIndex}]`,
+        createDefaultProductLayout(productIndex, showroom.products.length)
       )
       return {
         productId: product.id,
