@@ -964,7 +964,7 @@ export const createShowroomReleaseRuntime = ({
 
     const productDetails = {}
     for (const documentEntry of releaseRecord.manifest.documents) {
-      if (documentEntry.kind !== "product-detail") {
+      if (!["product-detail", "award-detail"].includes(documentEntry.kind)) {
         continue
       }
 

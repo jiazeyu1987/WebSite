@@ -121,11 +121,13 @@ const createKioskConfig = () => ({
       audioEn: "https://cdn.example.com/hall-en.mp3",
       products: [
         {
+          itemType: "PRODUCT",
           id: "101",
           code: "P-101",
           nameCn: "导丝系统",
           nameEn: "Guidewire System",
           previewImageUrl: "https://cdn.example.com/product.png",
+          layout: { x: 0, y: 0, width: 1, height: 1 },
           subtitleZh: "产品中文讲解",
           subtitleEn: "English product narration",
           audioZh: "https://cdn.example.com/product-zh.mp3",

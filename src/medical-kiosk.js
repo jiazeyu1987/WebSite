@@ -145,8 +145,11 @@ const KIOSK_COPY = {
     productErrorTitle: "产品详情加载失败",
     productBackLabel: "返回展厅",
     productSummaryEyebrow: "产品详情",
+    awardSummaryEyebrow: "奖项详情",
     productFieldsTitle: "产品详细信息",
+    awardFieldsTitle: "奖项讲解",
     productFieldsEmpty: "当前产品未发布公开详细字段。",
+    awardFieldsEmpty: "当前奖项未发布讲解。",
     productAttachmentsTitle: "附件资料",
     productAttachmentsEmpty: "当前产品未发布附件资料。",
     productAttachmentImageLabel: "图片",
@@ -156,7 +159,10 @@ const KIOSK_COPY = {
       "附件资料只能在 Win7 展厅客户端中调用电脑默认软件打开，当前浏览器环境不支持打开本地发布资产。",
     productAttachmentOpenFailed: "附件打开失败。",
     companyTagLabel: "公司展示",
-    productCodeLabel: "产品编码"
+    productCodeLabel: "产品编码",
+    awardCodeLabel: "奖项编码",
+    awardIssuerLabel: "颁发单位",
+    awardDateLabel: "日期/期限"
   },
   en: {
     languageLabel: "Language toggle",
@@ -205,8 +211,11 @@ const KIOSK_COPY = {
     productErrorTitle: "Failed to load product detail",
     productBackLabel: "Back to hall",
     productSummaryEyebrow: "Product Detail",
+    awardSummaryEyebrow: "Award Detail",
     productFieldsTitle: "Product Details",
+    awardFieldsTitle: "Award Narration",
     productFieldsEmpty: "No public product detail fields have been published.",
+    awardFieldsEmpty: "No public award narration has been published.",
     productAttachmentsTitle: "Attachments",
     productAttachmentsEmpty: "No product attachments have been published.",
     productAttachmentImageLabel: "Image",
@@ -216,7 +225,10 @@ const KIOSK_COPY = {
       "Attachments can only be opened by the Win7 showroom client through the computer default application. This browser cannot open local release assets.",
     productAttachmentOpenFailed: "Failed to open attachment.",
     companyTagLabel: "Company display",
-    productCodeLabel: "Product code"
+    productCodeLabel: "Product code",
+    awardCodeLabel: "Award code",
+    awardIssuerLabel: "Issuer",
+    awardDateLabel: "Date / Term"
   }
 }
 
@@ -804,6 +816,7 @@ const createProductCardMarkup = (product, language) => {
   <article
     class="kiosk-card${hasAttachments ? " kiosk-card--has-attachments" : ""}"
     data-product-card
+    data-item-type="${product.itemType ?? "PRODUCT"}"
     data-product-id="${product.id}"
     data-product-layout="canvas-rect"
     style="${createProductLayoutStyle(product)}"
@@ -886,16 +899,26 @@ const createProductAttachmentsMarkup = (product, state) => {
 const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) => {
   const copy = getUiCopy(state.language)
   const detail = product
+  const isAward = product.itemType === "AWARD"
   const productName = getProductName(product, state.language)
   const hallTitle = getHallName(hall, state.language)
-  const visibleFields = getVisibleBilingualFields(detail?.bilingualPublicFields, state.language)
+  const visibleFields = isAward
+    ? [
+        { label: copy.awardIssuerLabel, value: product.issuer },
+        { label: copy.awardDateLabel, value: product.awardDateText },
+        {
+          label: state.language === "en" ? copy.awardFieldsTitle : copy.awardFieldsTitle,
+          value: state.language === "en" ? product.subtitleEn : product.subtitleZh
+        }
+      ].filter((field) => typeof field.value === "string" && field.value.trim() !== "")
+    : getVisibleBilingualFields(detail?.bilingualPublicFields, state.language)
   const playbackFailureMarkup =
     state.playbackStatus === "failed"
       ? `<p class="kiosk-detail__state" data-speaking-state>${state.playbackMessage}</p>`
       : ""
 
   return `
-    <section class="kiosk-detail" data-product-detail-id="${product.id}">
+    <section class="kiosk-detail" data-product-detail-id="${product.id}" data-item-type="${product.itemType ?? "PRODUCT"}">
       <div class="kiosk-detail__layout" data-product-detail-layout>
         <div class="kiosk-detail__main" data-product-detail-main>
           <article class="kiosk-detail__hero">
@@ -906,18 +929,18 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
               </div>
             </div>
             <div class="kiosk-detail__copy" data-product-summary-content>
-              <p class="kiosk-detail__eyebrow">${copy.productSummaryEyebrow} / ${hallTitle}</p>
+              <p class="kiosk-detail__eyebrow">${isAward ? copy.awardSummaryEyebrow : copy.productSummaryEyebrow} / ${hallTitle}</p>
               <h2 class="kiosk-detail__title" data-product-detail-title>${productName}</h2>
               <div class="kiosk-detail__tags" data-product-tags>
                 <span class="kiosk-detail__tag" data-product-tag>${hallTitle}</span>
-                <span class="kiosk-detail__tag" data-product-tag>${copy.productCodeLabel}: ${product.code}</span>
+                <span class="kiosk-detail__tag" data-product-tag>${isAward ? copy.awardCodeLabel : copy.productCodeLabel}: ${product.code}</span>
               </div>
               ${createProductAttachmentsMarkup(product, state)}
             </div>
           </article>
           <section class="kiosk-detail__description" data-product-description-panel>
             <div class="kiosk-detail__description-header">
-              <h3 class="kiosk-detail__description-title" data-product-description-title>${copy.productFieldsTitle}</h3>
+              <h3 class="kiosk-detail__description-title" data-product-description-title>${isAward ? copy.awardFieldsTitle : copy.productFieldsTitle}</h3>
               ${createWaveMarkup(state.playbackStatus === "playing" && !state.isMuted)}
             </div>
             <div class="kiosk-detail__description-copy">
@@ -932,7 +955,7 @@ const createProductDetailMarkup = (hall, product, state, voiceLines, hasAudio) =
                         `
                       )
                       .join("")
-                  : `<p data-product-description-line>${copy.productFieldsEmpty}</p>`
+                  : `<p data-product-description-line>${isAward ? copy.awardFieldsEmpty : copy.productFieldsEmpty}</p>`
               }
             </div>
           </section>

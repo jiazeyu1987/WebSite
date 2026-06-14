@@ -43,8 +43,11 @@ export const createMockShowroomWebsiteConfig = () => ({
       previewImageUrl: "https://cdn.example.com/hall-cardiology.png",
       audioZhUrl: "https://cdn.example.com/hall-cardiology-zh.mp3",
       audioEnUrl: "https://cdn.example.com/hall-cardiology-en.mp3",
-      products: [
+      items: [
         {
+          itemType: "PRODUCT",
+          itemId: 101,
+          itemCode: "P-101",
           productId: 101,
           productCode: "P-101",
           nameCn: "导丝系统",
@@ -77,6 +80,9 @@ export const createMockShowroomWebsiteConfig = () => ({
           ]
         },
         {
+          itemType: "PRODUCT",
+          itemId: 102,
+          itemCode: "P-102",
           productId: 102,
           productCode: "P-102",
           nameCn: "球囊系统",
@@ -107,6 +113,27 @@ export const createMockShowroomWebsiteConfig = () => ({
               valueEn: "2.0mm - 4.0mm"
             }
           ]
+        },
+        {
+          itemType: "AWARD",
+          itemId: 301,
+          itemCode: "AWARD-301",
+          awardId: 301,
+          awardCode: "AWARD-301",
+          nameCn: "年度创新奖",
+          nameEn: "Annual Innovation Award",
+          incompleteFlag: false,
+          issuer: "上海市科学技术委员会",
+          awardDateText: "2026",
+          previewImageUrl: "https://cdn.example.com/award-301.png",
+          layoutX: 0.25,
+          layoutY: 0.1,
+          layoutWidth: 0.5,
+          layoutHeight: 0.8,
+          descriptionZh: "年度创新奖中文讲解",
+          descriptionEn: "Annual innovation award narration",
+          audioZhUrl: "https://cdn.example.com/award-301-zh.mp3",
+          audioEnUrl: "https://cdn.example.com/award-301-en.mp3"
         }
       ]
     },
@@ -120,8 +147,11 @@ export const createMockShowroomWebsiteConfig = () => ({
       previewImageUrl: "https://cdn.example.com/hall-neurology.png",
       audioZhUrl: "https://cdn.example.com/hall-neurology-zh.mp3",
       audioEnUrl: "https://cdn.example.com/hall-neurology-en.mp3",
-      products: [
+      items: [
         {
+          itemType: "PRODUCT",
+          itemId: 201,
+          itemCode: "P-201",
           productId: 201,
           productCode: "P-201",
           nameCn: "导管系统",

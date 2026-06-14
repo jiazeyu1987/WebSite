@@ -552,6 +552,10 @@ const mapReleaseDocumentEntry = (documentEntry, label) => {
     mapped.productId = requirePositiveId(documentObject.productId, `${label}.productId`)
   }
 
+  if (kind === "award-detail") {
+    mapped.awardId = requirePositiveId(documentObject.awardId, `${label}.awardId`)
+  }
+
   return mapped
 }
 
@@ -593,11 +597,48 @@ const mapShowroomProduct = (product, label) => {
   }
 }
 
+const mapShowroomMixedItem = (item, label) => {
+  const itemObject = requireObject(item, label)
+  const itemType = requireString(itemObject.itemType, `${label}.itemType`)
+  if (!["PRODUCT", "AWARD"].includes(itemType)) {
+    throw new Error(`${label}.itemType must be PRODUCT or AWARD.`)
+  }
+
+  const itemId =
+    itemType === "PRODUCT"
+      ? requirePositiveId(itemObject.productId ?? itemObject.itemId, `${label}.productId`)
+      : requirePositiveId(itemObject.awardId ?? itemObject.itemId, `${label}.awardId`)
+
+  return {
+    itemType,
+    id: itemId,
+    code: requireString(itemObject.productCode ?? itemObject.awardCode ?? itemObject.itemCode, `${label}.itemCode`),
+    nameCn: requirePresentString(itemObject.nameCn, `${label}.nameCn`),
+    nameEn: requirePresentString(itemObject.nameEn, `${label}.nameEn`),
+    incompleteFlag: typeof itemObject.incompleteFlag === "boolean" ? itemObject.incompleteFlag : false,
+    previewImageUrl: requireString(itemObject.previewImageUrl, `${label}.previewImageUrl`),
+    layout: mapProductLayout(itemObject, label),
+    subtitleZh: requirePresentString(itemObject.subtitleZh ?? itemObject.descriptionZh ?? "", `${label}.subtitleZh`),
+    subtitleEn: requirePresentString(itemObject.subtitleEn ?? itemObject.descriptionEn ?? "", `${label}.subtitleEn`),
+    audioZh: readOptionalString(itemObject.audioZhUrl, `${label}.audioZhUrl`),
+    audioEn: readOptionalString(itemObject.audioEnUrl, `${label}.audioEnUrl`),
+    issuer: readOptionalString(itemObject.issuer, `${label}.issuer`),
+    awardDateText: readOptionalString(itemObject.awardDateText, `${label}.awardDateText`),
+    bilingualPublicFields:
+      itemType === "PRODUCT"
+        ? requireArray(itemObject.bilingualPublicFields, `${label}.bilingualPublicFields`).map((field, fieldIndex) =>
+            mapProductBilingualPublicField(field, `${label}.bilingualPublicFields[${fieldIndex}]`)
+          )
+        : [],
+    attachments: itemType === "PRODUCT" ? mapOptionalProductAttachments(itemObject.attachments, `${label}.attachments`) : []
+  }
+}
+
 const mapShowroomList = (showrooms, label) =>
   showrooms.map((showroom, showroomIndex) => {
     const showroomLabel = `${label}[${showroomIndex}]`
     const showroomObject = requireObject(showroom, showroomLabel)
-    const products = Array.isArray(showroomObject.products) ? showroomObject.products : []
+    const items = requireArray(showroomObject.items, `${showroomLabel}.items`)
 
     return {
       id: requirePositiveId(showroomObject.hallId, `${showroomLabel}.hallId`),
@@ -609,8 +650,8 @@ const mapShowroomList = (showrooms, label) =>
       previewImageUrl: requireString(showroomObject.previewImageUrl, `${showroomLabel}.previewImageUrl`),
       audioZh: readOptionalString(showroomObject.audioZhUrl, `${showroomLabel}.audioZhUrl`),
       audioEn: readOptionalString(showroomObject.audioEnUrl, `${showroomLabel}.audioEnUrl`),
-      products: products.map((product, productIndex) =>
-        mapShowroomProduct(product, `${showroomLabel}.products[${productIndex}]`)
+      products: items.map((item, itemIndex) =>
+        mapShowroomMixedItem(item, `${showroomLabel}.items[${itemIndex}]`)
       )
     }
   })
@@ -687,7 +728,7 @@ const mapWebsiteIndexDocument = (payload) => {
     showrooms: showrooms.map((showroom, showroomIndex) => {
       const showroomLabel = `showrooms[${showroomIndex}]`
       const showroomObject = requireObject(showroom, showroomLabel)
-      const showroomProducts = requireArray(showroomObject.products, `${showroomLabel}.products`)
+      const showroomItems = requireArray(showroomObject.items, `${showroomLabel}.items`)
 
       return {
         hallId: requirePositiveId(showroomObject.hallId, `${showroomLabel}.hallId`),
@@ -699,19 +740,30 @@ const mapWebsiteIndexDocument = (payload) => {
         previewImage: mapReleaseAssetRef(showroomObject.previewImage, `${showroomLabel}.previewImage`),
         audioZh: mapOptionalReleaseAssetRef(showroomObject.audioZh, `${showroomLabel}.audioZh`),
         audioEn: mapOptionalReleaseAssetRef(showroomObject.audioEn, `${showroomLabel}.audioEn`),
-        products: showroomProducts.map((product, productIndex) => {
-          const productLabel = `${showroomLabel}.products[${productIndex}]`
-          const productObject = requireObject(product, productLabel)
+        items: showroomItems.map((item, itemIndex) => {
+          const itemLabel = `${showroomLabel}.items[${itemIndex}]`
+          const itemObject = requireObject(item, itemLabel)
+          const itemType = requireString(itemObject.itemType, `${itemLabel}.itemType`)
+          if (!["PRODUCT", "AWARD"].includes(itemType)) {
+            throw new Error(`${itemLabel}.itemType must be PRODUCT or AWARD.`)
+          }
+          const itemId =
+            itemType === "PRODUCT"
+              ? requirePositiveId(itemObject.productId ?? itemObject.itemId, `${itemLabel}.productId`)
+              : requirePositiveId(itemObject.awardId ?? itemObject.itemId, `${itemLabel}.awardId`)
 
           return {
-            productId: requirePositiveId(productObject.productId, `${productLabel}.productId`),
-            productCode: requireString(productObject.productCode, `${productLabel}.productCode`),
-            nameCn: requirePresentString(productObject.nameCn, `${productLabel}.nameCn`),
-            nameEn: requirePresentString(productObject.nameEn, `${productLabel}.nameEn`),
-            incompleteFlag: typeof productObject.incompleteFlag === "boolean" ? productObject.incompleteFlag : false,
-            previewImage: mapReleaseAssetRef(productObject.previewImage, `${productLabel}.previewImage`),
-            layout: mapProductLayout(productObject, productLabel),
-            detailDocumentId: requireString(productObject.detailDocumentId, `${productLabel}.detailDocumentId`)
+            itemType,
+            itemId,
+            itemCode: requireString(itemObject.productCode ?? itemObject.awardCode ?? itemObject.itemCode, `${itemLabel}.itemCode`),
+            nameCn: requirePresentString(itemObject.nameCn, `${itemLabel}.nameCn`),
+            nameEn: requirePresentString(itemObject.nameEn, `${itemLabel}.nameEn`),
+            incompleteFlag: typeof itemObject.incompleteFlag === "boolean" ? itemObject.incompleteFlag : false,
+            issuer: readOptionalString(itemObject.issuer, `${itemLabel}.issuer`),
+            awardDateText: readOptionalString(itemObject.awardDateText, `${itemLabel}.awardDateText`),
+            previewImage: mapReleaseAssetRef(itemObject.previewImage, `${itemLabel}.previewImage`),
+            layout: mapProductLayout(itemObject, itemLabel),
+            detailDocumentId: requireString(itemObject.detailDocumentId, `${itemLabel}.detailDocumentId`)
           }
         })
       }
@@ -739,6 +791,26 @@ const mapProductDetailDocument = (payload) => {
   }
 }
 
+const mapAwardDetailDocument = (payload) => {
+  const document = requireObject(payload, "award detail payload")
+
+  return {
+    documentId: requireString(document.documentId, "documentId"),
+    kind: requireString(document.kind, "kind"),
+    releaseId: requireString(document.releaseId, "releaseId"),
+    contentHash: requireString(document.contentHash, "contentHash"),
+    awardId: requirePositiveId(document.awardId, "awardId"),
+    nameCn: requirePresentString(document.nameCn, "nameCn"),
+    nameEn: requirePresentString(document.nameEn, "nameEn"),
+    descriptionZh: requirePresentString(document.descriptionZh, "descriptionZh"),
+    descriptionEn: requirePresentString(document.descriptionEn, "descriptionEn"),
+    issuer: requirePresentString(document.issuer, "issuer"),
+    awardDateText: requirePresentString(document.awardDateText, "awardDateText"),
+    audioZh: mapOptionalReleaseAssetRef(document.audioZh, "audioZh"),
+    audioEn: mapOptionalReleaseAssetRef(document.audioEn, "audioEn")
+  }
+}
+
 export const mapReleaseDocumentPayload = (payload) => {
   const document = requireObject(payload, "release document payload")
   const kind = requireString(document.kind, "kind")
@@ -749,6 +821,10 @@ export const mapReleaseDocumentPayload = (payload) => {
 
   if (kind === "product-detail") {
     return mapProductDetailDocument(payload)
+  }
+
+  if (kind === "award-detail") {
+    return mapAwardDetailDocument(payload)
   }
 
   throw new Error(`kind ${kind} is not supported.`)
@@ -787,33 +863,58 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
   const showrooms = []
 
   for (const showroom of websiteIndex.showrooms) {
-    const mappedProducts = []
+    const mappedItems = []
 
-    for (const product of showroom.products) {
-      const detail = productDetails[product.detailDocumentId]
+    for (const item of showroom.items) {
+      const detail = productDetails[item.detailDocumentId]
       if (!detail) {
-        throw new Error(`product detail ${product.detailDocumentId} is required.`)
+        throw new Error(`${item.itemType.toLowerCase()} detail ${item.detailDocumentId} is required.`)
       }
 
-      mappedProducts.push({
-        id: product.productId,
-        code: product.productCode,
-        nameCn: product.nameCn,
-        nameEn: product.nameEn,
-        incompleteFlag: product.incompleteFlag,
-        previewImageUrl: await resolveAssetUrl(product.previewImage, assetUrlResolver, `${product.detailDocumentId}.previewImage`),
-        layout: product.layout,
-        subtitleZh: detail.subtitleZh,
-        subtitleEn: detail.subtitleEn,
-        audioZh: await resolveAssetUrl(detail.audioZh, assetUrlResolver, `${product.detailDocumentId}.audioZh`),
-        audioEn: await resolveAssetUrl(detail.audioEn, assetUrlResolver, `${product.detailDocumentId}.audioEn`),
-        bilingualPublicFields: requireArray(
-          detail.bilingualPublicFields,
-          `${product.detailDocumentId}.bilingualPublicFields`
-        ).map((field, fieldIndex) =>
-          mapProductBilingualPublicField(field, `${product.detailDocumentId}.bilingualPublicFields[${fieldIndex}]`)
-        ),
-        attachments: mapOptionalProductAttachments(detail.attachments, `${product.detailDocumentId}.attachments`)
+      if (item.itemType === "PRODUCT") {
+        mappedItems.push({
+          itemType: "PRODUCT",
+          id: item.itemId,
+          code: item.itemCode,
+          nameCn: item.nameCn,
+          nameEn: item.nameEn,
+          incompleteFlag: item.incompleteFlag,
+          previewImageUrl: await resolveAssetUrl(item.previewImage, assetUrlResolver, `${item.detailDocumentId}.previewImage`),
+          layout: item.layout,
+          subtitleZh: detail.subtitleZh,
+          subtitleEn: detail.subtitleEn,
+          audioZh: await resolveAssetUrl(detail.audioZh, assetUrlResolver, `${item.detailDocumentId}.audioZh`),
+          audioEn: await resolveAssetUrl(detail.audioEn, assetUrlResolver, `${item.detailDocumentId}.audioEn`),
+          issuer: "",
+          awardDateText: "",
+          bilingualPublicFields: requireArray(
+            detail.bilingualPublicFields,
+            `${item.detailDocumentId}.bilingualPublicFields`
+          ).map((field, fieldIndex) =>
+            mapProductBilingualPublicField(field, `${item.detailDocumentId}.bilingualPublicFields[${fieldIndex}]`)
+          ),
+          attachments: mapOptionalProductAttachments(detail.attachments, `${item.detailDocumentId}.attachments`)
+        })
+        continue
+      }
+
+      mappedItems.push({
+        itemType: "AWARD",
+        id: item.itemId,
+        code: item.itemCode,
+        nameCn: item.nameCn,
+        nameEn: item.nameEn,
+        incompleteFlag: item.incompleteFlag,
+        previewImageUrl: await resolveAssetUrl(item.previewImage, assetUrlResolver, `${item.detailDocumentId}.previewImage`),
+        layout: item.layout,
+        subtitleZh: detail.descriptionZh,
+        subtitleEn: detail.descriptionEn,
+        audioZh: await resolveOptionalAssetUrl(detail.audioZh, assetUrlResolver, `${item.detailDocumentId}.audioZh`),
+        audioEn: await resolveOptionalAssetUrl(detail.audioEn, assetUrlResolver, `${item.detailDocumentId}.audioEn`),
+        issuer: detail.issuer,
+        awardDateText: detail.awardDateText,
+        bilingualPublicFields: [],
+        attachments: []
       })
     }
 
@@ -827,7 +928,7 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
       previewImageUrl: await resolveAssetUrl(showroom.previewImage, assetUrlResolver, `${showroom.hallCode}.previewImage`),
       audioZh: await resolveOptionalAssetUrl(showroom.audioZh, assetUrlResolver, `${showroom.hallCode}.audioZh`),
       audioEn: await resolveOptionalAssetUrl(showroom.audioEn, assetUrlResolver, `${showroom.hallCode}.audioEn`),
-      products: mappedProducts
+      products: mappedItems
     })
   }
 
@@ -859,12 +960,15 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
     previewImageUrl: showroom.previewImageUrl,
     audioZhUrl: showroom.audioZh,
     audioEnUrl: showroom.audioEn,
-    products: showroom.products.map((product, productIndex) => {
+    items: showroom.products.map((product, productIndex) => {
       const layout = normalizeInternalProductLayout(
         product.layout,
         `showrooms[${showroomIndex}].products[${productIndex}]`
       )
       return {
+        itemType: product.itemType ?? "PRODUCT",
+        itemId: product.id,
+        itemCode: product.code,
         productId: product.id,
         productCode: product.code,
         nameCn: product.nameCn,
@@ -879,6 +983,8 @@ const mapShowroomConfigToWebsiteConfigPayload = (config) => ({
         subtitleEn: product.subtitleEn,
         audioZhUrl: product.audioZh,
         audioEnUrl: product.audioEn,
+        issuer: product.issuer ?? "",
+        awardDateText: product.awardDateText ?? "",
         bilingualPublicFields: product.bilingualPublicFields,
         attachments: product.attachments
       }
@@ -919,6 +1025,23 @@ export const createDocumentIntegrityPayload = (document) => {
       audioEn: document.audioEn,
       bilingualPublicFields: document.bilingualPublicFields,
       attachments: document.attachments
+    })
+  }
+
+  if (document.kind === "award-detail") {
+    return JSON.stringify({
+      documentId: document.documentId,
+      kind: document.kind,
+      releaseId: document.releaseId,
+      awardId: document.awardId,
+      nameCn: document.nameCn,
+      nameEn: document.nameEn,
+      descriptionZh: document.descriptionZh,
+      descriptionEn: document.descriptionEn,
+      issuer: document.issuer,
+      awardDateText: document.awardDateText,
+      audioZh: document.audioZh,
+      audioEn: document.audioEn
     })
   }
 
@@ -1184,7 +1307,7 @@ export const fetchShowroomWebsiteConfigPayload = async ({
 
   const websiteIndex = documents[manifest.rootDocumentId]
   const productDetails = Object.fromEntries(
-    Object.entries(documents).filter(([, document]) => document.kind === "product-detail")
+    Object.entries(documents).filter(([, document]) => ["product-detail", "award-detail"].includes(document.kind))
   )
 
   const config = await mapInstalledReleaseDocumentsToShowroomConfig({

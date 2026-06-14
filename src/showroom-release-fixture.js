@@ -150,7 +150,7 @@ export const createMockShowroomReleaseFixture = async ({
         mimeType: hallAudioEn.mimeType,
         bytes: hallAudioEn.bytes
       },
-      products: []
+      items: []
     }
 
     for (const [productIndex, product] of hall.products.entries()) {
@@ -187,7 +187,10 @@ export const createMockShowroomReleaseFixture = async ({
           contentHash: attachmentAsset.contentHash
         })
       }
-      showroomEntry.products.push({
+      showroomEntry.items.push({
+        itemType: "PRODUCT",
+        itemId: String(product.productId),
+        itemCode: product.productCode,
         productId: String(product.productId),
         productCode: product.productCode,
         nameCn: product.nameCn,

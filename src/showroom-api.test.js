@@ -6,6 +6,7 @@ import {
   createSha256Hex,
   fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
+  mapInstalledReleaseDocumentsToShowroomConfig,
   mapReleaseDocumentPayload,
   mapShowroomWebsiteConfig,
   MAX_LOCAL_CACHE_BYTES,
@@ -59,7 +60,8 @@ describe("showroom release cache defaults", () => {
 const createWebsiteConfigPayload = ({
   releaseLabel = "A",
   sharedCompanyImage = true
-} = {}) => ({
+} = {}) => {
+  const payload = {
   company: {
     companyId: 1,
     name: "瑛泰",
@@ -174,7 +176,22 @@ const createWebsiteConfigPayload = ({
       ]
     }
   ]
-})
+  }
+  for (const showroom of payload.showrooms) {
+    Object.defineProperty(showroom, "items", {
+      enumerable: true,
+      get() {
+        return this.products
+      }
+    })
+    for (const product of showroom.products) {
+      product.itemType = "PRODUCT"
+      product.itemId = product.productId
+      product.itemCode = product.productCode
+    }
+  }
+  return payload
+}
 
 const createFixtureFetch = (fixture, options = {}) => {
   const routes = fixture.buildRoutes(options.routeOptions ?? TEST_ROUTES)
@@ -414,7 +431,7 @@ describe("mapShowroomWebsiteConfig", () => {
     delete payload.showrooms[0].products[0].bilingualPublicFields
 
     expect(() => mapShowroomWebsiteConfig(payload)).toThrow(
-      "showrooms[0].products[0].bilingualPublicFields is required."
+      "showrooms[0].items[0].bilingualPublicFields is required."
     )
   })
 
@@ -845,8 +862,82 @@ describe("createShowroomReleaseRuntime", () => {
       }
     })
 
-    expect(websiteIndex.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+    expect(websiteIndex.showrooms[0].items[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
     expect(activeConfig.showrooms[0].products[0].layout).toEqual({ x: 0, y: 0, width: 1, height: 1 })
+  })
+
+  it("maps mixed product and award items from release documents into the installed showroom config", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "AWARD" })
+    })
+    const websiteIndexDocument = fixture.documents.get("website-index")
+    websiteIndexDocument.showrooms[0].items = [
+      ...websiteIndexDocument.showrooms[0].items,
+      {
+        itemType: "AWARD",
+        itemId: "88",
+        itemCode: "AWARD-088",
+        nameCn: "年度创新奖",
+        nameEn: "Annual Innovation Award",
+        issuer: "上海市科学技术委员会",
+        awardDateText: "2026",
+        previewImage: websiteIndexDocument.showrooms[0].items[0].previewImage,
+        layoutX: 0.1,
+        layoutY: 0.1,
+        layoutWidth: 0.4,
+        layoutHeight: 0.4,
+        detailDocumentId: "award-detail-88"
+      }
+    ]
+    fixture.documents.set("award-detail-88", {
+      documentId: "award-detail-88",
+      kind: "award-detail",
+      releaseId: fixture.probe.releaseId,
+      contentHash: "hash-award-detail-88",
+      awardId: "88",
+      nameCn: "年度创新奖",
+      nameEn: "Annual Innovation Award",
+      descriptionZh: "奖项中文讲解",
+      descriptionEn: "Award narration",
+      issuer: "上海市科学技术委员会",
+      awardDateText: "2026",
+      audioZh: websiteIndexDocument.company.audioZh,
+      audioEn: websiteIndexDocument.company.audioEn
+    })
+    const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
+
+    const activeConfig = await mapInstalledReleaseDocumentsToShowroomConfig({
+      websiteIndex,
+      productDetails: {
+        "product-detail-240": mapReleaseDocumentPayload(fixture.documents.get("product-detail-240")),
+        "award-detail-88": mapReleaseDocumentPayload(fixture.documents.get("award-detail-88"))
+      },
+      assetUrlResolver: async (asset) => `/assets/${asset.assetId}/${asset.contentHash}`
+    })
+
+    expect(activeConfig.showrooms[0].products).toHaveLength(2)
+    expect(activeConfig.showrooms[0].products[1]).toMatchObject({
+      itemType: "AWARD",
+      id: "88",
+      code: "AWARD-088",
+      nameCn: "年度创新奖",
+      issuer: "上海市科学技术委员会",
+      awardDateText: "2026",
+      subtitleZh: "奖项中文讲解",
+      subtitleEn: "Award narration"
+    })
+  })
+
+  it("fails fast when release website-index omits mixed items", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "NO-ITEMS" })
+    })
+    const websiteIndexDocument = fixture.documents.get("website-index")
+    delete websiteIndexDocument.showrooms[0].items
+
+    expect(() => mapReleaseDocumentPayload(websiteIndexDocument)).toThrow(
+      "showrooms[0].items is required."
+    )
   })
 
   it("fails fast when release website-index omits all layout fields", async () => {
@@ -854,10 +945,10 @@ describe("createShowroomReleaseRuntime", () => {
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "LEGACY-LAYOUT" })
     })
     const websiteIndexDocument = fixture.documents.get("website-index")
-    delete websiteIndexDocument.showrooms[0].products[0].layoutX
-    delete websiteIndexDocument.showrooms[0].products[0].layoutY
-    delete websiteIndexDocument.showrooms[0].products[0].layoutWidth
-    delete websiteIndexDocument.showrooms[0].products[0].layoutHeight
+    delete websiteIndexDocument.showrooms[0].items[0].layoutX
+    delete websiteIndexDocument.showrooms[0].items[0].layoutY
+    delete websiteIndexDocument.showrooms[0].items[0].layoutWidth
+    delete websiteIndexDocument.showrooms[0].items[0].layoutHeight
 
     expect(() => mapReleaseDocumentPayload(websiteIndexDocument)).toThrow("SHOWROOM_PRODUCT_LAYOUT_MISSING")
   })
@@ -873,7 +964,7 @@ describe("createShowroomReleaseRuntime", () => {
     })
     const fixture = await createMockShowroomReleaseFixture({ websiteConfig })
     const websiteIndexDocument = fixture.documents.get("website-index")
-    for (const product of websiteIndexDocument.showrooms[0].products) {
+    for (const product of websiteIndexDocument.showrooms[0].items) {
       delete product.layoutX
       delete product.layoutY
       delete product.layoutWidth
@@ -894,7 +985,7 @@ describe("createShowroomReleaseRuntime", () => {
     }))
     const fixture = await createMockShowroomReleaseFixture({ websiteConfig })
     const websiteIndexDocument = fixture.documents.get("website-index")
-    for (const product of websiteIndexDocument.showrooms[0].products) {
+    for (const product of websiteIndexDocument.showrooms[0].items) {
       delete product.layoutX
       delete product.layoutY
       delete product.layoutWidth

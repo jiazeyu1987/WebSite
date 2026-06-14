@@ -1114,6 +1114,58 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
+  it("renders an award item from the hall canvas and opens the award detail", async () => {
+    const audioFactory = createAudioFactoryStub()
+    const config = createMappedWebsiteConfig()
+    config.showrooms[0].products = [
+      {
+        itemType: "AWARD",
+        id: "88",
+        code: "AWARD-088",
+        incompleteFlag: false,
+        nameCn: "年度创新奖",
+        nameEn: "Annual Innovation Award",
+        previewImageUrl: "https://cdn.example.com/award-088.png",
+        layout: { x: 0, y: 0, width: 1, height: 1 },
+        subtitleZh: "奖项中文讲解",
+        subtitleEn: "Award narration",
+        audioZh: "https://cdn.example.com/award-088-zh.mp3",
+        audioEn: "https://cdn.example.com/award-088-en.mp3",
+        issuer: "上海市科学技术委员会",
+        awardDateText: "2026",
+        bilingualPublicFields: [],
+        attachments: []
+      }
+    ]
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config),
+      createAudio: audioFactory.factory
+    })
+    await flush()
+
+    root.querySelector("[data-language-toggle-button]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    const awardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
+    awardCard?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(awardCard).not.toBeNull()
+    expect(root.querySelector('[data-product-detail-id="88"][data-item-type="AWARD"]')).not.toBeNull()
+    expect(root.querySelector("[data-product-detail-title]")?.textContent).toContain("Annual Innovation Award")
+    expect(root.textContent).toContain("Award code: AWARD-088")
+    expect(root.textContent).toContain("Issuer")
+    expect(root.textContent).toContain("上海市科学技术委员会")
+    expect(root.textContent).toContain("Date / Term")
+    expect(root.textContent).toContain("2026")
+    expect(root.querySelector("[data-voice-copy]")?.textContent).toContain("Award narration")
+
+    root.querySelector("[data-speech-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(audioFactory.controllers).toHaveLength(1)
+    expect(audioFactory.controllers[0].src).toBe("https://cdn.example.com/award-088-en.mp3")
+  })
+
   it("renders product attachments inside the product summary area below the title tags", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
