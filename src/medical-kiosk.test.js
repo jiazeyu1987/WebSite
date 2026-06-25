@@ -112,10 +112,17 @@ const createMappedWebsiteConfig = () => ({
             },
             {
               fieldCode: "core_selling_points",
-              labelZh: "核心卖点",
-              labelEn: "Core Selling Points",
-              valueZh: "更顺滑",
-              valueEn: "Smoother delivery"
+              labelZh: "在售国家",
+              labelEn: "Countries on Sale",
+              valueZh: "中国",
+              valueEn: "China"
+            },
+            {
+              fieldCode: "pipeline_layout",
+              labelZh: "BU",
+              labelEn: "BU",
+              valueZh: "心内介入BU",
+              valueEn: "Cardiology BU"
             },
             {
               fieldCode: "product_owner_type",
@@ -193,10 +200,17 @@ const createMappedWebsiteConfig = () => ({
             },
             {
               fieldCode: "core_selling_points",
-              labelZh: "核心卖点",
-              labelEn: "Core Selling Points",
-              valueZh: "更稳定",
-              valueEn: "More stable support"
+              labelZh: "在售国家",
+              labelEn: "Countries on Sale",
+              valueZh: "德国",
+              valueEn: "Germany"
+            },
+            {
+              fieldCode: "pipeline_layout",
+              labelZh: "BU",
+              labelEn: "BU",
+              valueZh: "神经介入BU",
+              valueEn: "Neurology BU"
             }
           ],
           attachments: []
@@ -488,6 +502,168 @@ describe("createMedicalKioskApp", () => {
     expect(secondProductCard.style.width).toBe("70%")
     expect(secondProductCard.style.height).toBe("100%")
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
+  })
+
+  it("shows a BU layout toggle only on hall gallery and switches between original canvas and BU layout", async () => {
+    const config = createMappedWebsiteConfig()
+    const guidewire = config.showrooms[0].products[0]
+    config.showrooms[0].products = [
+      {
+        ...guidewire,
+        id: "101",
+        code: "P-101",
+        layout: { x: 0, y: 0, width: 0.33, height: 0.5 }
+      },
+      {
+        ...guidewire,
+        id: "103",
+        code: "P-103",
+        nameCn: "Balloon System CN",
+        nameEn: "Balloon System",
+        previewImageUrl: "https://cdn.example.com/product-103.png",
+        attachments: [],
+        layout: { x: 0.33, y: 0, width: 0.33, height: 0.5 },
+        bilingualPublicFields: guidewire.bilingualPublicFields.map((field) =>
+          field.fieldCode === "pipeline_layout"
+            ? { ...field, valueZh: "外周介入BU", valueEn: "Peripheral BU" }
+            : field
+        )
+      },
+      {
+        ...guidewire,
+        id: "102",
+        code: "P-102",
+        nameCn: "Stent System CN",
+        nameEn: "Stent System",
+        previewImageUrl: "https://cdn.example.com/product-102.png",
+        attachments: [],
+        layout: { x: 0.66, y: 0, width: 0.34, height: 0.5 },
+        bilingualPublicFields: guidewire.bilingualPublicFields.map((field) =>
+          field.fieldCode === "pipeline_layout"
+            ? { ...field, valueZh: "", valueEn: "" }
+            : field
+        )
+      },
+      {
+        itemType: "AWARD",
+        id: "301",
+        code: "AWARD-301",
+        incompleteFlag: false,
+        nameCn: "年度创新奖",
+        nameEn: "Annual Innovation Award",
+        previewImageUrl: "https://cdn.example.com/award-301.png",
+        layout: { x: 0.1, y: 0.72, width: 0.24, height: 0.2 },
+        subtitleZh: "奖项中文讲解",
+        subtitleEn: "Award narration",
+        audioZh: "https://cdn.example.com/award-301-zh.mp3",
+        audioEn: "https://cdn.example.com/award-301-en.mp3",
+        issuer: "上海市科学技术委员会",
+        awardDateText: "2026",
+        bilingualPublicFields: [],
+        attachments: []
+      }
+    ]
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+
+    expect(root.querySelector("[data-bu-layout-toggle]")).toBeNull()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const toggle = root.querySelector("[data-bu-layout-toggle]")
+    expect(toggle).not.toBeNull()
+    expect(toggle?.textContent).toContain("BU重排")
+    expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
+
+    toggle?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const buLayout = root.querySelector('[data-gallery-layout="bu-grid"]')
+    const groups = Array.from(root.querySelectorAll("[data-bu-group]"))
+    const cards = Array.from(root.querySelectorAll('[data-product-card][data-item-type="PRODUCT"]'))
+    const awardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
+
+    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("恢复原图")
+    expect(buLayout).not.toBeNull()
+    expect(groups.map((group) => group.getAttribute("data-bu-group"))).toEqual([
+      "外周介入BU",
+      "心内介入BU",
+      "未分类"
+    ])
+    expect(groups.map((group) => group.textContent?.replace(/\s+/g, ""))).toEqual([
+      "外周介入BU",
+      "心内介入BU",
+      "未分类"
+    ])
+    expect(cards.map((card) => card.getAttribute("data-product-id"))).toEqual(["103", "101", "102"])
+    expect(cards[0].style.width).toBe(cards[1].style.width)
+    expect(cards[1].style.width).toBe(cards[2].style.width)
+    expect(cards[0].style.height).toBe(cards[1].style.height)
+    expect(cards[1].style.height).toBe(cards[2].style.height)
+    expect(awardCard?.style.left).toBe("10%")
+    expect(awardCard?.style.top).toBe("72%")
+    expect(awardCard?.style.width).toBe("24%")
+    expect(awardCard?.style.height).toBe("20%")
+
+    root.querySelector("[data-bu-layout-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
+    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("BU重排")
+  })
+
+  it("resets BU layout when switching halls or returning from product detail", async () => {
+    const config = createMappedWebsiteConfig()
+    const guidewire = config.showrooms[0].products[0]
+    config.showrooms[0].products = [
+      guidewire,
+      {
+        ...guidewire,
+        id: "102",
+        code: "P-102",
+        nameCn: "Second Product CN",
+        nameEn: "Second Product",
+        previewImageUrl: "https://cdn.example.com/product-102.png",
+        attachments: []
+      }
+    ]
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-bu-layout-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector('[data-gallery-layout="bu-grid"]')).not.toBeNull()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
+    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("BU重排")
+
+    root.querySelector('[data-shift-category="-1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-bu-layout-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    expect(root.querySelector("[data-bu-layout-toggle]")).toBeNull()
+    expect(root.querySelector("[data-product-detail-id]")).not.toBeNull()
+
+    root.querySelector("[data-back-to-gallery]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
+    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("BU重排")
   })
 
   it("shows an explicit error when runtime config omits product layout", async () => {
@@ -1088,11 +1264,13 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-detail-title]")?.textContent).toContain("Guidewire System")
     expect(root.querySelector("[data-voice-copy]")?.textContent).toContain("English product narration")
     expect(root.querySelector("[data-voice-copy]")?.textContent).not.toContain("English hall description")
-    expect(root.querySelectorAll("[data-product-description-line]")).toHaveLength(3)
+    expect(root.querySelectorAll("[data-product-description-line]")).toHaveLength(4)
     expect(root.textContent).toContain("Target Market")
     expect(root.textContent).toContain("Cardiology")
-    expect(root.textContent).toContain("Core Selling Points")
-    expect(root.textContent).toContain("Smoother delivery")
+    expect(root.textContent).toContain("Countries on Sale")
+    expect(root.textContent).toContain("China")
+    expect(root.textContent).toContain("BU")
+    expect(root.textContent).toContain("Cardiology BU")
     expect(root.textContent).toContain("License Holder")
     expect(root.textContent).toContain("Yingtai Medical")
     expect(root.textContent).not.toContain("Product Ownership / Type")

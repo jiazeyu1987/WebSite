@@ -76,6 +76,13 @@ export const createMockShowroomWebsiteConfig = () => ({
               labelEn: "Core Selling Points",
               valueZh: "更顺滑的通过性",
               valueEn: "Smoother delivery performance"
+            },
+            {
+              fieldCode: "pipeline_layout",
+              labelZh: "BU",
+              labelEn: "BU",
+              valueZh: "心内介入BU",
+              valueEn: "Cardiology BU"
             }
           ]
         },
@@ -111,6 +118,13 @@ export const createMockShowroomWebsiteConfig = () => ({
               labelEn: "Model Specification",
               valueZh: "2.0mm - 4.0mm",
               valueEn: "2.0mm - 4.0mm"
+            },
+            {
+              fieldCode: "pipeline_layout",
+              labelZh: "BU",
+              labelEn: "BU",
+              valueZh: "",
+              valueEn: ""
             }
           ]
         },
@@ -180,6 +194,13 @@ export const createMockShowroomWebsiteConfig = () => ({
               labelEn: "Core Selling Points",
               valueZh: "更稳定的支撑表现",
               valueEn: "More stable support performance"
+            },
+            {
+              fieldCode: "pipeline_layout",
+              labelZh: "BU",
+              labelEn: "BU",
+              valueZh: "神经介入BU",
+              valueEn: "Neurology BU"
             }
           ]
         }

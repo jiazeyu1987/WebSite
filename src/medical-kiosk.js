@@ -8,6 +8,15 @@ const KIOSK_LANGUAGE_STORAGE_KEY = "medical-kiosk-language"
 const KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY = "medical-kiosk-company-detail-settings"
 const KIOSK_LAST_OPENED_HALL_STORAGE_KEY = "medical-kiosk-last-opened-hall"
 const KIOSK_LANGUAGES = new Set(["zh", "en"])
+const KIOSK_PRODUCT_BU_FIELD_CODE = "pipeline_layout"
+const KIOSK_BU_LAYOUT_COLUMNS = Object.freeze({
+  desktop: 4,
+  medium: 3,
+  narrow: 2
+})
+const KIOSK_BU_LAYOUT_TITLE_ROW_UNITS = 0.42
+const KIOSK_BU_LAYOUT_TITLE_GAP_UNITS = 0.1
+const KIOSK_BU_LAYOUT_GROUP_GAP_UNITS = 0.18
 const WIN7_SHELL_EXIT_SIGNAL = "win7_exit_requested"
 const WIN7_NATIVE_COMMAND_PREFIX = "win7_native_command "
 const WIN7_NATIVE_OPEN_RESULT_EVENT = "win7_native_open_result"
@@ -162,7 +171,10 @@ const KIOSK_COPY = {
     productCodeLabel: "产品编码",
     awardCodeLabel: "奖项编码",
     awardIssuerLabel: "颁发单位",
-    awardDateLabel: "日期/期限"
+    awardDateLabel: "日期/期限",
+    buLayoutToggleLabel: "BU重排",
+    buLayoutRestoreLabel: "恢复原图",
+    buLayoutUncategorizedLabel: "未分类"
   },
   en: {
     languageLabel: "Language toggle",
@@ -228,7 +240,10 @@ const KIOSK_COPY = {
     productCodeLabel: "Product code",
     awardCodeLabel: "Award code",
     awardIssuerLabel: "Issuer",
-    awardDateLabel: "Date / Term"
+    awardDateLabel: "Date / Term",
+    buLayoutToggleLabel: "BU Layout",
+    buLayoutRestoreLabel: "Original Layout",
+    buLayoutUncategorizedLabel: "Uncategorized"
   }
 }
 
@@ -461,6 +476,150 @@ const getVisibleBilingualFields = (fields, language) => {
       value: isEnglish(language) ? field.valueEn : field.valueZh
     }))
     .filter((field) => typeof field.value === "string" && field.value.trim() !== "")
+}
+
+const findBilingualField = (fields, fieldCode) =>
+  Array.isArray(fields) ? fields.find((field) => field?.fieldCode === fieldCode) ?? null : null
+
+const readBilingualFieldValue = (field, language) => {
+  if (!field || typeof field !== "object") {
+    return ""
+  }
+
+  const primary = language === "en" ? field.valueEn : field.valueZh
+  const secondary = language === "en" ? field.valueZh : field.valueEn
+
+  if (typeof primary === "string" && primary.trim() !== "") {
+    return primary.trim()
+  }
+
+  if (typeof secondary === "string" && secondary.trim() !== "") {
+    return secondary.trim()
+  }
+
+  return ""
+}
+
+const getProductBuLabel = (product, language) => {
+  const label = readBilingualFieldValue(findBilingualField(product?.bilingualPublicFields, KIOSK_PRODUCT_BU_FIELD_CODE), language)
+  return label !== "" ? label : getUiCopy(language).buLayoutUncategorizedLabel
+}
+
+const groupHallProductsByBu = (products, language) => {
+  const groups = new Map()
+  const uncategorizedLabel = getUiCopy(language).buLayoutUncategorizedLabel
+
+  for (const product of products) {
+    if (product?.itemType === "AWARD") {
+      continue
+    }
+
+    const label = getProductBuLabel(product, language)
+    const groupedProducts = groups.get(label) ?? []
+    groupedProducts.push(product)
+    groups.set(label, groupedProducts)
+  }
+
+  return Array.from(groups.entries())
+    .map(([label, groupedProducts]) => ({
+      label,
+      products: [...groupedProducts].sort((left, right) =>
+        String(left?.code ?? "").localeCompare(String(right?.code ?? ""), undefined, { numeric: true, sensitivity: "base" })
+      )
+    }))
+    .sort((left, right) => {
+      if (left.label === uncategorizedLabel && right.label !== uncategorizedLabel) {
+        return 1
+      }
+
+      if (right.label === uncategorizedLabel && left.label !== uncategorizedLabel) {
+        return -1
+      }
+
+      return left.label.localeCompare(right.label, language === "en" ? "en" : "zh-Hans-CN")
+    })
+}
+
+const resolveBuLayoutViewportMode = (root) => {
+  const view = root.ownerDocument?.defaultView ?? null
+  const rootWidth = root.getBoundingClientRect?.().width ?? 0
+  const viewportWidth = rootWidth > 0 ? rootWidth : view?.innerWidth ?? 1280
+
+  if (viewportWidth <= 768) {
+    return "narrow"
+  }
+
+  if (viewportWidth <= 1280) {
+    return "medium"
+  }
+
+  return "desktop"
+}
+
+const getBuLayoutColumnCount = (viewportMode) => KIOSK_BU_LAYOUT_COLUMNS[viewportMode] ?? KIOSK_BU_LAYOUT_COLUMNS.desktop
+
+const buildBuLayoutRects = (groupedProducts, viewportMode) => {
+  const columns = getBuLayoutColumnCount(viewportMode)
+  const normalizedGroups = []
+  let cursorUnits = 0
+
+  for (const group of groupedProducts) {
+    const rowCount = Math.max(1, Math.ceil(group.products.length / columns))
+    const titleStart = cursorUnits
+    const productStart = titleStart + KIOSK_BU_LAYOUT_TITLE_ROW_UNITS + KIOSK_BU_LAYOUT_TITLE_GAP_UNITS
+
+    normalizedGroups.push({
+      label: group.label,
+      titleRect: {
+        x: 0,
+        yUnits: titleStart,
+        width: 1,
+        heightUnits: KIOSK_BU_LAYOUT_TITLE_ROW_UNITS
+      },
+      products: group.products.map((product, index) => {
+        const row = Math.floor(index / columns)
+        const column = index % columns
+
+        return {
+          product,
+          rect: {
+            x: column / columns,
+            yUnits: productStart + row,
+            width: 1 / columns,
+            heightUnits: 1
+          }
+        }
+      })
+    })
+
+    cursorUnits = productStart + rowCount + KIOSK_BU_LAYOUT_GROUP_GAP_UNITS
+  }
+
+  const totalUnits = Math.max(cursorUnits - (normalizedGroups.length > 0 ? KIOSK_BU_LAYOUT_GROUP_GAP_UNITS : 0), 1)
+
+  return {
+    columns,
+    totalUnits,
+    aspectRatio: `${columns} / ${Number(totalUnits.toFixed(4))}`,
+    groups: normalizedGroups.map((group) => ({
+      label: group.label,
+      titleRect: {
+        x: group.titleRect.x,
+        y: group.titleRect.yUnits / totalUnits,
+        width: group.titleRect.width,
+        height: group.titleRect.heightUnits / totalUnits
+      },
+      products: group.products.map(({ product, rect }) => ({
+        product,
+        rect: {
+          x: rect.x,
+          y: rect.yUnits / totalUnits,
+          width: rect.width,
+          height: rect.heightUnits / totalUnits
+        }
+      }))
+    }))
+  }
 }
 
 const getHallIconSrc = (hall) => {
@@ -779,6 +938,24 @@ const createCompanyDetailMarkup = (company, state) => {
   `
 }
 
+const createBuLayoutToggleMarkup = (copy, isBuLayoutEnabled) => {
+  const label = isBuLayoutEnabled ? copy.buLayoutRestoreLabel : copy.buLayoutToggleLabel
+
+  return `
+    <button
+      class="kiosk-title-strip__action-button"
+      type="button"
+      data-bu-layout-toggle
+      data-bu-layout-enabled="${isBuLayoutEnabled ? "true" : "false"}"
+      aria-pressed="${isBuLayoutEnabled ? "true" : "false"}"
+      aria-label="${label}"
+      title="${label}"
+    >
+      ${label}
+    </button>
+  `
+}
+
 const requireProductLayout = (product) => {
   const layout = product?.layout
   if (!layout || typeof layout !== "object") {
@@ -800,8 +977,7 @@ const requireProductLayout = (product) => {
 
 const formatLayoutPercent = (value) => `${Number((value * 100).toFixed(6))}%`
 
-const createProductLayoutStyle = (product) => {
-  const layout = requireProductLayout(product)
+const createCanvasRectStyle = (layout) => {
   return [
     `left: ${formatLayoutPercent(layout.x)}`,
     `top: ${formatLayoutPercent(layout.y)}`,
@@ -810,16 +986,20 @@ const createProductLayoutStyle = (product) => {
   ].join("; ")
 }
 
-const createProductCardMarkup = (product, language) => {
+const createProductLayoutStyle = (product) => createCanvasRectStyle(requireProductLayout(product))
+
+const createProductCardMarkup = (product, language, options = {}) => {
   const hasAttachments = getProductAttachments(product).length > 0
+  const layoutStyle = options.style ?? createProductLayoutStyle(product)
+  const layoutKind = options.layoutKind ?? "canvas-rect"
   return `
   <article
     class="kiosk-card${hasAttachments ? " kiosk-card--has-attachments" : ""}"
     data-product-card
     data-item-type="${product.itemType ?? "PRODUCT"}"
     data-product-id="${product.id}"
-    data-product-layout="canvas-rect"
-    style="${createProductLayoutStyle(product)}"
+    data-product-layout="${layoutKind}"
+    style="${layoutStyle}"
     ${hasAttachments ? 'data-product-has-attachments="true"' : ""}
     aria-label="${getProductName(product, language)}"
   >
@@ -832,15 +1012,66 @@ const createProductCardMarkup = (product, language) => {
 `
 }
 
-const createGalleryMarkup = (hall, language) => `
-  <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, language)}">
-    <div class="kiosk-gallery__grid kiosk-gallery__grid--canvas" data-gallery-layout="canvas">
-      ${hall.products
-        .map((product) => createProductCardMarkup(product, language))
-        .join("")}
-    </div>
-  </section>
+const resolveGalleryCardsForRender = (hall, state) => {
+  if (!state.isBuLayoutEnabled) {
+    return {
+      layoutMode: "canvas",
+      products: hall.products
+    }
+  }
+
+  return {
+    layoutMode: "bu-grid",
+    awards: hall.products.filter((product) => product?.itemType === "AWARD"),
+    buLayout: buildBuLayoutRects(
+      groupHallProductsByBu(hall.products.filter((product) => product?.itemType !== "AWARD"), state.language),
+      state.galleryViewportMode
+    )
+  }
+}
+
+const createBuGroupMarkup = (group, language) => `
+  <div class="kiosk-gallery__bu-group" data-bu-group="${group.label}" style="${createCanvasRectStyle(group.titleRect)}">
+    <span class="kiosk-gallery__bu-group-pill">${group.label}</span>
+  </div>
+  ${group.products
+    .map(({ product, rect }) =>
+      createProductCardMarkup(product, language, {
+        style: createCanvasRectStyle(rect),
+        layoutKind: "bu-grid-rect"
+      })
+    )
+    .join("")}
 `
+
+const createGalleryMarkup = (hall, state) => {
+  const galleryCards = resolveGalleryCardsForRender(hall, state)
+
+  if (galleryCards.layoutMode === "bu-grid") {
+    return `
+      <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, state.language)}">
+        <div
+          class="kiosk-gallery__grid kiosk-gallery__grid--canvas kiosk-gallery__grid--bu"
+          data-gallery-layout="bu-grid"
+          style="aspect-ratio: ${galleryCards.buLayout.aspectRatio};"
+        >
+          ${galleryCards.buLayout.groups.map((group) => createBuGroupMarkup(group, state.language)).join("")}
+          ${galleryCards.awards.map((award) => createProductCardMarkup(award, state.language)).join("")}
+        </div>
+      </section>
+    `
+  }
+
+  return `
+    <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, state.language)}">
+      <div class="kiosk-gallery__grid kiosk-gallery__grid--canvas" data-gallery-layout="canvas">
+        ${galleryCards.products
+          .map((product) => createProductCardMarkup(product, state.language))
+          .join("")}
+      </div>
+    </section>
+  `
+}
 
 const createProductAttachmentGroupMarkup = (attachments, assetType, copy) => {
   const groupItems = attachments.filter((item) => item.attachment.assetType === assetType)
@@ -1107,6 +1338,7 @@ const resolveReadyViewData = (state) => {
   const product = hall?.products.find((item) => item.id === state.selectedProductId) ?? null
   const activeCategoryTitle = hall ? getHallName(hall, state.language) : copy.homeTitle
   const activeIconSrc = hall ? getHallIconSrc(hall) : null
+  const showBuLayoutToggle = Boolean(hall && state.screen === "gallery")
   const currentVoiceLines = hall
     ? state.screen === "product" && product
       ? splitParagraphs(getProductSubtitle(product, state.language))
@@ -1126,6 +1358,8 @@ const resolveReadyViewData = (state) => {
     activeCategoryId: state.activeCategoryId,
     activeCategoryTitle,
     activeIconSrc,
+    showBuLayoutToggle,
+    isBuLayoutEnabled: state.isBuLayoutEnabled,
     voiceLines,
     hasAudio,
     kioskScreen,
@@ -1159,7 +1393,15 @@ const createReadyHeaderLeftButtonMarkup = (copy, isProductDetail) =>
       </button>
     `
 
-const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, activeIconSrc, isProductDetail }) => `
+const createReadyHeaderMarkup = ({
+  copy,
+  activeCategoryId,
+  activeCategoryTitle,
+  activeIconSrc,
+  isProductDetail,
+  showBuLayoutToggle,
+  isBuLayoutEnabled
+}) => `
   <div class="kiosk-header__halo kiosk-header__halo--left"></div>
   <div class="kiosk-header__halo kiosk-header__halo--right"></div>
   <div
@@ -1177,6 +1419,15 @@ const createReadyHeaderMarkup = ({ copy, activeCategoryId, activeCategoryTitle, 
     <div class="kiosk-title-strip__center">
       <p class="kiosk-title-strip__title" data-active-category-title>${createActiveCategoryTitleMarkup(activeCategoryTitle, activeIconSrc)}</p>
     </div>
+    ${
+      showBuLayoutToggle
+        ? `
+          <div class="kiosk-title-strip__actions">
+            ${createBuLayoutToggleMarkup(copy, isBuLayoutEnabled)}
+          </div>
+        `
+        : ""
+    }
     ${
       isProductDetail
         ? ""
@@ -1200,7 +1451,7 @@ const createReadyScreenMarkup = (state, { company, hall, product, voiceLines, ha
     : state.screen === "product" && hall && product
       ? createProductDetailMarkup(hall, product, state, voiceLines, hasAudio)
       : hall
-        ? createGalleryMarkup(hall, state.language)
+        ? createGalleryMarkup(hall, state)
         : createHomeHeroMarkup(company, state.language, getUiCopy(state.language))
 
 const createReadyMarkup = (state) => {
@@ -1334,7 +1585,9 @@ export const createMedicalKioskApp = (root, options = {}) => {
     productAttachmentOpenErrorMessage: "",
     audioSource: "",
     activeAudio: null,
-    runtimeStatus: null
+    runtimeStatus: null,
+    isBuLayoutEnabled: false,
+    galleryViewportMode: "desktop"
   }
 
   const getCurrentBrowseCategoryKey = () => {
@@ -1347,6 +1600,10 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
   const persistBrowseLocation = () => {
     persistHallKey(storage, getCurrentBrowseCategoryKey())
+  }
+
+  const resetBuLayoutState = () => {
+    state.isBuLayoutEnabled = false
   }
 
   const resetHiddenExitState = () => {
@@ -1403,6 +1660,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     state.config = config
     state.activeHallSlot = nextActiveHallSlot
+    resetBuLayoutState()
 
     if (shouldPreserveCurrentScreen && previousScreen === "product") {
       const hall = getActiveHall()
@@ -1599,6 +1857,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     const hall = getActiveHall()
     state.activeCategoryId = getActiveCategoryId(hall)
     state.audioSource = resolveAudioSource()
+    state.galleryViewportMode = resolveBuLayoutViewportMode(root)
 
     const copy = getUiCopy(state.language)
 
@@ -1901,6 +2160,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     destroyAudio()
     resetPlaybackState()
     state.selectedProductId = null
+    resetBuLayoutState()
   }
 
   const load = async () => {
@@ -1967,6 +2227,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
     state.productAttachmentOpenErrorMessage = ""
+    resetBuLayoutState()
     saveBrowseScrollPosition()
     destroyAudio()
     resetPlaybackState()
@@ -1989,6 +2250,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
+    resetBuLayoutState()
     saveBrowseScrollPosition()
     destroyAudio()
     resetPlaybackState()
@@ -2010,8 +2272,18 @@ export const createMedicalKioskApp = (root, options = {}) => {
     state.isCompanyDetailSettingsOpen = false
     state.productAttachmentOpenErrorMessage = ""
     state.selectedProductId = null
+    resetBuLayoutState()
     render()
     restoreBrowseScrollPosition()
+  }
+
+  const toggleBuLayout = () => {
+    if (state.loadState !== "ready" || state.screen !== "gallery" || !getActiveHall()) {
+      return
+    }
+
+    state.isBuLayoutEnabled = !state.isBuLayoutEnabled
+    rerenderPreservingBrowseScroll()
   }
 
   const togglePlayback = async () => {
@@ -2369,6 +2641,11 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     if (target.closest("[data-company-detail-settings-toggle]")) {
       toggleCompanyDetailSettings()
+      return
+    }
+
+    if (target.closest("[data-bu-layout-toggle]")) {
+      toggleBuLayout()
       return
     }
 
