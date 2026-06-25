@@ -206,7 +206,7 @@ describe("button control icon assets", () => {
     expect(getButtonControlIconPath("retry-en")).toBe("/button-control-icons/retry-en.png")
   })
 
-  it("generates transparent 128x128 PNG slices for every control icon", async () => {
+  it("generates transparent 128x128 PNG slices for every control icon", { timeout: 15000 }, async () => {
     const browser = await chromium.launch()
     const page = await browser.newPage()
 

@@ -12,3 +12,13 @@
 - 2026-06-25 执行命令：`npm test`
 - 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\frontend-feature-delivery\scripts\validate_frontend_feature.py --evidence doc/tasks/20260625-kiosk-bu-layout-toggle/frontend-feature-evidence.md`
 - 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260625-kiosk-bu-layout-toggle --mode preview`
+- 2026-06-25 用户需求：修复 Website 全量测试里 `src/button-control-icons.test.js` 的旧超时问题。
+- 2026-06-25 执行命令：`Get-Content C:\Users\BJB110\.codex\skills\bug-regression-fix-loop\SKILL.md -Encoding utf8`
+- 2026-06-25 执行命令：`Get-Content C:\Users\BJB110\.codex\skills\bug-regression-fix-loop\references\bug-contract.md -Encoding utf8`
+- 2026-06-25 执行命令：`npm test -- --run src/button-control-icons.test.js`
+- 2026-06-25 执行命令：`node -e "const { chromium } = require('playwright'); ... chromium.launch() ..."`
+- 2026-06-25 执行命令：`npm test`
+- 2026-06-25 执行命令：`npm run build`
+- 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\bug-regression-fix-loop\scripts\validate_bug_regression.py --evidence doc/tasks/20260625-button-control-icons-timeout/bug-regression-evidence.md`
+- 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260625-button-control-icons-timeout --mode preview`
+- 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260625-button-control-icons-timeout --mode apply`
