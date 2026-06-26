@@ -504,7 +504,7 @@ describe("createMedicalKioskApp", () => {
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
   })
 
-  it("shows a BU layout toggle only on hall gallery and switches between original canvas and BU layout", async () => {
+  it("does not show the BU layout button on hall gallery", async () => {
     const config = createMappedWebsiteConfig()
     const guidewire = config.showrooms[0].products[0]
     config.showrooms[0].products = [
@@ -573,49 +573,13 @@ describe("createMedicalKioskApp", () => {
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
-    const toggle = root.querySelector("[data-bu-layout-toggle]")
-    expect(toggle).not.toBeNull()
-    expect(toggle?.textContent).toContain("BU重排")
+    expect(root.querySelector("[data-bu-layout-toggle]")).toBeNull()
+    expect(root.textContent).not.toContain("BU重排")
+    expect(root.textContent).not.toContain("BU Layout")
     expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
-
-    toggle?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await flush()
-
-    const buLayout = root.querySelector('[data-gallery-layout="bu-grid"]')
-    const groups = Array.from(root.querySelectorAll("[data-bu-group]"))
-    const cards = Array.from(root.querySelectorAll('[data-product-card][data-item-type="PRODUCT"]'))
-    const awardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
-
-    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("恢复原图")
-    expect(buLayout).not.toBeNull()
-    expect(groups.map((group) => group.getAttribute("data-bu-group"))).toEqual([
-      "外周介入BU",
-      "心内介入BU",
-      "未分类"
-    ])
-    expect(groups.map((group) => group.textContent?.replace(/\s+/g, ""))).toEqual([
-      "外周介入BU",
-      "心内介入BU",
-      "未分类"
-    ])
-    expect(cards.map((card) => card.getAttribute("data-product-id"))).toEqual(["103", "101", "102"])
-    expect(cards[0].style.width).toBe(cards[1].style.width)
-    expect(cards[1].style.width).toBe(cards[2].style.width)
-    expect(cards[0].style.height).toBe(cards[1].style.height)
-    expect(cards[1].style.height).toBe(cards[2].style.height)
-    expect(awardCard?.style.left).toBe("10%")
-    expect(awardCard?.style.top).toBe("72%")
-    expect(awardCard?.style.width).toBe("24%")
-    expect(awardCard?.style.height).toBe("20%")
-
-    root.querySelector("[data-bu-layout-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await flush()
-
-    expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
-    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("BU重排")
   })
 
-  it("resets BU layout when switching halls or returning from product detail", async () => {
+  it("keeps the BU layout button hidden when switching halls or returning from product detail", async () => {
     const config = createMappedWebsiteConfig()
     const guidewire = config.showrooms[0].products[0]
     config.showrooms[0].products = [
@@ -637,20 +601,17 @@ describe("createMedicalKioskApp", () => {
 
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
-    root.querySelector("[data-bu-layout-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await flush()
 
-    expect(root.querySelector('[data-gallery-layout="bu-grid"]')).not.toBeNull()
+    expect(root.querySelector("[data-bu-layout-toggle]")).toBeNull()
+    expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
 
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
     expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
-    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("BU重排")
+    expect(root.querySelector("[data-bu-layout-toggle]")).toBeNull()
 
     root.querySelector('[data-shift-category="-1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    await flush()
-    root.querySelector("[data-bu-layout-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
     root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
@@ -663,7 +624,7 @@ describe("createMedicalKioskApp", () => {
     await flush()
 
     expect(root.querySelector('[data-gallery-layout="canvas"]')).not.toBeNull()
-    expect(root.querySelector("[data-bu-layout-toggle]")?.textContent).toContain("BU重排")
+    expect(root.querySelector("[data-bu-layout-toggle]")).toBeNull()
   })
 
   it("shows an explicit error when runtime config omits product layout", async () => {

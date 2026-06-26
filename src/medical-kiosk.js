@@ -1338,7 +1338,6 @@ const resolveReadyViewData = (state) => {
   const product = hall?.products.find((item) => item.id === state.selectedProductId) ?? null
   const activeCategoryTitle = hall ? getHallName(hall, state.language) : copy.homeTitle
   const activeIconSrc = hall ? getHallIconSrc(hall) : null
-  const showBuLayoutToggle = Boolean(hall && state.screen === "gallery")
   const currentVoiceLines = hall
     ? state.screen === "product" && product
       ? splitParagraphs(getProductSubtitle(product, state.language))
@@ -1358,7 +1357,6 @@ const resolveReadyViewData = (state) => {
     activeCategoryId: state.activeCategoryId,
     activeCategoryTitle,
     activeIconSrc,
-    showBuLayoutToggle,
     isBuLayoutEnabled: state.isBuLayoutEnabled,
     voiceLines,
     hasAudio,
@@ -1399,7 +1397,6 @@ const createReadyHeaderMarkup = ({
   activeCategoryTitle,
   activeIconSrc,
   isProductDetail,
-  showBuLayoutToggle,
   isBuLayoutEnabled
 }) => `
   <div class="kiosk-header__halo kiosk-header__halo--left"></div>
@@ -1419,15 +1416,6 @@ const createReadyHeaderMarkup = ({
     <div class="kiosk-title-strip__center">
       <p class="kiosk-title-strip__title" data-active-category-title>${createActiveCategoryTitleMarkup(activeCategoryTitle, activeIconSrc)}</p>
     </div>
-    ${
-      showBuLayoutToggle
-        ? `
-          <div class="kiosk-title-strip__actions">
-            ${createBuLayoutToggleMarkup(copy, isBuLayoutEnabled)}
-          </div>
-        `
-        : ""
-    }
     ${
       isProductDetail
         ? ""
@@ -2641,11 +2629,6 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     if (target.closest("[data-company-detail-settings-toggle]")) {
       toggleCompanyDetailSettings()
-      return
-    }
-
-    if (target.closest("[data-bu-layout-toggle]")) {
-      toggleBuLayout()
       return
     }
 

@@ -28,3 +28,9 @@
 - 2026-06-27 执行命令：`npm test -- --run src/showroom-api.test.js`
 - 2026-06-27 执行命令：`npm run build`
 - 2026-06-27 执行命令：`node doc\tasks\20260627-showroom-runtime-items-not-iterable\reproduce-showroom-runtime-error.mjs`
+- 2026-06-27 用户需求：不显示截图蓝框里的 `BU Layout` 按钮。
+- 2026-06-27 执行命令：`rg -n "BU Layout|buLayout|BU重排|data-bu|layout" src\medical-kiosk.js src\medical-kiosk.test.js src\medical-kiosk.css`
+- 2026-06-27 执行命令：`npm test -- --run src/medical-kiosk.test.js -t "does not show the BU layout button"`
+- 2026-06-27 执行命令：`npm test -- --run src/medical-kiosk.test.js -t "BU layout button"`
+- 2026-06-27 执行命令：`npm test -- --run src/medical-kiosk.test.js`
+- 2026-06-27 执行命令：`npm run build`
