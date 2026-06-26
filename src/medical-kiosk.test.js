@@ -1253,7 +1253,7 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
-  it("renders an award item from the hall canvas and opens the award detail", async () => {
+  it("renders an award item from the honor wall and opens the award detail", async () => {
     const audioFactory = createAudioFactoryStub()
     const config = createMappedWebsiteConfig()
     config.showrooms[0].products = [
@@ -1284,7 +1284,7 @@ describe("createMedicalKioskApp", () => {
 
     root.querySelector("[data-language-toggle-button]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    const awardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
+    const awardCard = root.querySelector('[data-award-card][data-item-type="AWARD"]')
     awardCard?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
@@ -1303,6 +1303,74 @@ describe("createMedicalKioskApp", () => {
 
     expect(audioFactory.controllers).toHaveLength(1)
     expect(audioFactory.controllers[0].src).toBe("https://cdn.example.com/award-088-en.mp3")
+  })
+
+  it("renders awards inside a dedicated honor wall on the hall gallery", async () => {
+    const config = createMappedWebsiteConfig()
+    config.showrooms[0].products = [
+      {
+        id: "101",
+        code: "P-101",
+        incompleteFlag: false,
+        itemType: "PRODUCT",
+        nameCn: "Guidewire System CN",
+        nameEn: "Guidewire System",
+        previewImageUrl: "https://cdn.example.com/product-101.png",
+        layout: { x: 0, y: 0, width: 0.5, height: 1 },
+        subtitleZh: "Chinese product narration",
+        subtitleEn: "English product narration",
+        audioZh: "https://cdn.example.com/product-101-zh.mp3",
+        audioEn: "https://cdn.example.com/product-101-en.mp3",
+        bilingualPublicFields: [
+          {
+            fieldCode: "pipeline_layout",
+            labelZh: "BU",
+            labelEn: "BU",
+            valueZh: "心内介入BU",
+            valueEn: "Cardiology BU"
+          }
+        ],
+        attachments: []
+      },
+      {
+        itemType: "AWARD",
+        id: "88",
+        code: "AWARD-088",
+        incompleteFlag: false,
+        nameCn: "年度创新奖",
+        nameEn: "Annual Innovation Award",
+        previewImageUrl: "https://cdn.example.com/award-088.png",
+        layout: { x: 0.5, y: 0, width: 0.5, height: 1 },
+        subtitleZh: "奖项中文讲解",
+        subtitleEn: "Award narration",
+        audioZh: "https://cdn.example.com/award-088-zh.mp3",
+        audioEn: "https://cdn.example.com/award-088-en.mp3",
+        issuer: "上海市科学技术委员会",
+        awardDateText: "2026",
+        bilingualPublicFields: [],
+        attachments: []
+      }
+    ]
+
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const awardsWall = root.querySelector("[data-awards-wall]")
+    const awardCard = root.querySelector('[data-award-card][data-item-type="AWARD"]')
+    const productCard = root.querySelector('[data-product-card][data-item-type="PRODUCT"]')
+    const legacyAwardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
+    const awardGroupTitle = root.querySelector("[data-award-group='2026'] .kiosk-awards-wall__group-title")
+
+    expect(awardsWall).not.toBeNull()
+    expect(awardCard).not.toBeNull()
+    expect(awardCard?.classList.contains("kiosk-award-card")).toBe(true)
+    expect(productCard).not.toBeNull()
+    expect(legacyAwardCard).toBeNull()
+    expect(awardGroupTitle?.textContent).toBe("2026")
   })
 
   it("renders product attachments inside the product summary area below the title tags", async () => {

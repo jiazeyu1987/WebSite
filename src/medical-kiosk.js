@@ -1012,11 +1012,107 @@ const createProductCardMarkup = (product, language, options = {}) => {
 `
 }
 
+const getAwardGroupLabel = (award, language) => {
+  const awardDateText = typeof award?.awardDateText === "string" ? award.awardDateText.trim() : ""
+  if (awardDateText === "") {
+    return getUiCopy(language).buLayoutUncategorizedLabel
+  }
+
+  const yearMatch = awardDateText.match(/\b(19|20)\d{2}\b/)
+  if (yearMatch) {
+    return yearMatch[0]
+  }
+
+  return awardDateText
+}
+
+const groupAwardsForRender = (awards, language) => {
+  const groups = new Map()
+  const fallbackLabel = getUiCopy(language).buLayoutUncategorizedLabel
+
+  for (const award of awards) {
+    const groupLabel = getAwardGroupLabel(award, language)
+    const bucket = groups.get(groupLabel) ?? []
+    bucket.push(award)
+    groups.set(groupLabel, bucket)
+  }
+
+  return Array.from(groups.entries())
+    .map(([label, items]) => ({
+      label,
+      awards: [...items].sort((left, right) =>
+        getProductName(left, language).localeCompare(getProductName(right, language), undefined, {
+          numeric: true,
+          sensitivity: "base"
+        })
+      )
+    }))
+    .sort((left, right) => {
+      if (left.label === fallbackLabel && right.label !== fallbackLabel) {
+        return 1
+      }
+
+      if (right.label === fallbackLabel && left.label !== fallbackLabel) {
+        return -1
+      }
+
+      return right.label.localeCompare(left.label, undefined, {
+        numeric: true,
+        sensitivity: "base"
+      })
+    })
+}
+
+const createAwardCardMarkup = (award, language) => `
+  <article
+    class="kiosk-award-card"
+    data-award-card
+    data-item-type="${award.itemType ?? "AWARD"}"
+    data-product-id="${award.id}"
+    aria-label="${getProductName(award, language)}"
+  >
+    <div class="kiosk-award-card__art">
+      <img class="kiosk-award-card__image" src="${award.previewImageUrl}" alt="${getProductName(award, language)}" />
+    </div>
+    <div class="kiosk-award-card__label">
+      <span class="kiosk-award-card__title">${getProductName(award, language)}</span>
+    </div>
+  </article>
+`
+
+const createAwardsWallMarkup = (awards, language) => {
+  if (!Array.isArray(awards) || awards.length === 0) {
+    return ""
+  }
+
+  const groups = groupAwardsForRender(awards, language)
+
+  return `
+    <section class="kiosk-awards-wall" data-awards-wall aria-label="${language === "en" ? "Awards honor wall" : "奖项荣誉墙"}">
+      ${groups
+        .map(
+          (group) => `
+            <section class="kiosk-awards-wall__group" data-award-group="${group.label}">
+              <header class="kiosk-awards-wall__group-header">
+                <h3 class="kiosk-awards-wall__group-title">${group.label}</h3>
+              </header>
+              <div class="kiosk-awards-wall__grid">
+                ${group.awards.map((award) => createAwardCardMarkup(award, language)).join("")}
+              </div>
+            </section>
+          `
+        )
+        .join("")}
+    </section>
+  `
+}
+
 const resolveGalleryCardsForRender = (hall, state) => {
   if (!state.isBuLayoutEnabled) {
     return {
       layoutMode: "canvas",
-      products: hall.products
+      products: hall.products.filter((product) => product?.itemType !== "AWARD"),
+      awards: hall.products.filter((product) => product?.itemType === "AWARD")
     }
   }
 
@@ -1050,13 +1146,14 @@ const createGalleryMarkup = (hall, state) => {
   if (galleryCards.layoutMode === "bu-grid") {
     return `
       <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, state.language)}">
-        <div
-          class="kiosk-gallery__grid kiosk-gallery__grid--canvas kiosk-gallery__grid--bu"
-          data-gallery-layout="bu-grid"
-          style="aspect-ratio: ${galleryCards.buLayout.aspectRatio};"
-        >
-          ${galleryCards.buLayout.groups.map((group) => createBuGroupMarkup(group, state.language)).join("")}
-          ${galleryCards.awards.map((award) => createProductCardMarkup(award, state.language)).join("")}
+        <div class="kiosk-gallery__bu-layout" data-gallery-layout="bu-grid">
+          <div
+            class="kiosk-gallery__grid kiosk-gallery__grid--canvas kiosk-gallery__grid--bu"
+            style="aspect-ratio: ${galleryCards.buLayout.aspectRatio};"
+          >
+            ${galleryCards.buLayout.groups.map((group) => createBuGroupMarkup(group, state.language)).join("")}
+          </div>
+          ${createAwardsWallMarkup(galleryCards.awards, state.language)}
         </div>
       </section>
     `
@@ -1064,10 +1161,13 @@ const createGalleryMarkup = (hall, state) => {
 
   return `
     <section class="kiosk-gallery" data-gallery-scroll-region aria-label="${getHallName(hall, state.language)}">
-      <div class="kiosk-gallery__grid kiosk-gallery__grid--canvas" data-gallery-layout="canvas">
-        ${galleryCards.products
-          .map((product) => createProductCardMarkup(product, state.language))
-          .join("")}
+      <div class="kiosk-gallery__bu-layout" data-gallery-layout="canvas">
+        <div class="kiosk-gallery__grid kiosk-gallery__grid--canvas">
+          ${galleryCards.products
+            .map((product) => createProductCardMarkup(product, state.language))
+            .join("")}
+        </div>
+        ${createAwardsWallMarkup(galleryCards.awards, state.language)}
       </div>
     </section>
   `
