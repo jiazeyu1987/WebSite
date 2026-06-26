@@ -22,3 +22,9 @@
 - 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\bug-regression-fix-loop\scripts\validate_bug_regression.py --evidence doc/tasks/20260625-button-control-icons-timeout/bug-regression-evidence.md`
 - 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260625-button-control-icons-timeout --mode preview`
 - 2026-06-25 执行命令：`python C:\Users\BJB110\.codex\skills\task-closeout-cleanup\scripts\task_closeout.py --task-id 20260625-button-control-icons-timeout --mode apply`
+- 2026-06-27 用户需求：分析并修复 Showroom Runtime / 展厅数据加载失败 / showroom.items is not iterable。
+- 2026-06-27 执行命令：`rg -n "showroom\.items|mapInstalledReleaseDocumentsToShowroomConfig|loadBootRelease|syncFromServer|SHOWROOM_RELEASE_BROKEN|buildConfigFromRelease" src`
+- 2026-06-27 执行命令：`npm test -- --run src/showroom-api.test.js -t "repairs an active release when the cached website index omits mixed items"`
+- 2026-06-27 执行命令：`npm test -- --run src/showroom-api.test.js`
+- 2026-06-27 执行命令：`npm run build`
+- 2026-06-27 执行命令：`node doc\tasks\20260627-showroom-runtime-items-not-iterable\reproduce-showroom-runtime-error.mjs`

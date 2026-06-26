@@ -864,8 +864,9 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
 
   for (const showroom of websiteIndex.showrooms) {
     const mappedItems = []
+    const showroomItems = requireArray(showroom.items, `showrooms[${showrooms.length}].items`)
 
-    for (const item of showroom.items) {
+    for (const item of showroomItems) {
       const detail = productDetails[item.detailDocumentId]
       if (!detail) {
         throw new Error(`${item.itemType.toLowerCase()} detail ${item.detailDocumentId} is required.`)

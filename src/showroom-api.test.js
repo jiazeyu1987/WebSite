@@ -1247,6 +1247,43 @@ describe("createShowroomReleaseRuntime", () => {
     expect(await storage.inspectAssetKeys()).toContain(`${companyImage.assetId}::${companyImage.contentHash}`)
   })
 
+  it("repairs an active release when the cached website index omits mixed items", async () => {
+    const storage = createTestStorage()
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+
+    await createTestRuntime({
+      fetchImpl: createFixtureFetch(fixture),
+      storage
+    }).start()
+
+    const cachedWebsiteIndex = structuredClone(fixture.documents.get("website-index"))
+    delete cachedWebsiteIndex.showrooms[0].items
+    await storage.putDocument(fixture.probe.releaseId, cachedWebsiteIndex)
+
+    const fetchImpl = createFixtureFetch(fixture)
+    const statuses = []
+    let activeConfig = null
+    await createTestRuntime({
+      fetchImpl,
+      storage
+    }).start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      },
+      onStatus: (status) => {
+        statuses.push(status.phase)
+      }
+    })
+
+    const requestedUrls = fetchImpl.mock.calls.map(([url]) => url)
+    expect(statuses).toContain("cache-corrupted")
+    expect(requestedUrls).toContain(TEST_ROUTES.currentEndpoint)
+    expect(requestedUrls).toContain(fixture.buildRoutes(TEST_ROUTES).manifestUrl)
+    expect(activeConfig.showrooms[0].products).toHaveLength(1)
+  })
+
   it("normalizes old product owner fields from an already installed release document", async () => {
     const storage = createTestStorage()
     const fixture = await createMockShowroomReleaseFixture({

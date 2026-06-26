@@ -886,6 +886,19 @@ export const createShowroomReleaseRuntime = ({
       errorCode: "SHOWROOM_RELEASE_BROKEN"
     })
 
+  const createBrokenCachedReleaseMappingError = (releaseId, error) => {
+    if (error?.code === "SHOWROOM_RELEASE_BROKEN") {
+      return error
+    }
+
+    return createBrokenCachedReleaseError(error?.message || "cached release document mapping failed.", {
+      releaseId,
+      failedStep: "map-cached-release",
+      causeCode: typeof error?.code === "string" ? error.code : "",
+      causeMessage: error?.message || ""
+    })
+  }
+
   const assertCachedReleaseComplete = async (releaseId) => {
     const releaseRecord = await storage.getRelease(releaseId)
     if (!releaseRecord) {
@@ -979,11 +992,19 @@ export const createShowroomReleaseRuntime = ({
       productDetails[documentEntry.documentId] = detailDocument
     }
 
-    return mapInstalledReleaseDocumentsToShowroomConfig({
-      websiteIndex,
-      productDetails,
-      assetUrlResolver: (asset) => storage.resolveAssetUrl(asset.assetId, asset.contentHash, assetMode)
-    })
+    try {
+      return await mapInstalledReleaseDocumentsToShowroomConfig({
+        websiteIndex,
+        productDetails,
+        assetUrlResolver: (asset) => storage.resolveAssetUrl(asset.assetId, asset.contentHash, assetMode)
+      })
+    } catch (error) {
+      if (assetMode === "network") {
+        throw error
+      }
+
+      throw createBrokenCachedReleaseMappingError(releaseId, error)
+    }
   }
 
   const listManagedReleases = async () => {
@@ -1563,9 +1584,45 @@ export const createShowroomReleaseRuntime = ({
     }
 
     if (probe.releaseId === activeReleaseId) {
+      let activeConfig
+      try {
+        activeConfig = await buildConfigFromRelease(activeReleaseId, "cache-object-url")
+      } catch (error) {
+        if (error?.code !== "SHOWROOM_RELEASE_BROKEN") {
+          throw error
+        }
+
+        onStatus(
+          createStatus({
+            phase: "cache-corrupted",
+            tone: "error",
+            message: createCacheCorruptionStatusMessage(activeReleaseId, error),
+            activeReleaseId,
+            failureCode: "SHOWROOM_RELEASE_BROKEN",
+            failureDetails: error.details ?? null
+          })
+        )
+        await clearBrokenActiveRelease(activeReleaseId)
+        const installedRelease = await installRelease(probe, "", onStatus)
+        await activateRelease(installedRelease)
+        revokeResolvedAssetUrls()
+        onActiveConfig({
+          config: await buildConfigFromRelease(installedRelease.releaseId, "network"),
+          activeReleaseId: installedRelease.releaseId
+        })
+        onStatus(
+          createStatus({
+            phase: "ready",
+            message: `当前运行 release ${installedRelease.releaseId}`,
+            activeReleaseId: installedRelease.releaseId
+          })
+        )
+        return installedRelease.releaseId
+      }
+
       await clearSyncFailure()
       onActiveConfig({
-        config: await buildConfigFromRelease(activeReleaseId, "cache-object-url"),
+        config: activeConfig,
         activeReleaseId
       })
       onStatus(
