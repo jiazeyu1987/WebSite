@@ -17,3 +17,7 @@
 ## 已完成实现
 - `src/medical-kiosk.js` canvas 模式下不再把 `AWARD` 拆到独立荣誉墙，而是与 PRODUCT 一起通过 `createProductCardMarkup()` 使用发布 layout 坐标渲染。
 - `src/medical-kiosk.test.js` 补充 AWARD canvas 坐标渲染和点击进入奖项详情的回归断言。
+## 正式服部署 GREEN
+- GREEN: deploy-prod-website-dist -> PASS, 上传并替换正式服 `/opt/intruoyi/runtime/website/dist`，部署前备份 `/opt/intruoyi/runtime/website.dist-backup-20260705T0905Z-before-honor-layout`，重启 `intruoyi-website`。
+- GREEN: prod-website-static-readback -> PASS, `http://172.30.30.57:8083/` 引用 `/assets/index-BLjB6rty.js`。
+- GREEN: prod-honor-layout-browser-check -> PASS, Playwright 使用系统 Chrome 只读打开正式服 8083，连续切换到企业荣誉展柜1/2；两个展柜均为 `awardCards=23`、`awardsWall=0`，AWARD 卡片 `data-product-layout=canvas-rect` 且带完整 `left/top/width/height` 样式。

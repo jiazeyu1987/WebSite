@@ -52,3 +52,7 @@
 ## Blockers and Follow-up Skills
 - 无阻塞。
 - 正式服部署后需只读核对 8083 静态资源 hash 与页面可访问状态。
+## Production Readback
+- GREEN: 正式服 8083 静态资源回读 -> PASS, index 引用 `/assets/index-BLjB6rty.js`。
+- GREEN: 正式服企业荣誉展柜页面级核验 -> PASS, 企业荣誉展柜1/2 均渲染 23 个 AWARD canvas 卡片，不再渲染 `data-awards-wall`。
+- GREEN: 正式服 AWARD layout 样式核验 -> PASS, 抽样 AWARD 卡片均包含 `data-product-layout="canvas-rect"` 与发布坐标样式。
