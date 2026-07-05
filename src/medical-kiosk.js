@@ -1111,8 +1111,8 @@ const resolveGalleryCardsForRender = (hall, state) => {
   if (!state.isBuLayoutEnabled) {
     return {
       layoutMode: "canvas",
-      products: hall.products.filter((product) => product?.itemType !== "AWARD"),
-      awards: hall.products.filter((product) => product?.itemType === "AWARD")
+      products: hall.products,
+      awards: []
     }
   }
 

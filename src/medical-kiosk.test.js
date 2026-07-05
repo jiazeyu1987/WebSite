@@ -1253,7 +1253,7 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
-  it("renders an award item from the honor wall and opens the award detail", async () => {
+  it("renders an award item from the canvas layout and opens the award detail", async () => {
     const audioFactory = createAudioFactoryStub()
     const config = createMappedWebsiteConfig()
     config.showrooms[0].products = [
@@ -1265,7 +1265,7 @@ describe("createMedicalKioskApp", () => {
         nameCn: "年度创新奖",
         nameEn: "Annual Innovation Award",
         previewImageUrl: "https://cdn.example.com/award-088.png",
-        layout: { x: 0, y: 0, width: 1, height: 1 },
+        layout: { x: 0.25, y: 0.125, width: 0.5, height: 0.625 },
         subtitleZh: "奖项中文讲解",
         subtitleEn: "Award narration",
         audioZh: "https://cdn.example.com/award-088-zh.mp3",
@@ -1284,11 +1284,16 @@ describe("createMedicalKioskApp", () => {
 
     root.querySelector("[data-language-toggle-button]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
-    const awardCard = root.querySelector('[data-award-card][data-item-type="AWARD"]')
+    const awardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
     awardCard?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
 
     expect(awardCard).not.toBeNull()
+    expect(awardCard?.getAttribute("data-product-layout")).toBe("canvas-rect")
+    expect(awardCard?.style.left).toBe("25%")
+    expect(awardCard?.style.top).toBe("12.5%")
+    expect(awardCard?.style.width).toBe("50%")
+    expect(awardCard?.style.height).toBe("62.5%")
     expect(root.querySelector('[data-product-detail-id="88"][data-item-type="AWARD"]')).not.toBeNull()
     expect(root.querySelector("[data-product-detail-title]")?.textContent).toContain("Annual Innovation Award")
     expect(root.textContent).toContain("Award code: AWARD-088")
@@ -1305,7 +1310,7 @@ describe("createMedicalKioskApp", () => {
     expect(audioFactory.controllers[0].src).toBe("https://cdn.example.com/award-088-en.mp3")
   })
 
-  it("renders awards inside a dedicated honor wall on the hall gallery", async () => {
+  it("renders awards with release layout on the hall canvas gallery", async () => {
     const config = createMappedWebsiteConfig()
     config.showrooms[0].products = [
       {
@@ -1360,17 +1365,20 @@ describe("createMedicalKioskApp", () => {
     await flush()
 
     const awardsWall = root.querySelector("[data-awards-wall]")
-    const awardCard = root.querySelector('[data-award-card][data-item-type="AWARD"]')
+    const awardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
     const productCard = root.querySelector('[data-product-card][data-item-type="PRODUCT"]')
-    const legacyAwardCard = root.querySelector('[data-product-card][data-item-type="AWARD"]')
-    const awardGroupTitle = root.querySelector("[data-award-group='2026'] .kiosk-awards-wall__group-title")
+    const legacyAwardCard = root.querySelector('[data-award-card][data-item-type="AWARD"]')
 
-    expect(awardsWall).not.toBeNull()
+    expect(awardsWall).toBeNull()
     expect(awardCard).not.toBeNull()
-    expect(awardCard?.classList.contains("kiosk-award-card")).toBe(true)
+    expect(awardCard?.classList.contains("kiosk-card")).toBe(true)
+    expect(awardCard?.getAttribute("data-product-layout")).toBe("canvas-rect")
+    expect(awardCard?.style.left).toBe("50%")
+    expect(awardCard?.style.top).toBe("0%")
+    expect(awardCard?.style.width).toBe("50%")
+    expect(awardCard?.style.height).toBe("100%")
     expect(productCard).not.toBeNull()
     expect(legacyAwardCard).toBeNull()
-    expect(awardGroupTitle?.textContent).toBe("2026")
   })
 
   it("renders product attachments inside the product summary area below the title tags", async () => {
