@@ -23,3 +23,15 @@ GREEN: npm test -- --run src/medical-kiosk.test.js --testNamePattern "Win7 attac
 GREEN: npm run build -> PASS，生成 dist/assets/index-V2WtLuSP.js。
 ROOT_CAUSE: showroom-api 的 mapProductAttachment 在 attachment.url/fileUrl 存在时直接返回外部 URL 分支，未保留同一发布文档里的 assetId/contentHash，导致 Win7 openReleaseAsset 命令构造时失败。
 GREEN: prod-public-8083-assetId-fix-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 已加载 index-V2WtLuSP.js，公开 JS 同时包含 openReleaseAsset、force-cache、assetId、contentHash；正式服旧 dist 已备份到 /opt/intruoyi/runtime/website/backups/dist/dist-before-20260708-131808.tar.gz。
+
+## 2026-07-08 fileId + infra file URL 回归修复
+
+BDD: 正式服 fileId 附件可打开 -> Given 正式发布文档里的附件只有 fileId 和 /admin-api/infra/file/... URL、没有 assetId/contentHash / When Win7 客户端点击该附件 / Then 前端必须用 fileId 生成 assetId、用资源 URL 生成稳定 contentHash，并先下载缓存再发送 openReleaseAsset。
+ROOT_CAUSE: 正式当前发布 yingtai-showroom/TEST 的附件数据只包含 fileId 与 /admin-api/infra/file/28/get/... URL，前端仍按 assetId/contentHash 必填构造 Win7 openReleaseAsset，导致 KIOSK_PRODUCT_ATTACHMENT_COMMAND_INVALID: assetId is required。
+GREEN: experience-preflight -> PASS，已读取 PowerShell、server-access、release-backup-restore；用户已授权处理正式服务器使 Win7 客户端可以打开资源，本次仅替换正式 8083 Website 静态 dist，不改数据库、不动 /mnt/nas。
+GREEN: npm test -- --run src/medical-kiosk.test.js --testNamePattern "fileId and an infra file URL|Win7 attachment|product attachment|attachments" -> PASS，7 passed / 60 skipped。
+GREEN: npm run build -> PASS，生成 dist/assets/index-BV8DVS-G.js。
+GREEN: prod-website-dist-backup -> PASS，正式服原 dist 已备份到 /opt/intruoyi/runtime/website/backups/dist/dist-before-20260708-1808.tar.gz。
+GREEN: prod-website-dist-deploy -> PASS，已上传并替换正式服 /opt/intruoyi/runtime/website/dist，重载 intruoyi-website nginx。
+GREEN: prod-public-8083-fileId-fix-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 已加载 index-BV8DVS-G.js，公开 JS 包含 openReleaseAsset、force-cache、assetId、contentHash、fileId。
+NOTE: admin-api-infra-file 是测试中对 URL 清洗后的期望 contentHash 字面量，运行时代码按任意资源 URL 动态清洗生成，因此公开 JS 不包含该固定字符串属于正常结果。

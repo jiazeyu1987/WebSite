@@ -454,12 +454,29 @@ const requireAttachmentCommandString = (value, label) => {
   return value.trim()
 }
 
+const sanitizeAttachmentToken = (value, label) => {
+  const token = requireAttachmentCommandString(value, label).replace(/[^A-Za-z0-9._-]/g, "-")
+  if (token === "" || token === "." || token === "..") {
+    throw new Error(`KIOSK_PRODUCT_ATTACHMENT_COMMAND_INVALID: ${label} is invalid.`)
+  }
+
+  return token
+}
+
+const resolveAttachmentAssetUrl = (attachment) => requireAttachmentCommandString(attachment.assetUrl ?? attachment.url, "assetUrl")
+
+const resolveAttachmentAssetId = (attachment) =>
+  sanitizeAttachmentToken(attachment.assetId ?? attachment.fileId, "assetId")
+
+const resolveAttachmentContentHash = (attachment) =>
+  sanitizeAttachmentToken(attachment.contentHash ?? resolveAttachmentAssetUrl(attachment), "contentHash")
+
 const createWin7OpenReleaseAssetCommand = (attachment) => ({
   command: "openReleaseAsset",
   requestId: `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-  assetId: requireAttachmentCommandString(attachment.assetId, "assetId"),
-  contentHash: requireAttachmentCommandString(attachment.contentHash, "contentHash"),
-  assetUrl: requireAttachmentCommandString(attachment.assetUrl ?? attachment.url, "assetUrl"),
+  assetId: resolveAttachmentAssetId(attachment),
+  contentHash: resolveAttachmentContentHash(attachment),
+  assetUrl: resolveAttachmentAssetUrl(attachment),
   originalName: requireAttachmentCommandString(attachment.originalName, "originalName"),
   mimeType: requireAttachmentCommandString(attachment.mimeType, "mimeType"),
   assetType: requireAttachmentCommandString(attachment.assetType, "assetType"),
@@ -467,10 +484,7 @@ const createWin7OpenReleaseAssetCommand = (attachment) => ({
 })
 
 const getAttachmentCacheKey = (attachment) =>
-  `${requireAttachmentCommandString(attachment.assetId, "assetId")}::${requireAttachmentCommandString(
-    attachment.contentHash,
-    "contentHash"
-  )}`
+  `${resolveAttachmentAssetId(attachment)}::${resolveAttachmentContentHash(attachment)}`
 
 const getVisibleBilingualFields = (fields, language) => {
   if (!Array.isArray(fields)) {
@@ -1899,7 +1913,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
-    const assetUrl = requireAttachmentCommandString(attachment.assetUrl ?? attachment.url, "assetUrl")
+    const assetUrl = resolveAttachmentAssetUrl(attachment)
     const cachePromise = (async () => {
       const response = await root.ownerDocument?.defaultView?.fetch?.(assetUrl, { cache: "force-cache" })
       if (!response || response.ok !== true) {

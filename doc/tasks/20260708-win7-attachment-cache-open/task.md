@@ -5,6 +5,7 @@
 - 修复 Win7 展厅客户端加载 Website 前台时，文档、视频等附件点击无反应的问题。
 - 点击附件时先请求发布资产 URL，触发 Win7 原生壳镜像缓存，再发送 `openReleaseAsset` 打开本地缓存文件。
 - 同一个 `assetId + contentHash` 只下载一次；重复点击或并发双击复用同一个缓存结果。
+- 兼容正式发布数据中附件仅提供 `fileId + /admin-api/infra/file/...` URL、没有 `assetId/contentHash` 的资源形态。
 
 ## 前置任务检查
 
@@ -22,6 +23,8 @@ BDD: Win7 并发双击同一未缓存附件只下载一次 -> Given 同一附件
 
 BDD: 外部 URL 附件保留发布资产标识 -> Given 产品附件发布为外部文件 URL 且发布文档仍包含 assetId/contentHash / When Win7 客户端点击附件 / Then 前端传给原生命令的附件对象必须保留 assetId/contentHash，不能因 url 存在而丢失本地缓存键。
 
+BDD: 正式服 fileId 附件可打开 -> Given 正式发布文档里的附件只有 fileId 和 infra file URL / When Win7 客户端点击该附件 / Then 前端必须用 fileId 生成 assetId、用资源 URL 生成稳定 contentHash，并先下载缓存再发送 openReleaseAsset。
+
 ## 里程碑
 
 1. Completed: 创建任务文档并同步 Win7 附件缓存打开修复。
@@ -29,6 +32,7 @@ BDD: 外部 URL 附件保留发布资产标识 -> Given 产品附件发布为外
 3. Completed: 运行 Website 与 WindowsClient 相关测试。
 4. Completed: 更新执行日志并提交本任务改动。
 5. Completed: 发布 Website 新 dist 到正式服 8083 并验证公开 JS 包含修复。
+6. Completed: 发布兼容 fileId + infra file URL 的 Website 新 dist 到正式服 8083。
 
 ## 预期验证
 
@@ -37,7 +41,7 @@ BDD: 外部 URL 附件保留发布资产标识 -> Given 产品附件发布为外
 ## 设计约束检查
 
 - 是否引入 fallback/降级/吞异常：否。
-- 是否从根因和长期维护角度解决：是，修复未缓存附件无法被 Win7 native 打开的根因。
+- 是否从根因和长期维护角度解决：是，修复未缓存附件无法被 Win7 native 打开，以及正式发布数据缺少 assetId/contentHash 时命令无法构造的根因。
 - 是否存在临时补丁或绕过：否。
 
 ## 当前状态

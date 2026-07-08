@@ -1467,6 +1467,56 @@ describe("createMedicalKioskApp", () => {
     consoleLog.mockRestore()
   })
 
+  it("opens a Win7 attachment that only has fileId and an infra file URL", async () => {
+    const config = createMappedWebsiteConfig()
+    config.showrooms[0].products[0].attachments[2] = {
+      assetType: "text",
+      fileId: "9198354889902",
+      originalName: "guidewire-brochure.pdf",
+      mimeType: "application/pdf",
+      bytes: 40960,
+      displayOrder: 2,
+      url: "/admin-api/infra/file/28/get/showroom/product-attachments/20260708/guidewire-brochure.pdf"
+    }
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn(async () => new ArrayBuffer(8))
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="2"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const commandLine = consoleLog.mock.calls.map(([value]) => value).find((value) => value.startsWith("win7_native_command "))
+    const command = JSON.parse(commandLine.replace("win7_native_command ", ""))
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/admin-api/infra/file/28/get/showroom/product-attachments/20260708/guidewire-brochure.pdf",
+      { cache: "force-cache" }
+    )
+    expect(command).toMatchObject({
+      command: "openReleaseAsset",
+      assetId: "9198354889902",
+      contentHash: "-admin-api-infra-file-28-get-showroom-product-attachments-20260708-guidewire-brochure.pdf",
+      assetUrl: "/admin-api/infra/file/28/get/showroom/product-attachments/20260708/guidewire-brochure.pdf",
+      originalName: "guidewire-brochure.pdf",
+      mimeType: "application/pdf",
+      assetType: "text",
+      bytes: 40960
+    })
+    expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
   it("downloads a Win7 attachment only once before opening the cached asset again", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
