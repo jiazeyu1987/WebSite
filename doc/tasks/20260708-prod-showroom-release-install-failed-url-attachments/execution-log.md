@@ -11,3 +11,7 @@
 
 - GREEN: prod-post-deploy-http-health -> PASS, 后端健康、8083 根页面、/showroom、release/current 均可访问。
 - GREEN: prod-browser-post-deploy-probe -> PASS, 真实浏览器打开正式 8083 不再出现 `SHOWROOM_RELEASE_INSTALL_FAILED`、`更新失败` 或 `assetId is required`。
+
+## Closeout Cleanup
+
+- CLEANUP: removed task-specific evidence artifacts, browser profiles, generated tarballs, screenshots, and temporary deployment scripts from Git; retained task.md and execution-log.md.
