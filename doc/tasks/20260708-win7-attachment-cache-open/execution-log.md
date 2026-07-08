@@ -45,3 +45,12 @@ GREEN: npm run build -> PASS，生成 dist/assets/index-SMzub9Zg.js。
 GREEN: prod-website-dist-backup -> PASS，正式服原 dist 已备份到 /opt/intruoyi/runtime/website/backups/dist/dist-before-20260708-1914-local-release-asset-missing.tar.gz。
 GREEN: prod-website-dist-deploy -> PASS，已替换正式服 /opt/intruoyi/runtime/website/dist 并重载 intruoyi-website nginx。
 GREEN: prod-public-8083-local-release-asset-missing-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 加载 index-SMzub9Zg.js，公开 JS 包含 admin-api-infra-file、openReleaseAsset、force-cache、assetId、contentHash、fileId。
+## 2026-07-08 Win7 reload 镜像写盘回归修复
+
+BDD: Win7 附件首次点击必须触发 native 镜像写盘 -> Given 浏览器缓存里可能已有 /admin-api/infra/file/... 响应 / When 用户首次点击附件 / Then 前端必须用 cache reload 请求资源，确保 CEF response filter 写入 release-assets/.../asset.bin 后再发送 openReleaseAsset。
+ROOT_CAUSE: cache force-cache 在 CEF 中可能命中浏览器缓存而不经过 response filter；日志显示 release-assets/28/admin-api-infra-file-... 目录已创建但缺少 asset.bin，随后 openReleaseAsset 报 LOCAL_RELEASE_ASSET_MISSING。
+GREEN: npm test -- --run src/medical-kiosk.test.js --testNamePattern "fileId and an infra file URL|Win7 attachment|product attachment|attachments" -> PASS，7 passed / 60 skipped。
+GREEN: npm run build -> PASS，生成 dist/assets/index-DwqLUMV8.js。
+GREEN: prod-website-dist-backup -> PASS，正式服原 dist 已备份到 /opt/intruoyi/runtime/website/backups/dist/dist-before-20260708-1924-win7-reload-mirror.tar.gz。
+GREEN: prod-website-dist-deploy -> PASS，已替换正式服 /opt/intruoyi/runtime/website/dist 并重载 intruoyi-website nginx。
+GREEN: prod-public-8083-reload-mirror-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 加载 index-DwqLUMV8.js，公开 JS 包含 cache:"reload"、admin-api-infra-file、openReleaseAsset、assetId、contentHash、fileId。

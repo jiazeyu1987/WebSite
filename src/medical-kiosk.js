@@ -1953,7 +1953,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     const assetUrl = resolveAttachmentAssetUrl(attachment)
     const cachePromise = (async () => {
-      const response = await root.ownerDocument?.defaultView?.fetch?.(assetUrl, { cache: "force-cache" })
+      const response = await root.ownerDocument?.defaultView?.fetch?.(assetUrl, { cache: "reload" })
       if (!response || response.ok !== true) {
         throw new Error(`KIOSK_PRODUCT_ATTACHMENT_CACHE_FAILED: asset request failed with HTTP ${response?.status ?? 0}.`)
       }

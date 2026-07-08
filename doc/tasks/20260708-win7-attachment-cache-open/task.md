@@ -53,3 +53,8 @@ completed
 - 根因：native 对 `/admin-api/infra/file/{configId}/get/{path}` 的镜像缓存 key 是 `assetId=configId`、`contentHash=admin-api-infra-file-{configId}-{path}`，但前端命令仍使用 `fileId + url`，导致打开时查找了不同目录。
 - 处理：Website 前端对 infra file URL 使用和 native 完全一致的 key 生成规则。
 - 正式服：已发布 `index-SMzub9Zg.js` 到 `http://172.30.30.57:8083/`。
+## 2026-07-08 Win7 reload 镜像写盘补充修复
+
+- 根因：Win7 首次缓存附件时使用 `cache: "force-cache"`，CEF 可能直接命中浏览器缓存，绕过 native response filter，导致只创建了镜像目录但没有写入 `asset.bin`。
+- 处理：Win7 首次缓存请求改为 `cache: "reload"`，保证进入 native 响应过滤器写盘；同一页面会话仍用内存 Set/Promise 合并，避免重复点击重复下载。
+- 正式服：已发布 `index-DwqLUMV8.js` 到 `http://172.30.30.57:8083/`。

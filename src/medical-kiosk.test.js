@@ -1450,7 +1450,7 @@ describe("createMedicalKioskApp", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(fetchSpy).toHaveBeenCalledWith(
       "https://cdn.example.com/showroom/assets/product-101-attachment-text/hash-text-101",
-      { cache: "force-cache" }
+      { cache: "reload" }
     )
     expect(command).toMatchObject({
       command: "openReleaseAsset",
@@ -1500,7 +1500,7 @@ describe("createMedicalKioskApp", () => {
     const command = JSON.parse(commandLine.replace("win7_native_command ", ""))
     expect(fetchSpy).toHaveBeenCalledWith(
       "/admin-api/infra/file/28/get/showroom/product-attachments/20260708/guidewire-brochure.pdf",
-      { cache: "force-cache" }
+      { cache: "reload" }
     )
     expect(command).toMatchObject({
       command: "openReleaseAsset",
