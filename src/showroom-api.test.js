@@ -858,6 +858,8 @@ describe("createShowroomReleaseRuntime", () => {
     detailDocument.attachments = [
       {
         assetType: "video",
+        assetId: "product-240-attachment-video-url",
+        contentHash: "hash-video-url",
         fileId: "uploaded-video-1",
         originalName: "guidewire-url-attachment.mp4",
         mimeType: "video/mp4",
@@ -895,6 +897,8 @@ describe("createShowroomReleaseRuntime", () => {
     const requestedUrls = fetchImpl.mock.calls.map(([url]) => url)
     expect(mapReleaseDocumentPayload(detailDocument).attachments[0]).toMatchObject({
       assetType: "video",
+      assetId: "product-240-attachment-video-url",
+      contentHash: "hash-video-url",
       fileId: "uploaded-video-1",
       originalName: "guidewire-url-attachment.mp4",
       mimeType: "video/mp4",
@@ -904,6 +908,8 @@ describe("createShowroomReleaseRuntime", () => {
     })
     expect(activeConfig.showrooms[0].products[0].attachments[0]).toMatchObject({
       assetType: "video",
+      assetId: "product-240-attachment-video-url",
+      contentHash: "hash-video-url",
       fileId: "uploaded-video-1",
       originalName: "guidewire-url-attachment.mp4",
       url: externalUrl

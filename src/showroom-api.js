@@ -530,10 +530,19 @@ const mapProductAttachment = (attachment, label) => {
 
   const externalUrl = firstNonBlankString(attachmentObject.url, attachmentObject.fileUrl)
   if (externalUrl !== "") {
-    return {
+    const externalMapped = {
       ...mapped,
       url: externalUrl
     }
+
+    const assetId = firstNonBlankString(attachmentObject.assetId)
+    const contentHash = firstNonBlankString(attachmentObject.contentHash)
+    if (assetId !== "" || contentHash !== "") {
+      externalMapped.assetId = requireString(attachmentObject.assetId, `${label}.assetId`)
+      externalMapped.contentHash = requireString(attachmentObject.contentHash, `${label}.contentHash`)
+    }
+
+    return externalMapped
   }
 
   return {

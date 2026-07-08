@@ -13,3 +13,13 @@ GREEN: prod-readonly-locate -> PASS，正式服 8083 由 Docker 容器 intruoyi-
 GREEN: prod-website-dist-backup -> PASS，正式服原 /opt/intruoyi/runtime/website/dist 已备份到 /opt/intruoyi/runtime/website/backups/dist/dist-before-20260708-130750.tar.gz。
 GREEN: prod-website-dist-deploy -> PASS，已将本地已验证 Website/dist 上传并替换到正式服 /opt/intruoyi/runtime/website/dist，重载 intruoyi-website nginx。
 GREEN: prod-public-8083-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 已加载 index-9cyqMYw6.js，公开 JS 同时包含 openReleaseAsset、force-cache、arrayBuffer。
+
+## 2026-07-08 assetId 缺失回归修复
+
+BDD: 外部 URL 附件保留发布资产标识 -> Given 产品附件发布为外部文件 URL 且发布文档仍包含 assetId/contentHash / When Win7 客户端点击附件 / Then 前端传给原生命令的附件对象必须保留 assetId/contentHash，不能因 url 存在而丢失本地缓存键。
+RED: npm test -- --run src/showroom-api.test.js --testNamePattern "external file URL references" -> FAIL，外部 URL 附件映射结果缺少 assetId/contentHash，复现 Win7 点击报 KIOSK_PRODUCT_ATTACHMENT_COMMAND_INVALID: assetId is required。
+GREEN: npm test -- --run src/showroom-api.test.js --testNamePattern "external file URL references" -> PASS。
+GREEN: npm test -- --run src/medical-kiosk.test.js --testNamePattern "Win7 attachment|product attachment|attachments" -> PASS，6 passed。
+GREEN: npm run build -> PASS，生成 dist/assets/index-V2WtLuSP.js。
+ROOT_CAUSE: showroom-api 的 mapProductAttachment 在 attachment.url/fileUrl 存在时直接返回外部 URL 分支，未保留同一发布文档里的 assetId/contentHash，导致 Win7 openReleaseAsset 命令构造时失败。
+GREEN: prod-public-8083-assetId-fix-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 已加载 index-V2WtLuSP.js，公开 JS 同时包含 openReleaseAsset、force-cache、assetId、contentHash；正式服旧 dist 已备份到 /opt/intruoyi/runtime/website/backups/dist/dist-before-20260708-131808.tar.gz。
