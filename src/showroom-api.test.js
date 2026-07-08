@@ -788,7 +788,8 @@ describe("createShowroomReleaseRuntime", () => {
         assetType: "image",
         fileId: "image-A",
         originalName: "guidewire-A.png",
-        displayOrder: 0
+        displayOrder: 0,
+        url: `${TEST_ROUTES.assetBaseUrl}/product-240-attachment-image-A/${fixture.assets.get("product-240-attachment-image-A").contentHash}`
       },
       {
         assetId: "product-240-attachment-video-A",
@@ -798,7 +799,8 @@ describe("createShowroomReleaseRuntime", () => {
         assetType: "video",
         fileId: "video-A",
         originalName: "guidewire-A.mp4",
-        displayOrder: 1
+        displayOrder: 1,
+        url: `${TEST_ROUTES.assetBaseUrl}/product-240-attachment-video-A/${fixture.assets.get("product-240-attachment-video-A").contentHash}`
       },
       {
         assetId: "product-240-attachment-text-A",
@@ -808,7 +810,8 @@ describe("createShowroomReleaseRuntime", () => {
         assetType: "text",
         fileId: "text-A",
         originalName: "guidewire-A.pdf",
-        displayOrder: 2
+        displayOrder: 2,
+        url: `${TEST_ROUTES.assetBaseUrl}/product-240-attachment-text-A/${fixture.assets.get("product-240-attachment-text-A").contentHash}`
       }
     ])
     expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
@@ -843,6 +846,69 @@ describe("createShowroomReleaseRuntime", () => {
       expect.arrayContaining(["image", "audio", "video", "text"])
     )
     expect(createDocumentIntegrityPayload(mutated)).not.toBe(createDocumentIntegrityPayload(detailDocument))
+  })
+
+  it("maps product detail attachments published as external file URL references", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "URL-ATTACHMENT" })
+    })
+    const detailDocument = structuredClone(fixture.documents.get("product-detail-240"))
+    const externalUrl =
+      "/admin-api/infra/file/28/get/showroom/product-attachments/20260708/guidewire-url-attachment.mp4"
+    detailDocument.attachments = [
+      {
+        assetType: "video",
+        fileId: "uploaded-video-1",
+        originalName: "guidewire-url-attachment.mp4",
+        mimeType: "video/mp4",
+        bytes: 223344,
+        displayOrder: 0,
+        url: externalUrl
+      }
+    ]
+    detailDocument.contentHash = await createSha256Hex(createDocumentIntegrityPayload(detailDocument))
+    fixture.documents.set("product-detail-240", detailDocument)
+    fixture.manifest.documents = fixture.manifest.documents.map((entry) =>
+      entry.documentId === "product-detail-240"
+        ? {
+            ...entry,
+            contentHash: detailDocument.contentHash,
+            bytes: new TextEncoder().encode(JSON.stringify(detailDocument)).byteLength
+          }
+        : entry
+    )
+    fixture.manifest.manifestHash = await createSha256Hex(createManifestIntegrityPayload(fixture.manifest))
+    fixture.probe.manifestHash = fixture.manifest.manifestHash
+    const storage = createTestStorage()
+    const fetchImpl = createFixtureFetch(fixture)
+    let activeConfig = null
+
+    await createTestRuntime({
+      fetchImpl,
+      storage
+    }).start({
+      onActiveConfig: (payload) => {
+        activeConfig = payload.config
+      }
+    })
+
+    const requestedUrls = fetchImpl.mock.calls.map(([url]) => url)
+    expect(mapReleaseDocumentPayload(detailDocument).attachments[0]).toMatchObject({
+      assetType: "video",
+      fileId: "uploaded-video-1",
+      originalName: "guidewire-url-attachment.mp4",
+      mimeType: "video/mp4",
+      bytes: 223344,
+      displayOrder: 0,
+      url: externalUrl
+    })
+    expect(activeConfig.showrooms[0].products[0].attachments[0]).toMatchObject({
+      assetType: "video",
+      fileId: "uploaded-video-1",
+      originalName: "guidewire-url-attachment.mp4",
+      url: externalUrl
+    })
+    expect(requestedUrls.some((url) => url.includes("uploaded-video-1"))).toBe(false)
   })
 
   it("maps product rectangle layout from release documents into the installed showroom config", async () => {

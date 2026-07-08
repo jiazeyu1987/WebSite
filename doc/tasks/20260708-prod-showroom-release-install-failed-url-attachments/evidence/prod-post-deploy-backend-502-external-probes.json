@@ -1,0 +1,15 @@
+[
+  {
+    "url": "http://172.30.30.57:48081/actuator/health",
+    "error": "URLError: <urlopen error [WinError 10061] 由于目标计算机积极拒绝，无法连接。>"
+  },
+  {
+    "url": "http://172.30.30.57:8083/",
+    "status": 200,
+    "body": "<!doctype html>\n<html lang=\"zh-CN\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\n    <title>瑛泰展厅</title>\n    <script type=\"module\" crossorigin src=\"/assets/index-C0FU2vqj.js\"></script>\n    <link rel=\"stylesheet\" crossorigin href=\"/assets/index-CS7GnnFy.css\">\n  </head>\n  <body>\n    <div id=\"app\"></div>\n  </body>\n</html>\n"
+  },
+  {
+    "url": "http://172.30.30.57:8083/showroom/sites/yingtai-showroom/stages/TEST/release/current",
+    "error": "HTTPError: HTTP Error 502: Bad Gateway"
+  }
+]

@@ -519,12 +519,27 @@ const mapProductAttachment = (attachment, label) => {
     throw new Error(`${label}.assetType ${assetType} is not supported.`)
   }
 
-  return {
-    ...mapReleaseAssetRef(attachmentObject, label),
+  const mapped = {
     assetType,
     fileId: requireString(attachmentObject.fileId, `${label}.fileId`),
     originalName: requireString(attachmentObject.originalName, `${label}.originalName`),
+    mimeType: requireString(attachmentObject.mimeType, `${label}.mimeType`),
+    bytes: requireInteger(attachmentObject.bytes, `${label}.bytes`),
     displayOrder: requireInteger(attachmentObject.displayOrder, `${label}.displayOrder`)
+  }
+
+  const externalUrl = firstNonBlankString(attachmentObject.url, attachmentObject.fileUrl)
+  if (externalUrl !== "") {
+    return {
+      ...mapped,
+      url: externalUrl
+    }
+  }
+
+  return {
+    ...mapped,
+    assetId: requireString(attachmentObject.assetId, `${label}.assetId`),
+    contentHash: requireString(attachmentObject.contentHash, `${label}.contentHash`)
   }
 }
 
@@ -839,6 +854,31 @@ const resolveAssetUrl = async (asset, assetUrlResolver, label) => {
 const resolveOptionalAssetUrl = async (asset, assetUrlResolver, label) =>
   asset == null ? "" : resolveAssetUrl(asset, assetUrlResolver, label)
 
+const resolveProductAttachment = async (attachment, assetUrlResolver, label) => {
+  const mapped = mapProductAttachment(attachment, label)
+  if (mapped.url) {
+    return mapped
+  }
+
+  return {
+    ...mapped,
+    url: await resolveAssetUrl(mapped, assetUrlResolver, label)
+  }
+}
+
+const resolveOptionalProductAttachments = async (attachments, assetUrlResolver, label) => {
+  if (attachments == null) {
+    return []
+  }
+
+  const mapped = []
+  for (const [attachmentIndex, attachment] of requireArray(attachments, label).entries()) {
+    mapped.push(await resolveProductAttachment(attachment, assetUrlResolver, `${label}[${attachmentIndex}]`))
+  }
+
+  return mapped
+}
+
 export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
   websiteIndex,
   productDetails,
@@ -894,7 +934,11 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
           ).map((field, fieldIndex) =>
             mapProductBilingualPublicField(field, `${item.detailDocumentId}.bilingualPublicFields[${fieldIndex}]`)
           ),
-          attachments: mapOptionalProductAttachments(detail.attachments, `${item.detailDocumentId}.attachments`)
+          attachments: await resolveOptionalProductAttachments(
+            detail.attachments,
+            assetUrlResolver,
+            `${item.detailDocumentId}.attachments`
+          )
         })
         continue
       }
