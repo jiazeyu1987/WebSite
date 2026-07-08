@@ -459,11 +459,18 @@ const createWin7OpenReleaseAssetCommand = (attachment) => ({
   requestId: `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   assetId: requireAttachmentCommandString(attachment.assetId, "assetId"),
   contentHash: requireAttachmentCommandString(attachment.contentHash, "contentHash"),
+  assetUrl: requireAttachmentCommandString(attachment.assetUrl ?? attachment.url, "assetUrl"),
   originalName: requireAttachmentCommandString(attachment.originalName, "originalName"),
   mimeType: requireAttachmentCommandString(attachment.mimeType, "mimeType"),
   assetType: requireAttachmentCommandString(attachment.assetType, "assetType"),
   bytes: formatProductAttachmentSize(attachment.bytes) && attachment.bytes
 })
+
+const getAttachmentCacheKey = (attachment) =>
+  `${requireAttachmentCommandString(attachment.assetId, "assetId")}::${requireAttachmentCommandString(
+    attachment.contentHash,
+    "contentHash"
+  )}`
 
 const getVisibleBilingualFields = (fields, language) => {
   if (!Array.isArray(fields)) {
@@ -1877,6 +1884,43 @@ export const createMedicalKioskApp = (root, options = {}) => {
     root.ownerDocument?.defaultView?.console?.log(`${WIN7_NATIVE_COMMAND_PREFIX}${JSON.stringify(command)}`)
   }
 
+  const win7AttachmentCacheKeys = new Set()
+  const win7AttachmentCachePromises = new Map()
+
+  const ensureWin7AttachmentCached = async (attachment) => {
+    const cacheKey = getAttachmentCacheKey(attachment)
+    if (win7AttachmentCacheKeys.has(cacheKey)) {
+      return
+    }
+
+    const pendingCache = win7AttachmentCachePromises.get(cacheKey)
+    if (pendingCache) {
+      await pendingCache
+      return
+    }
+
+    const assetUrl = requireAttachmentCommandString(attachment.assetUrl ?? attachment.url, "assetUrl")
+    const cachePromise = (async () => {
+      const response = await root.ownerDocument?.defaultView?.fetch?.(assetUrl, { cache: "force-cache" })
+      if (!response || response.ok !== true) {
+        throw new Error(`KIOSK_PRODUCT_ATTACHMENT_CACHE_FAILED: asset request failed with HTTP ${response?.status ?? 0}.`)
+      }
+
+      if (typeof response.arrayBuffer === "function") {
+        await response.arrayBuffer()
+      }
+
+      win7AttachmentCacheKeys.add(cacheKey)
+    })()
+
+    win7AttachmentCachePromises.set(cacheKey, cachePromise)
+    try {
+      await cachePromise
+    } finally {
+      win7AttachmentCachePromises.delete(cacheKey)
+    }
+  }
+
   const openProductAttachment = (attachmentIndex) => {
     const product = getSelectedProduct()
     if (!product) {
@@ -1896,7 +1940,16 @@ export const createMedicalKioskApp = (root, options = {}) => {
     }
 
     state.productAttachmentOpenErrorMessage = ""
-    sendWin7NativeCommand(createWin7OpenReleaseAssetCommand(attachment))
+    void ensureWin7AttachmentCached(attachment)
+      .then(() => {
+        sendWin7NativeCommand(createWin7OpenReleaseAssetCommand(attachment))
+        render()
+      })
+      .catch((error) => {
+        state.productAttachmentOpenErrorMessage =
+          error instanceof Error ? error.message : getUiCopy(state.language).productAttachmentOpenFailed
+        render()
+      })
     render()
   }
 
