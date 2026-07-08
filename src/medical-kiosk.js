@@ -465,18 +465,56 @@ const sanitizeAttachmentToken = (value, label) => {
 
 const resolveAttachmentAssetUrl = (attachment) => requireAttachmentCommandString(attachment.assetUrl ?? attachment.url, "assetUrl")
 
-const resolveAttachmentAssetId = (attachment) =>
-  sanitizeAttachmentToken(attachment.assetId ?? attachment.fileId, "assetId")
+const parseInfraFileAssetDescriptor = (assetUrl) => {
+  const cleanUrl = assetUrl.split(/[?#]/, 1)[0]
+  const marker = "/admin-api/infra/file/"
+  const markerIndex = cleanUrl.indexOf(marker)
+  if (markerIndex === -1) {
+    return null
+  }
 
-const resolveAttachmentContentHash = (attachment) =>
-  sanitizeAttachmentToken(attachment.contentHash ?? resolveAttachmentAssetUrl(attachment), "contentHash")
+  const tail = cleanUrl.slice(markerIndex + marker.length)
+  const getMarkerIndex = tail.indexOf("/get/")
+  if (getMarkerIndex <= 0 || getMarkerIndex + "/get/".length >= tail.length) {
+    return null
+  }
+
+  const assetId = tail.slice(0, getMarkerIndex)
+  const path = tail.slice(getMarkerIndex + "/get/".length)
+  return {
+    assetId,
+    contentHash: `admin-api-infra-file-${assetId}-${path}`
+  }
+}
+
+const resolveAttachmentAssetDescriptor = (attachment) => {
+  const assetUrl = resolveAttachmentAssetUrl(attachment)
+  const infraDescriptor = parseInfraFileAssetDescriptor(assetUrl)
+  if (infraDescriptor) {
+    return {
+      assetId: sanitizeAttachmentToken(infraDescriptor.assetId, "assetId"),
+      contentHash: sanitizeAttachmentToken(infraDescriptor.contentHash, "contentHash"),
+      assetUrl
+    }
+  }
+
+  return {
+    assetId: sanitizeAttachmentToken(attachment.assetId ?? attachment.fileId, "assetId"),
+    contentHash: sanitizeAttachmentToken(attachment.contentHash ?? assetUrl, "contentHash"),
+    assetUrl
+  }
+}
+
+const resolveAttachmentAssetId = (attachment) => resolveAttachmentAssetDescriptor(attachment).assetId
+
+const resolveAttachmentContentHash = (attachment) => resolveAttachmentAssetDescriptor(attachment).contentHash
 
 const createWin7OpenReleaseAssetCommand = (attachment) => ({
   command: "openReleaseAsset",
   requestId: `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   assetId: resolveAttachmentAssetId(attachment),
   contentHash: resolveAttachmentContentHash(attachment),
-  assetUrl: resolveAttachmentAssetUrl(attachment),
+  assetUrl: resolveAttachmentAssetDescriptor(attachment).assetUrl,
   originalName: requireAttachmentCommandString(attachment.originalName, "originalName"),
   mimeType: requireAttachmentCommandString(attachment.mimeType, "mimeType"),
   assetType: requireAttachmentCommandString(attachment.assetType, "assetType"),

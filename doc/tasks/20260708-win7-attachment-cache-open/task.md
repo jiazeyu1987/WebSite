@@ -47,3 +47,9 @@ BDD: 正式服 fileId 附件可打开 -> Given 正式发布文档里的附件只
 ## 当前状态
 
 completed
+
+## 2026-07-08 LOCAL_RELEASE_ASSET_MISSING 补充修复
+
+- 根因：native 对 `/admin-api/infra/file/{configId}/get/{path}` 的镜像缓存 key 是 `assetId=configId`、`contentHash=admin-api-infra-file-{configId}-{path}`，但前端命令仍使用 `fileId + url`，导致打开时查找了不同目录。
+- 处理：Website 前端对 infra file URL 使用和 native 完全一致的 key 生成规则。
+- 正式服：已发布 `index-SMzub9Zg.js` 到 `http://172.30.30.57:8083/`。

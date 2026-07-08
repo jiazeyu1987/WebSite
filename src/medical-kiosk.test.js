@@ -1504,8 +1504,8 @@ describe("createMedicalKioskApp", () => {
     )
     expect(command).toMatchObject({
       command: "openReleaseAsset",
-      assetId: "9198354889902",
-      contentHash: "-admin-api-infra-file-28-get-showroom-product-attachments-20260708-guidewire-brochure.pdf",
+      assetId: "28",
+      contentHash: "admin-api-infra-file-28-showroom-product-attachments-20260708-guidewire-brochure.pdf",
       assetUrl: "/admin-api/infra/file/28/get/showroom/product-attachments/20260708/guidewire-brochure.pdf",
       originalName: "guidewire-brochure.pdf",
       mimeType: "application/pdf",

@@ -35,3 +35,13 @@ GREEN: prod-website-dist-backup -> PASS，正式服原 dist 已备份到 /opt/in
 GREEN: prod-website-dist-deploy -> PASS，已上传并替换正式服 /opt/intruoyi/runtime/website/dist，重载 intruoyi-website nginx。
 GREEN: prod-public-8083-fileId-fix-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 已加载 index-BV8DVS-G.js，公开 JS 包含 openReleaseAsset、force-cache、assetId、contentHash、fileId。
 NOTE: admin-api-infra-file 是测试中对 URL 清洗后的期望 contentHash 字面量，运行时代码按任意资源 URL 动态清洗生成，因此公开 JS 不包含该固定字符串属于正常结果。
+
+## 2026-07-08 LOCAL_RELEASE_ASSET_MISSING 回归修复
+
+BDD: Win7 正式服 infra 附件缓存后可打开 -> Given native 已把 /admin-api/infra/file/{configId}/get/{path} 响应镜像到 release-assets/configId/admin-api-infra-file-{configId}-{path}/asset.bin / When 前端发送 openReleaseAsset / Then 命令中的 assetId/contentHash 必须和 native 镜像路径完全一致。
+ROOT_CAUSE: 前端热修后用 fileId 作为 assetId、用 URL 清洗生成 contentHash；native 镜像响应时只能从 URL 解析 configId 与 path，实际写入 release-assets/28/admin-api-infra-file-28-showroom-...，两者不一致导致 LOCAL_RELEASE_ASSET_MISSING。
+GREEN: npm test -- --run src/medical-kiosk.test.js --testNamePattern "fileId and an infra file URL|Win7 attachment|product attachment|attachments" -> PASS，7 passed / 60 skipped。
+GREEN: npm run build -> PASS，生成 dist/assets/index-SMzub9Zg.js。
+GREEN: prod-website-dist-backup -> PASS，正式服原 dist 已备份到 /opt/intruoyi/runtime/website/backups/dist/dist-before-20260708-1914-local-release-asset-missing.tar.gz。
+GREEN: prod-website-dist-deploy -> PASS，已替换正式服 /opt/intruoyi/runtime/website/dist 并重载 intruoyi-website nginx。
+GREEN: prod-public-8083-local-release-asset-missing-verify -> PASS，http://172.30.30.57:8083/ 返回 200，index 加载 index-SMzub9Zg.js，公开 JS 包含 admin-api-infra-file、openReleaseAsset、force-cache、assetId、contentHash、fileId。
