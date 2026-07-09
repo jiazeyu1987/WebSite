@@ -1699,7 +1699,6 @@ export const createShowroomReleaseRuntime = ({
             activeReleaseId: installedRelease.releaseId
           })
         )
-        void cacheDeferredReleaseAssets(installedRelease, installedRelease.releaseId, onStatus)
         return installedRelease.releaseId
       }
 
@@ -1715,7 +1714,6 @@ export const createShowroomReleaseRuntime = ({
           activeReleaseId
         })
       )
-      void cacheDeferredReleaseAssets(activeReleaseRecord, activeReleaseId, onStatus)
       return activeReleaseId
     }
 
@@ -1734,7 +1732,6 @@ export const createShowroomReleaseRuntime = ({
           activeReleaseId: installedRelease.releaseId
         })
       )
-      void cacheDeferredReleaseAssets(installedRelease, installedRelease.releaseId, onStatus)
       return installedRelease.releaseId
     } catch (error) {
       const failure = normalizeFailure(error, "SHOWROOM_RELEASE_INSTALL_FAILED", "install-release")

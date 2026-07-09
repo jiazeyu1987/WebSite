@@ -1444,6 +1444,7 @@ describe("createMedicalKioskApp", () => {
     await flush()
     root.querySelector('[data-product-attachment-index="2"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
+    await flush()
 
     const commandLine = consoleLog.mock.calls.map(([value]) => value).find((value) => value.startsWith("win7_native_command "))
     const command = JSON.parse(commandLine.replace("win7_native_command ", ""))
@@ -1494,6 +1495,7 @@ describe("createMedicalKioskApp", () => {
     root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
     root.querySelector('[data-product-attachment-index="2"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
     await flush()
 
     const commandLine = consoleLog.mock.calls.map(([value]) => value).find((value) => value.startsWith("win7_native_command "))
@@ -1547,6 +1549,145 @@ describe("createMedicalKioskApp", () => {
     consoleLog.mockRestore()
   })
 
+  it("shows Win7 attachment download progress while caching an uncached attachment", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    let resolveDownload
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveDownload = () => resolve(new ArrayBuffer(8))
+          })
+      )
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    const progress = root.querySelector("[data-product-attachment-progress]")
+
+    expect(progress).not.toBeNull()
+    expect(progress?.textContent).toContain("正在下载附件")
+
+    resolveDownload()
+    await flush()
+
+    expect(consoleLog.mock.calls.some(([value]) => String(value).startsWith("win7_native_command "))).toBe(true)
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
+  it("records a Win7 localPath and reuses it before downloading the attachment again", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const localPath =
+      "C:\\Users\\BJB110\\AppData\\Local\\YingtaiShowroomClientWin7Native\\release-asset-open\\product-101-attachment-video-hash-video-101-guidewire-demo.mp4"
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn(async () => new ArrayBuffer(8))
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const firstCommandLine = consoleLog.mock.calls
+      .map(([value]) => value)
+      .find((value) => String(value).startsWith("win7_native_command "))
+    const firstCommand = JSON.parse(firstCommandLine.replace("win7_native_command ", ""))
+    window.dispatchEvent(
+      new CustomEvent("win7_native_open_result", {
+        detail: {
+          command: "openReleaseAsset",
+          requestId: firstCommand.requestId,
+          success: true,
+          localPath
+        }
+      })
+    )
+    await flush()
+
+    root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const commandLines = consoleLog.mock.calls
+      .map(([value]) => value)
+      .filter((value) => String(value).startsWith("win7_native_command "))
+    const secondCommand = JSON.parse(commandLines[1].replace("win7_native_command ", ""))
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(secondCommand.localPath).toBe(localPath)
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
+  it("retries a Win7 attachment download after the native shell reports a missing local asset", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn(async () => new ArrayBuffer(8))
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="2"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const firstCommandLine = consoleLog.mock.calls
+      .map(([value]) => value)
+      .find((value) => String(value).startsWith("win7_native_command "))
+    const firstCommand = JSON.parse(firstCommandLine.replace("win7_native_command ", ""))
+    window.dispatchEvent(
+      new CustomEvent("win7_native_open_result", {
+        detail: {
+          command: "openReleaseAsset",
+          requestId: firstCommand.requestId,
+          success: false,
+          message: "LOCAL_RELEASE_ASSET_MISSING: local mirrored release asset is missing."
+        }
+      })
+    )
+    await flush()
+
+    root.querySelector('[data-product-attachment-index="2"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(
+      consoleLog.mock.calls.filter(([value]) => String(value).startsWith("win7_native_command "))
+    ).toHaveLength(2)
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
   it("coalesces concurrent Win7 clicks for the same uncached attachment into one download", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
@@ -1575,6 +1716,7 @@ describe("createMedicalKioskApp", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
 
     resolveFetch()
+    await flush()
     await flush()
 
     expect(

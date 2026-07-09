@@ -744,16 +744,16 @@ describe("createShowroomReleaseRuntime", () => {
     })
   })
 
-  it("activates a release before deferred asset install completes", async () => {
+  it("activates a release without downloading deferred assets in the background", async () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
     })
     const storage = createTestStorage()
     const fixtureFetch = createFixtureFetch(fixture)
-    const firstAssetUrl = Array.from(fixture.buildRoutes(TEST_ROUTES).assetUrls.values())[0]
+    const assetUrls = new Set(fixture.buildRoutes(TEST_ROUTES).assetUrls.values())
     const fetchImpl = vi.fn(async (url, init) => {
-      if (url === firstAssetUrl) {
-        throw new TypeError("Failed to fetch")
+      if (assetUrls.has(url)) {
+        throw new Error(`UNEXPECTED_DEFERRED_ASSET_FETCH: ${url}`)
       }
       return fixtureFetch(url, init)
     })
@@ -778,6 +778,7 @@ describe("createShowroomReleaseRuntime", () => {
     await Promise.resolve()
 
     const installedState = await runtime.inspectInstalledState()
+    const requestedUrls = fetchImpl.mock.calls.map(([url]) => url)
 
     expect(activePayload.activeReleaseId).toBe(fixture.probe.releaseId)
     expect(activePayload.config.company.subtitleZh).toBe("公司中文讲解 A")
@@ -785,14 +786,11 @@ describe("createShowroomReleaseRuntime", () => {
       `${TEST_ROUTES.assetBaseUrl}/company-home-image/`
     )
     expect(statuses.map((status) => status.phase)).toContain("ready")
-    expect(statuses.map((status) => status.phase)).toContain("update-failed")
+    expect(statuses.map((status) => status.phase)).not.toContain("update-failed")
     expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
-    expect(installedState.syncFailure).toMatchObject({
-      activeReleaseId: fixture.probe.releaseId,
-      failureCode: "SHOWROOM_RELEASE_INSTALL_FAILED",
-      targetReleaseId: fixture.probe.releaseId
-    })
+    expect(installedState.syncFailure).toBeNull()
     expect(await storage.inspectAssetKeys()).toEqual([])
+    expect(requestedUrls.some((url) => assetUrls.has(url))).toBe(false)
   })
 
   it("installs the first release only after manifest, documents, and assets verify successfully", async () => {

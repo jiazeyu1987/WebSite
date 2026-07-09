@@ -7,6 +7,7 @@ import { createButtonControlIconMarkup, createButtonControlIconOnlyMarkup } from
 const KIOSK_LANGUAGE_STORAGE_KEY = "medical-kiosk-language"
 const KIOSK_COMPANY_DETAIL_SETTINGS_STORAGE_KEY = "medical-kiosk-company-detail-settings"
 const KIOSK_LAST_OPENED_HALL_STORAGE_KEY = "medical-kiosk-last-opened-hall"
+const KIOSK_WIN7_ATTACHMENT_LOCAL_PATHS_STORAGE_KEY = "medical-kiosk-win7-attachment-local-paths"
 const KIOSK_LANGUAGES = new Set(["zh", "en"])
 const KIOSK_PRODUCT_BU_FIELD_CODE = "pipeline_layout"
 const KIOSK_BU_LAYOUT_COLUMNS = Object.freeze({
@@ -167,6 +168,7 @@ const KIOSK_COPY = {
     productAttachmentShellOnly:
       "附件资料只能在 Win7 展厅客户端中调用电脑默认软件打开，当前浏览器环境不支持打开本地发布资产。",
     productAttachmentOpenFailed: "附件打开失败。",
+    productAttachmentDownloadProgress: "正在下载附件",
     companyTagLabel: "公司展示",
     productCodeLabel: "产品编码",
     awardCodeLabel: "奖项编码",
@@ -236,6 +238,7 @@ const KIOSK_COPY = {
     productAttachmentShellOnly:
       "Attachments can only be opened by the Win7 showroom client through the computer default application. This browser cannot open local release assets.",
     productAttachmentOpenFailed: "Failed to open attachment.",
+    productAttachmentDownloadProgress: "Downloading attachment",
     companyTagLabel: "Company display",
     productCodeLabel: "Product code",
     awardCodeLabel: "Award code",
@@ -270,6 +273,37 @@ const readPersistedHallKey = (storage) => {
   return value
 }
 const persistHallKey = (storage, hallKey) => storage?.setItem(KIOSK_LAST_OPENED_HALL_STORAGE_KEY, hallKey)
+
+const readPersistedWin7AttachmentLocalPaths = (storage) => {
+  const rawValue = storage?.getItem(KIOSK_WIN7_ATTACHMENT_LOCAL_PATHS_STORAGE_KEY)
+  if (!rawValue) {
+    return {}
+  }
+
+  try {
+    const parsedValue = JSON.parse(rawValue)
+    if (!parsedValue || typeof parsedValue !== "object" || Array.isArray(parsedValue)) {
+      throw new Error("KIOSK_WIN7_ATTACHMENT_LOCAL_PATHS_INVALID: saved local paths must be an object.")
+    }
+
+    return Object.fromEntries(
+      Object.entries(parsedValue).filter(
+        ([key, value]) =>
+          typeof key === "string" && key.trim() !== "" && typeof value === "string" && value.trim() !== ""
+      )
+    )
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("KIOSK_WIN7_ATTACHMENT_LOCAL_PATHS_INVALID")) {
+      throw error
+    }
+
+    throw new Error("KIOSK_WIN7_ATTACHMENT_LOCAL_PATHS_INVALID: saved local paths JSON is invalid.")
+  }
+}
+
+const persistWin7AttachmentLocalPaths = (storage, localPaths) => {
+  storage?.setItem(KIOSK_WIN7_ATTACHMENT_LOCAL_PATHS_STORAGE_KEY, JSON.stringify(localPaths))
+}
 
 const getDefaultCompanyDetailSettings = () =>
   Object.fromEntries(
@@ -509,17 +543,25 @@ const resolveAttachmentAssetId = (attachment) => resolveAttachmentAssetDescripto
 
 const resolveAttachmentContentHash = (attachment) => resolveAttachmentAssetDescriptor(attachment).contentHash
 
-const createWin7OpenReleaseAssetCommand = (attachment) => ({
-  command: "openReleaseAsset",
-  requestId: `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-  assetId: resolveAttachmentAssetId(attachment),
-  contentHash: resolveAttachmentContentHash(attachment),
-  assetUrl: resolveAttachmentAssetDescriptor(attachment).assetUrl,
-  originalName: requireAttachmentCommandString(attachment.originalName, "originalName"),
-  mimeType: requireAttachmentCommandString(attachment.mimeType, "mimeType"),
-  assetType: requireAttachmentCommandString(attachment.assetType, "assetType"),
-  bytes: formatProductAttachmentSize(attachment.bytes) && attachment.bytes
-})
+const createWin7OpenReleaseAssetCommand = (attachment, options = {}) => {
+  const command = {
+    command: "openReleaseAsset",
+    requestId: `open-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    assetId: resolveAttachmentAssetId(attachment),
+    contentHash: resolveAttachmentContentHash(attachment),
+    assetUrl: resolveAttachmentAssetDescriptor(attachment).assetUrl,
+    originalName: requireAttachmentCommandString(attachment.originalName, "originalName"),
+    mimeType: requireAttachmentCommandString(attachment.mimeType, "mimeType"),
+    assetType: requireAttachmentCommandString(attachment.assetType, "assetType"),
+    bytes: formatProductAttachmentSize(attachment.bytes) && attachment.bytes
+  }
+
+  if (typeof options.localPath === "string" && options.localPath.trim() !== "") {
+    command.localPath = options.localPath.trim()
+  }
+
+  return command
+}
 
 const getAttachmentCacheKey = (attachment) =>
   `${resolveAttachmentAssetId(attachment)}::${resolveAttachmentContentHash(attachment)}`
@@ -1274,6 +1316,14 @@ const createProductAttachmentsMarkup = (product, state) => {
     state.productAttachmentOpenErrorMessage.trim() !== ""
       ? `<p class="kiosk-detail__attachment-error" data-product-attachment-error>${state.productAttachmentOpenErrorMessage}</p>`
       : ""
+  const progress = state.productAttachmentDownloadProgress
+  const progressMarkup =
+    progress && typeof progress.percent === "number"
+      ? `<p class="kiosk-detail__attachment-progress" data-product-attachment-progress>${copy.productAttachmentDownloadProgress}：${progress.percent}%</p>
+        <progress class="kiosk-detail__attachment-progress-bar" data-product-attachment-progress-bar max="100" value="${progress.percent}"></progress>`
+      : progress
+        ? `<p class="kiosk-detail__attachment-progress" data-product-attachment-progress>${copy.productAttachmentDownloadProgress}</p>`
+        : ""
 
   return `
     <section class="kiosk-detail__attachments" data-product-attachments-section>
@@ -1281,6 +1331,7 @@ const createProductAttachmentsMarkup = (product, state) => {
         <h3 class="kiosk-detail__description-title" data-product-attachments-title>${copy.productAttachmentsTitle}</h3>
       </div>
       ${errorMarkup}
+      ${progressMarkup}
       ${PRODUCT_ATTACHMENT_TYPES.map((assetType) => createProductAttachmentGroupMarkup(attachments, assetType, copy)).join("")}
     </section>
   `
@@ -1681,6 +1732,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
   const storage = options.storage ?? root.ownerDocument?.defaultView?.localStorage ?? null
   const persistedLanguage = readPersistedLanguage(storage)
   const persistedCompanyDetailSettings = readPersistedCompanyDetailSettings(storage)
+  const win7AttachmentLocalPaths = readPersistedWin7AttachmentLocalPaths(storage)
   const createAudio = resolveAudioFactory(options)
   const hostUserAgent = resolveHostUserAgent(root, options)
   const shellExitEnabled = isWin7ShellHost(hostUserAgent)
@@ -1736,6 +1788,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     playbackErrorMessage: "",
     playbackMessage: getUiCopy(persistedLanguage).voiceIdle,
     productAttachmentOpenErrorMessage: "",
+    productAttachmentDownloadProgress: null,
     audioSource: "",
     activeAudio: null,
     runtimeStatus: null,
@@ -1944,6 +1997,67 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
   const win7AttachmentCacheKeys = new Set()
   const win7AttachmentCachePromises = new Map()
+  const win7AttachmentOpenRequestCacheKeys = new Map()
+
+  const setWin7AttachmentLocalPath = (cacheKey, localPath) => {
+    win7AttachmentLocalPaths[cacheKey] = localPath
+    persistWin7AttachmentLocalPaths(storage, win7AttachmentLocalPaths)
+  }
+
+  const clearWin7AttachmentLocalPath = (cacheKey) => {
+    if (cacheKey in win7AttachmentLocalPaths) {
+      delete win7AttachmentLocalPaths[cacheKey]
+      persistWin7AttachmentLocalPaths(storage, win7AttachmentLocalPaths)
+    }
+  }
+
+  const setWin7AttachmentDownloadProgress = (cacheKey, loadedBytes, totalBytes) => {
+    const percent =
+      Number.isFinite(totalBytes) && totalBytes > 0
+        ? Math.max(0, Math.min(100, Math.round((loadedBytes / totalBytes) * 100)))
+        : null
+    state.productAttachmentDownloadProgress = { cacheKey, percent }
+    render()
+  }
+
+  const clearWin7AttachmentDownloadProgress = (cacheKey) => {
+    if (state.productAttachmentDownloadProgress?.cacheKey === cacheKey) {
+      state.productAttachmentDownloadProgress = null
+    }
+  }
+
+  const readWin7AttachmentResponseBody = async (response, attachment, cacheKey) => {
+    const totalBytes = Number.isFinite(attachment.bytes) && attachment.bytes > 0 ? attachment.bytes : null
+    const reader =
+      response.body && typeof response.body.getReader === "function" ? response.body.getReader() : null
+
+    setWin7AttachmentDownloadProgress(cacheKey, 0, totalBytes)
+
+    if (reader) {
+      let loadedBytes = 0
+      for (;;) {
+        const chunk = await reader.read()
+        if (chunk.done) {
+          break
+        }
+        loadedBytes += chunk.value?.byteLength ?? 0
+        setWin7AttachmentDownloadProgress(cacheKey, loadedBytes, totalBytes)
+      }
+      return
+    }
+
+    if (typeof response.arrayBuffer === "function") {
+      await response.arrayBuffer()
+      setWin7AttachmentDownloadProgress(cacheKey, totalBytes ?? 1, totalBytes ?? 1)
+      return
+    }
+
+    throw new Error("KIOSK_PRODUCT_ATTACHMENT_CACHE_FAILED: asset response body is not readable.")
+  }
+
+  const shouldRetryWin7LocalPathOpen = (detail) =>
+    typeof detail.message === "string" &&
+    detail.message.includes("LOCAL_RELEASE_ASSET_LOCAL_PATH_MISSING")
 
   const ensureWin7AttachmentCached = async (attachment) => {
     const cacheKey = getAttachmentCacheKey(attachment)
@@ -1964,9 +2078,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
         throw new Error(`KIOSK_PRODUCT_ATTACHMENT_CACHE_FAILED: asset request failed with HTTP ${response?.status ?? 0}.`)
       }
 
-      if (typeof response.arrayBuffer === "function") {
-        await response.arrayBuffer()
-      }
+      await readWin7AttachmentResponseBody(response, attachment, cacheKey)
 
       win7AttachmentCacheKeys.add(cacheKey)
     })()
@@ -1976,7 +2088,43 @@ export const createMedicalKioskApp = (root, options = {}) => {
       await cachePromise
     } finally {
       win7AttachmentCachePromises.delete(cacheKey)
+      clearWin7AttachmentDownloadProgress(cacheKey)
     }
+  }
+
+  const sendWin7OpenAttachmentCommand = (attachment, options = {}) => {
+    const cacheKey = getAttachmentCacheKey(attachment)
+    const command = createWin7OpenReleaseAssetCommand(attachment, options)
+    win7AttachmentOpenRequestCacheKeys.set(command.requestId, {
+      attachment,
+      cacheKey,
+      usedLocalPath: typeof command.localPath === "string" && command.localPath.trim() !== ""
+    })
+    sendWin7NativeCommand(command)
+    render()
+  }
+
+  const openWin7ProductAttachment = (attachment, options = {}) => {
+    const cacheKey = getAttachmentCacheKey(attachment)
+    const storedLocalPath = typeof win7AttachmentLocalPaths[cacheKey] === "string" ? win7AttachmentLocalPaths[cacheKey] : ""
+
+    state.productAttachmentOpenErrorMessage = ""
+    if (!options.forceDownload && storedLocalPath.trim() !== "") {
+      state.productAttachmentDownloadProgress = null
+      sendWin7OpenAttachmentCommand(attachment, { localPath: storedLocalPath })
+      return
+    }
+
+    void ensureWin7AttachmentCached(attachment)
+      .then(() => {
+        sendWin7OpenAttachmentCommand(attachment)
+      })
+      .catch((error) => {
+        state.productAttachmentOpenErrorMessage =
+          error instanceof Error ? error.message : getUiCopy(state.language).productAttachmentOpenFailed
+        render()
+      })
+    render()
   }
 
   const openProductAttachment = (attachmentIndex) => {
@@ -1997,18 +2145,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
-    state.productAttachmentOpenErrorMessage = ""
-    void ensureWin7AttachmentCached(attachment)
-      .then(() => {
-        sendWin7NativeCommand(createWin7OpenReleaseAssetCommand(attachment))
-        render()
-      })
-      .catch((error) => {
-        state.productAttachmentOpenErrorMessage =
-          error instanceof Error ? error.message : getUiCopy(state.language).productAttachmentOpenFailed
-        render()
-      })
-    render()
+    openWin7ProductAttachment(attachment)
   }
 
   const handleWin7NativeOpenResult = (event) => {
@@ -2019,6 +2156,25 @@ export const createMedicalKioskApp = (root, options = {}) => {
     const detail = event instanceof CustomEvent && typeof event.detail === "object" && event.detail ? event.detail : null
     if (!detail || detail.command !== "openReleaseAsset") {
       return
+    }
+
+    if (typeof detail.requestId === "string") {
+      const requestContext = win7AttachmentOpenRequestCacheKeys.get(detail.requestId)
+      if (requestContext) {
+        win7AttachmentOpenRequestCacheKeys.delete(detail.requestId)
+        const { attachment, cacheKey, usedLocalPath } = requestContext
+        if (detail.success !== true) {
+          win7AttachmentCacheKeys.delete(cacheKey)
+          if (usedLocalPath && shouldRetryWin7LocalPathOpen(detail)) {
+            clearWin7AttachmentLocalPath(cacheKey)
+            openWin7ProductAttachment(attachment, { forceDownload: true })
+            return
+          }
+        } else if (typeof detail.localPath === "string" && detail.localPath.trim() !== "") {
+          win7AttachmentCacheKeys.add(cacheKey)
+          setWin7AttachmentLocalPath(cacheKey, detail.localPath.trim())
+        }
+      }
     }
 
     state.productAttachmentOpenErrorMessage =
