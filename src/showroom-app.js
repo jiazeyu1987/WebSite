@@ -397,7 +397,13 @@ export const createShowroomConsumerApp = (root, options = {}) => {
         endpoint: options.endpoint,
         fetchImpl: options.fetchImpl
       }))
-  const releaseRuntime = options.loadWebsiteConfig ? null : options.releaseRuntime ?? createShowroomReleaseRuntime(options)
+  const releaseRuntime = options.loadWebsiteConfig
+    ? null
+    : options.releaseRuntime ??
+      createShowroomReleaseRuntime({
+        ...options,
+        deferAssetInstall: options.deferAssetInstall ?? true
+      })
   const createAudio = resolveAudioFactory(options)
   const storage = getStorage(root, options)
 

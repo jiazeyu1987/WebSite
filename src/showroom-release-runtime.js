@@ -757,6 +757,7 @@ export const createShowroomReleaseRuntime = ({
   pollIntervalMs = RELEASE_POLL_INTERVAL_MS,
   scheduleSync = (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
   cancelScheduledSync = (handle) => globalThis.clearTimeout(handle),
+  deferAssetInstall = false,
   now = () => Date.now()
 } = {}) => {
   let runtimeScope = null
@@ -899,6 +900,13 @@ export const createShowroomReleaseRuntime = ({
     })
   }
 
+  const releaseUsesDeferredAssets = (releaseRecord) =>
+    releaseRecord?.assetInstallState === "pending" ||
+    releaseRecord?.assetInstallState === "failed"
+
+  const getReleaseAssetMode = (releaseRecord) =>
+    releaseUsesDeferredAssets(releaseRecord) ? "network" : "cache-object-url"
+
   const assertCachedReleaseComplete = async (releaseId) => {
     const releaseRecord = await storage.getRelease(releaseId)
     if (!releaseRecord) {
@@ -927,14 +935,16 @@ export const createShowroomReleaseRuntime = ({
       }
     }
 
-    for (const asset of manifest.assets) {
-      if (!(await storage.hasAsset(asset.assetId, asset.contentHash))) {
-        throw createBrokenCachedReleaseError(`cached asset ${asset.assetId}@${asset.contentHash} is missing.`, {
-          releaseId,
-          assetId: asset.assetId,
-          contentHash: asset.contentHash,
-          failedStep: `verify-cached-asset-${asset.assetId}`
-        })
+    if (!releaseUsesDeferredAssets(releaseRecord)) {
+      for (const asset of manifest.assets) {
+        if (!(await storage.hasAsset(asset.assetId, asset.contentHash))) {
+          throw createBrokenCachedReleaseError(`cached asset ${asset.assetId}@${asset.contentHash} is missing.`, {
+            releaseId,
+            assetId: asset.assetId,
+            contentHash: asset.contentHash,
+            failedStep: `verify-cached-asset-${asset.assetId}`
+          })
+        }
       }
     }
 
@@ -1422,31 +1432,33 @@ export const createShowroomReleaseRuntime = ({
     const installAssets = async () =>
       mapWithConcurrency(manifest.assets, syncConcurrency, (asset) => fetchAndStoreAsset(probe.releaseId, asset))
 
-    const maxAssetStorageRepairAttempts = 2
-    let assetStorageRepairAttempt = 0
-    while (true) {
-      try {
-        await installAssets()
-        break
-      } catch (error) {
-        if (
-          error?.code !== "SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED" ||
-          typeof storage.repairAssetStorageAfterWriteFailure !== "function" ||
-          assetStorageRepairAttempt >= maxAssetStorageRepairAttempts
-        ) {
-          throw error
-        }
+    if (!deferAssetInstall) {
+      const maxAssetStorageRepairAttempts = 2
+      let assetStorageRepairAttempt = 0
+      while (true) {
+        try {
+          await installAssets()
+          break
+        } catch (error) {
+          if (
+            error?.code !== "SHOWROOM_RELEASE_ASSET_STORAGE_WRITE_FAILED" ||
+            typeof storage.repairAssetStorageAfterWriteFailure !== "function" ||
+            assetStorageRepairAttempt >= maxAssetStorageRepairAttempts
+          ) {
+            throw error
+          }
 
-        assetStorageRepairAttempt += 1
-        const repaired = await storage.repairAssetStorageAfterWriteFailure(error, {
-          attempt: assetStorageRepairAttempt,
-          maxAttempts: maxAssetStorageRepairAttempts,
-          activeReleaseId,
-          targetReleaseId: probe.releaseId
-        })
+          assetStorageRepairAttempt += 1
+          const repaired = await storage.repairAssetStorageAfterWriteFailure(error, {
+            attempt: assetStorageRepairAttempt,
+            maxAttempts: maxAssetStorageRepairAttempts,
+            activeReleaseId,
+            targetReleaseId: probe.releaseId
+          })
 
-        if (!repaired) {
-          throw error
+          if (!repaired) {
+            throw error
+          }
         }
       }
     }
@@ -1454,10 +1466,78 @@ export const createShowroomReleaseRuntime = ({
     const verifiedRecord = {
       ...stagingRecord,
       state: "verified",
-      lastVerifiedAt: nowIso(now)
+      lastVerifiedAt: nowIso(now),
+      assetInstallState: deferAssetInstall ? "pending" : "complete"
     }
     await storage.putRelease(verifiedRecord)
     return verifiedRecord
+  }
+
+  const cacheDeferredReleaseAssets = async (releaseRecord, activeReleaseId, onStatus) => {
+    if (!deferAssetInstall || releaseRecord?.assetInstallState === "complete" || !releaseRecord?.manifest?.assets?.length) {
+      return
+    }
+
+    try {
+      await mapWithConcurrency(releaseRecord.manifest.assets, syncConcurrency, (asset) =>
+        fetchAndStoreAsset(releaseRecord.releaseId, asset)
+      )
+      const currentRecord = await storage.getRelease(releaseRecord.releaseId)
+      if (currentRecord) {
+        await storage.putRelease({
+          ...currentRecord,
+          assetInstallState: "complete",
+          lastVerifiedAt: nowIso(now)
+        })
+      }
+      const failure = await readSyncFailure()
+      if (failure?.targetReleaseId === releaseRecord.releaseId && failure?.failedStep === "install-release-assets") {
+        await clearSyncFailure()
+      }
+    } catch (error) {
+      const failure = normalizeFailure(error, "SHOWROOM_RELEASE_INSTALL_FAILED", "install-release-assets")
+      const failureRecord = {
+        targetReleaseId: releaseRecord.releaseId,
+        activeReleaseId,
+        failureCode: failure.failureCode,
+        failedStep: failure.failedStep,
+        failureAt: nowIso(now),
+        failureDetails: {
+          releaseId: releaseRecord.releaseId,
+          ...failure.failureDetails
+        }
+      }
+      const currentRecord = await storage.getRelease(releaseRecord.releaseId)
+      if (currentRecord) {
+        await storage.putRelease({
+          ...currentRecord,
+          assetInstallState: "failed",
+          failureCode: failure.failureCode,
+          failedStep: failure.failedStep,
+          failureAt: failureRecord.failureAt,
+          failureDetails: failureRecord.failureDetails
+        })
+      }
+      await writeSyncFailure(failureRecord)
+      onStatus(
+        createStatus({
+          phase: "update-failed",
+          tone: "error",
+          message: createFailureStatusMessage({
+            activeReleaseId,
+            targetReleaseId: releaseRecord.releaseId,
+            failure: {
+              ...failure,
+              failureDetails: failureRecord.failureDetails
+            }
+          }),
+          activeReleaseId,
+          targetReleaseId: releaseRecord.releaseId,
+          failureCode: failure.failureCode,
+          failureDetails: failureRecord.failureDetails
+        })
+      )
+    }
   }
 
   const activateRelease = async (releaseRecord) => {
@@ -1495,8 +1575,8 @@ export const createShowroomReleaseRuntime = ({
 
     let config
     try {
-      await assertCachedReleaseComplete(activeReleaseId)
-      config = await buildConfigFromRelease(activeReleaseId, "cache-object-url")
+      const releaseRecord = await assertCachedReleaseComplete(activeReleaseId)
+      config = await buildConfigFromRelease(activeReleaseId, getReleaseAssetMode(releaseRecord))
     } catch (error) {
       if (error?.code !== "SHOWROOM_RELEASE_BROKEN") {
         throw error
@@ -1585,8 +1665,10 @@ export const createShowroomReleaseRuntime = ({
 
     if (probe.releaseId === activeReleaseId) {
       let activeConfig
+      let activeReleaseRecord
       try {
-        activeConfig = await buildConfigFromRelease(activeReleaseId, "cache-object-url")
+        activeReleaseRecord = await assertCachedReleaseComplete(activeReleaseId)
+        activeConfig = await buildConfigFromRelease(activeReleaseId, getReleaseAssetMode(activeReleaseRecord))
       } catch (error) {
         if (error?.code !== "SHOWROOM_RELEASE_BROKEN") {
           throw error
@@ -1617,6 +1699,7 @@ export const createShowroomReleaseRuntime = ({
             activeReleaseId: installedRelease.releaseId
           })
         )
+        void cacheDeferredReleaseAssets(installedRelease, installedRelease.releaseId, onStatus)
         return installedRelease.releaseId
       }
 
@@ -1632,6 +1715,7 @@ export const createShowroomReleaseRuntime = ({
           activeReleaseId
         })
       )
+      void cacheDeferredReleaseAssets(activeReleaseRecord, activeReleaseId, onStatus)
       return activeReleaseId
     }
 
@@ -1650,6 +1734,7 @@ export const createShowroomReleaseRuntime = ({
           activeReleaseId: installedRelease.releaseId
         })
       )
+      void cacheDeferredReleaseAssets(installedRelease, installedRelease.releaseId, onStatus)
       return installedRelease.releaseId
     } catch (error) {
       const failure = normalizeFailure(error, "SHOWROOM_RELEASE_INSTALL_FAILED", "install-release")
@@ -1684,7 +1769,10 @@ export const createShowroomReleaseRuntime = ({
       }
 
       onActiveConfig({
-        config: await buildConfigFromRelease(activeReleaseId, "cache-object-url"),
+        config: await buildConfigFromRelease(
+          activeReleaseId,
+          getReleaseAssetMode(await assertCachedReleaseComplete(activeReleaseId))
+        ),
         activeReleaseId
       })
       onStatus(

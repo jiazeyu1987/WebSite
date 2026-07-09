@@ -744,6 +744,57 @@ describe("createShowroomReleaseRuntime", () => {
     })
   })
 
+  it("activates a release before deferred asset install completes", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })
+    })
+    const storage = createTestStorage()
+    const fixtureFetch = createFixtureFetch(fixture)
+    const firstAssetUrl = Array.from(fixture.buildRoutes(TEST_ROUTES).assetUrls.values())[0]
+    const fetchImpl = vi.fn(async (url, init) => {
+      if (url === firstAssetUrl) {
+        throw new TypeError("Failed to fetch")
+      }
+      return fixtureFetch(url, init)
+    })
+    const runtime = createTestRuntime({
+      deferAssetInstall: true,
+      fetchImpl,
+      storage,
+      syncConcurrency: 1
+    })
+    const statuses = []
+    let activePayload = null
+
+    await runtime.start({
+      onActiveConfig: (payload) => {
+        activePayload = payload
+      },
+      onStatus: (status) => {
+        statuses.push(status)
+      }
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    const installedState = await runtime.inspectInstalledState()
+
+    expect(activePayload.activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(activePayload.config.company.subtitleZh).toBe("公司中文讲解 A")
+    expect(activePayload.config.company.homeImage).toContain(
+      `${TEST_ROUTES.assetBaseUrl}/company-home-image/`
+    )
+    expect(statuses.map((status) => status.phase)).toContain("ready")
+    expect(statuses.map((status) => status.phase)).toContain("update-failed")
+    expect(installedState.activeReleaseId).toBe(fixture.probe.releaseId)
+    expect(installedState.syncFailure).toMatchObject({
+      activeReleaseId: fixture.probe.releaseId,
+      failureCode: "SHOWROOM_RELEASE_INSTALL_FAILED",
+      targetReleaseId: fixture.probe.releaseId
+    })
+    expect(await storage.inspectAssetKeys()).toEqual([])
+  })
+
   it("installs the first release only after manifest, documents, and assets verify successfully", async () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "A" })

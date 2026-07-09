@@ -1694,7 +1694,13 @@ export const createMedicalKioskApp = (root, options = {}) => {
         endpoint: options.websiteConfigEndpoint,
         fetchImpl: options.fetchImpl
       }))
-  const releaseRuntime = options.loadWebsiteConfig ? null : options.releaseRuntime ?? createShowroomReleaseRuntime(options)
+  const releaseRuntime = options.loadWebsiteConfig
+    ? null
+    : options.releaseRuntime ??
+      createShowroomReleaseRuntime({
+        ...options,
+        deferAssetInstall: options.deferAssetInstall ?? true
+      })
 
   const swipeState = {
     active: false,
