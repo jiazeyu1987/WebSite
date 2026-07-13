@@ -27,6 +27,8 @@ const KIOSK_BU_LAYOUT_GROUP_GAP_UNITS = 0.18
 const WIN7_SHELL_EXIT_SIGNAL = "win7_exit_requested"
 const WIN7_NATIVE_COMMAND_PREFIX = "win7_native_command "
 const WIN7_NATIVE_OPEN_RESULT_EVENT = "win7_native_open_result"
+const KIOSK_PRODUCT_ITEM_HORIZONTAL_GAP_CSS = "var(--kiosk-product-item-horizontal-gap, 8px)"
+const KIOSK_PRODUCT_ITEM_VERTICAL_GAP_CSS = "var(--kiosk-product-item-vertical-gap, 8px)"
 
 const COMPANY_DETAIL_SETTING_DEFINITIONS = {
   titleFontSize: {
@@ -1129,7 +1131,21 @@ const createCanvasRectStyle = (layout) => {
   ].join("; ")
 }
 
-const createProductLayoutStyle = (product) => createCanvasRectStyle(requireProductLayout(product))
+const createProductCanvasRectStyle = (layout) => {
+  const left = formatLayoutPercent(layout.x)
+  const top = formatLayoutPercent(layout.y)
+  const width = formatLayoutPercent(layout.width)
+  const height = formatLayoutPercent(layout.height)
+
+  return [
+    `left: calc(${left} + (${KIOSK_PRODUCT_ITEM_HORIZONTAL_GAP_CSS} / 2))`,
+    `top: calc(${top} + (${KIOSK_PRODUCT_ITEM_VERTICAL_GAP_CSS} / 2))`,
+    `width: calc(${width} - ${KIOSK_PRODUCT_ITEM_HORIZONTAL_GAP_CSS})`,
+    `height: calc(${height} - ${KIOSK_PRODUCT_ITEM_VERTICAL_GAP_CSS})`
+  ].join("; ")
+}
+
+const createProductLayoutStyle = (product) => createProductCanvasRectStyle(requireProductLayout(product))
 
 const createProductCardMarkup = (product, language, options = {}) => {
   const hasAttachments = getProductAttachments(product).length > 0
@@ -1276,7 +1292,7 @@ const createBuGroupMarkup = (group, language) => `
   ${group.products
     .map(({ product, rect }) =>
       createProductCardMarkup(product, language, {
-        style: createCanvasRectStyle(rect),
+        style: createProductCanvasRectStyle(rect),
         layoutKind: "bu-grid-rect"
       })
     )

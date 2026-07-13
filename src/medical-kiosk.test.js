@@ -500,14 +500,17 @@ describe("createMedicalKioskApp", () => {
     expect(galleryLayout).not.toBeNull()
     expect(firstProductCard).not.toBeNull()
     expect(secondProductCard).not.toBeNull()
-    expect(firstProductCard.style.left).toBe("0%")
-    expect(firstProductCard.style.top).toBe("0%")
-    expect(firstProductCard.style.width).toBe("30%")
-    expect(firstProductCard.style.height).toBe("100%")
-    expect(secondProductCard.style.left).toBe("30%")
-    expect(secondProductCard.style.top).toBe("0%")
-    expect(secondProductCard.style.width).toBe("70%")
-    expect(secondProductCard.style.height).toBe("100%")
+    const firstCardStyle = firstProductCard.getAttribute("style") ?? ""
+    const secondCardStyle = secondProductCard.getAttribute("style") ?? ""
+
+    expect(firstCardStyle).toContain("left: calc(0% + (var(--kiosk-product-item-horizontal-gap, 8px) / 2))")
+    expect(firstCardStyle).toContain("top: calc(0% + (var(--kiosk-product-item-vertical-gap, 8px) / 2))")
+    expect(firstCardStyle).toContain("width: calc(30% - var(--kiosk-product-item-horizontal-gap, 8px))")
+    expect(firstCardStyle).toContain("height: calc(100% - var(--kiosk-product-item-vertical-gap, 8px))")
+    expect(secondCardStyle).toContain("left: calc(30% + (var(--kiosk-product-item-horizontal-gap, 8px) / 2))")
+    expect(secondCardStyle).toContain("top: calc(0% + (var(--kiosk-product-item-vertical-gap, 8px) / 2))")
+    expect(secondCardStyle).toContain("width: calc(70% - var(--kiosk-product-item-horizontal-gap, 8px))")
+    expect(secondCardStyle).toContain("height: calc(100% - var(--kiosk-product-item-vertical-gap, 8px))")
     expect(getComputedStyle(firstProductCard).minHeight).toBe("132px")
   })
 
@@ -767,6 +770,32 @@ describe("createMedicalKioskApp", () => {
     const plainProductCard = root.querySelector("[data-product-card]")
     expect(plainProductCard?.classList.contains("kiosk-card--has-attachments")).toBe(false)
     expect(plainProductCard?.hasAttribute("data-product-has-attachments")).toBe(false)
+  })
+
+  it("keeps attachment product gold border visible when product item gaps change", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())
+    })
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-company-detail-settings-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    setRangeValue(root.querySelector('[data-company-setting="productItemHorizontalGap"]'), 32)
+    setRangeValue(root.querySelector('[data-company-setting="productItemVerticalGap"]'), 24)
+    root.querySelector("[data-company-back]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    const attachedProductCard = root.querySelector("[data-product-card]")
+    const cardStyle = attachedProductCard?.getAttribute("style") ?? ""
+
+    expect(attachedProductCard?.classList.contains("kiosk-card--has-attachments")).toBe(true)
+    expect(getLastDeclaration(".kiosk-card--has-attachments", "border")).toBe("2px solid #f2b600")
+    expect(getLastDeclaration(".kiosk-gallery__grid--canvas .kiosk-card", "clip-path")).toBe("")
+    expect(cardStyle).toContain("var(--kiosk-product-item-horizontal-gap, 8px)")
+    expect(cardStyle).toContain("var(--kiosk-product-item-vertical-gap, 8px)")
+    expect(cardStyle).toContain("width: calc(")
+    expect(cardStyle).toContain("height: calc(")
   })
 
   it("shows drag feedback during a horizontal pointer swipe and clears it on cancel", async () => {
@@ -1039,8 +1068,8 @@ describe("createMedicalKioskApp", () => {
   })
 
   it("keeps product item gap CSS fallbacks aligned with the 8px defaults", () => {
-    expect(kioskStylesheet).toContain("calc(var(--kiosk-product-item-vertical-gap, 8px) / 2)")
-    expect(kioskStylesheet).toContain("calc(var(--kiosk-product-item-horizontal-gap, 8px) / 2)")
+    expect(kioskStylesheet).not.toContain(".kiosk-gallery__grid--canvas .kiosk-card {\n  position: absolute;\n  margin: 0;\n  clip-path")
+    expect(kioskStylesheet).not.toContain("clip-path: inset(")
   })
 
   it("company detail settings persists text sliders and restores CSS variables", async () => {
@@ -1128,15 +1157,18 @@ describe("createMedicalKioskApp", () => {
     await flush()
 
     const appRoot = root.querySelector(".kiosk-app")
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
 
     expect(appRoot?.style.getPropertyValue("--kiosk-product-item-horizontal-gap")).toBe("28px")
     expect(appRoot?.style.getPropertyValue("--kiosk-product-item-vertical-gap")).toBe("16px")
-    expect(getLastDeclaration(".kiosk-gallery__grid--canvas .kiosk-card", "clip-path")).toContain(
-      "var(--kiosk-product-item-horizontal-gap"
-    )
-    expect(getLastDeclaration(".kiosk-gallery__grid--canvas .kiosk-card", "clip-path")).toContain(
-      "var(--kiosk-product-item-vertical-gap"
-    )
+    const firstProductCard = root.querySelector("[data-product-card]")
+    const cardStyle = firstProductCard?.getAttribute("style") ?? ""
+
+    expect(getLastDeclaration(".kiosk-gallery__grid--canvas .kiosk-card", "clip-path")).toBe("")
+    expect(cardStyle).toContain("var(--kiosk-product-item-horizontal-gap, 8px)")
+    expect(cardStyle).toContain("var(--kiosk-product-item-vertical-gap, 8px)")
+    expect(cardStyle).toContain("width: calc(")
+    expect(cardStyle).toContain("height: calc(")
   })
 
   it("keeps changed product item gaps locally when backend save fails", async () => {
@@ -1373,10 +1405,11 @@ describe("createMedicalKioskApp", () => {
 
     expect(awardCard).not.toBeNull()
     expect(awardCard?.getAttribute("data-product-layout")).toBe("canvas-rect")
-    expect(awardCard?.style.left).toBe("25%")
-    expect(awardCard?.style.top).toBe("12.5%")
-    expect(awardCard?.style.width).toBe("50%")
-    expect(awardCard?.style.height).toBe("62.5%")
+    const awardCardStyle = awardCard?.getAttribute("style") ?? ""
+    expect(awardCardStyle).toContain("left: calc(25% + (var(--kiosk-product-item-horizontal-gap, 8px) / 2))")
+    expect(awardCardStyle).toContain("top: calc(12.5% + (var(--kiosk-product-item-vertical-gap, 8px) / 2))")
+    expect(awardCardStyle).toContain("width: calc(50% - var(--kiosk-product-item-horizontal-gap, 8px))")
+    expect(awardCardStyle).toContain("height: calc(62.5% - var(--kiosk-product-item-vertical-gap, 8px))")
     expect(root.querySelector('[data-product-detail-id="88"][data-item-type="AWARD"]')).not.toBeNull()
     expect(root.querySelector("[data-product-detail-title]")?.textContent).toContain("Annual Innovation Award")
     expect(root.textContent).toContain("Award code: AWARD-088")
@@ -1456,10 +1489,11 @@ describe("createMedicalKioskApp", () => {
     expect(awardCard).not.toBeNull()
     expect(awardCard?.classList.contains("kiosk-card")).toBe(true)
     expect(awardCard?.getAttribute("data-product-layout")).toBe("canvas-rect")
-    expect(awardCard?.style.left).toBe("50%")
-    expect(awardCard?.style.top).toBe("0%")
-    expect(awardCard?.style.width).toBe("50%")
-    expect(awardCard?.style.height).toBe("100%")
+    const awardCardStyle = awardCard?.getAttribute("style") ?? ""
+    expect(awardCardStyle).toContain("left: calc(50% + (var(--kiosk-product-item-horizontal-gap, 8px) / 2))")
+    expect(awardCardStyle).toContain("top: calc(0% + (var(--kiosk-product-item-vertical-gap, 8px) / 2))")
+    expect(awardCardStyle).toContain("width: calc(50% - var(--kiosk-product-item-horizontal-gap, 8px))")
+    expect(awardCardStyle).toContain("height: calc(100% - var(--kiosk-product-item-vertical-gap, 8px))")
     expect(productCard).not.toBeNull()
     expect(legacyAwardCard).toBeNull()
   })

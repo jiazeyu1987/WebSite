@@ -384,11 +384,6 @@ body::before {
 .kiosk-gallery__grid--canvas .kiosk-card {
   position: absolute;
   margin: 0;
-  clip-path: inset(
-    calc(var(--kiosk-product-item-vertical-gap, 8px) / 2)
-    calc(var(--kiosk-product-item-horizontal-gap, 8px) / 2)
-    round 16px
-  );
 }
 
 .kiosk-gallery__grid--bu {

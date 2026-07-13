@@ -840,14 +840,25 @@ test("company detail settings sliders update font sizes and narration volume", a
     .locator("[data-product-card-label]")
     .first()
     .evaluate((node) => window.getComputedStyle(node).color)
-  const cardClipPath = await page
+  const productCardLayout = await page
     .locator("[data-product-card]")
     .first()
-    .evaluate((node) => window.getComputedStyle(node).clipPath)
+    .evaluate((node) => {
+      const appRoot = document.querySelector(".kiosk-app")
+      return {
+        clipPath: window.getComputedStyle(node).clipPath,
+        style: node.getAttribute("style") ?? "",
+        horizontalGap: appRoot?.style.getPropertyValue("--kiosk-product-item-horizontal-gap") ?? "",
+        verticalGap: appRoot?.style.getPropertyValue("--kiosk-product-item-vertical-gap") ?? ""
+      }
+    })
 
   expect(cardLabelColor).toBe("rgb(255, 51, 68)")
-  expect(cardClipPath).toContain("9px")
-  expect(cardClipPath).toContain("12px")
+  expect(productCardLayout.clipPath).toBe("none")
+  expect(productCardLayout.horizontalGap).toBe("24px")
+  expect(productCardLayout.verticalGap).toBe("18px")
+  expect(productCardLayout.style).toContain("var(--kiosk-product-item-horizontal-gap, 8px)")
+  expect(productCardLayout.style).toContain("var(--kiosk-product-item-vertical-gap, 8px)")
 
   await page.evaluate(() => window.localStorage.removeItem("medical-kiosk-last-opened-hall"))
   await page.reload()
@@ -983,6 +994,7 @@ test("company detail settings controls product card image scale", async ({ page 
 
   expect(imageStyle.transform).toBe("matrix(0.7, 0, 0, 0.7, 0, 0)")
 
+  await page.evaluate(() => window.localStorage.removeItem("medical-kiosk-last-opened-hall"))
   await page.reload()
   await page.locator("[data-home-company-entry-card]").click()
   await page.locator("[data-company-detail-settings-toggle]").click()
