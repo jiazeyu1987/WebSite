@@ -865,6 +865,52 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator('[data-company-setting="audioVolume"]')).toHaveValue("45")
 })
 
+test("company detail product gaps stay local when runtime settings backend is unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.sessionStorage.getItem("kiosk-gap-fallback-storage-ready") !== "true") {
+      window.localStorage.clear()
+      window.sessionStorage.setItem("kiosk-gap-fallback-storage-ready", "true")
+    }
+  })
+  await registerReleaseRoutes(page, createApiPayload({ cardiologyProducts: 1 }), {
+    failRuntimeClientSettings: true
+  })
+
+  await page.setViewportSize({ width: 1920, height: 911 })
+  await page.goto("/")
+  await expect(page.locator("[data-home-company-entry-card]")).toBeVisible()
+  await expect(page.locator("body")).not.toContainText("展厅数据加载失败")
+
+  await page.locator("[data-home-company-entry-card]").click()
+  await page.locator("[data-company-detail-settings-toggle]").click()
+  await page.locator('[data-company-setting="productItemHorizontalGap"]').evaluate((node) => {
+    node.value = "32"
+    node.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  await page.locator('[data-company-setting="productItemVerticalGap"]').evaluate((node) => {
+    node.value = "20"
+    node.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+  await expect(page.locator("body")).not.toContainText("SHOWROOM_RUNTIME_CLIENT_SETTINGS")
+
+  await page.locator("[data-company-back]").click()
+  await page.locator('[data-shift-category="1"]').click()
+  const cardClipPath = await page
+    .locator("[data-product-card]")
+    .first()
+    .evaluate((node) => window.getComputedStyle(node).clipPath)
+
+  expect(cardClipPath).toContain("10px")
+  expect(cardClipPath).toContain("16px")
+
+  await page.evaluate(() => window.localStorage.removeItem("medical-kiosk-last-opened-hall"))
+  await page.reload()
+  await page.locator("[data-home-company-entry-card]").click()
+  await page.locator("[data-company-detail-settings-toggle]").click()
+  await expect(page.locator('[data-company-setting="productItemHorizontalGap"]')).toHaveValue("32")
+  await expect(page.locator('[data-company-setting="productItemVerticalGap"]')).toHaveValue("20")
+})
+
 test("desktop dual-column bottom gap keeps the home hero and voice panel above the viewport bottom while the narration scrolls internally", async ({ page }) => {
   await registerReleaseRoutes(
     page,

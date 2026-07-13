@@ -37,6 +37,7 @@
 - GREEN: `npm test -- --run src/showroom-api.test.js src/medical-kiosk.test.js src/runtime-client-state.test.js` -> PASS, 129 tests。
 - GREEN: `npm run build` -> PASS。
 - GREEN: `npx playwright test tests/kiosk-gallery.spec.js -g "company detail settings sliders update"` -> PASS。
+- GREEN: `npx playwright test tests/kiosk-gallery.spec.js -g "company detail (settings sliders update|product gaps stay local)"` -> PASS, 2 tests。
 
 ## Responsive, Accessibility, Loading, Empty, Error, Permission Checks
 

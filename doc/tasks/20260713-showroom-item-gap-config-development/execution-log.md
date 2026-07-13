@@ -17,3 +17,7 @@ GREEN: npm run build -> PASS, Vite production build completed.
 RED: npx playwright test tests/kiosk-gallery.spec.js -g "company detail settings sliders update" -> FAIL, release fixture product payload lacked layoutX/layoutY/layoutWidth/layoutHeight required by current release runtime.
 
 GREEN: npx playwright test tests/kiosk-gallery.spec.js -g "company detail settings sliders update" -> PASS, company detail settings entry, horizontal / vertical product gap rendering, and reload persistence verified in browser.
+
+BDD: 本机后端不可用时前端间距仍生效 -> Given runtime client settings backend returns 503 locally, When user sets product item horizontal and vertical gaps in the existing settings panel, Then gallery card spacing updates locally, no user-visible runtime settings error is shown, and reload restores local values.
+
+GREEN: npx playwright test tests/kiosk-gallery.spec.js -g "company detail (settings sliders update|product gaps stay local)" -> PASS, 2 tests.

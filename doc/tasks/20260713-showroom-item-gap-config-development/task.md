@@ -25,6 +25,7 @@ completed
 - PASS：`npm test -- --run src/showroom-api.test.js src/medical-kiosk.test.js src/runtime-client-state.test.js` 通过，129 tests。
 - PASS：`npm run build` 通过，生成 `dist/assets/index-DnrQ0kEk.js` 与 `dist/assets/index-4G0jiaCH.css`。
 - PASS：`npx playwright test tests/kiosk-gallery.spec.js -g "company detail settings sliders update"` 通过，真实浏览器验证公司详情设置入口、横向 / 纵向间距生效和刷新恢复。
+- PASS：按用户要求本机复验 `npx playwright test tests/kiosk-gallery.spec.js -g "company detail (settings sliders update|product gaps stay local)"` 通过，2 tests，覆盖后端可用保存恢复与后端不可用时本地生效。
 
 ## 设计约束检查
 
