@@ -1038,6 +1038,11 @@ describe("createMedicalKioskApp", () => {
     expect(getLastDeclaration(".kiosk-detail__back.kiosk-company-detail__back", "flex-basis", "max-width: 760px")).toBe("46px")
   })
 
+  it("keeps product item gap CSS fallbacks aligned with the 8px defaults", () => {
+    expect(kioskStylesheet).toContain("calc(var(--kiosk-product-item-vertical-gap, 8px) / 2)")
+    expect(kioskStylesheet).toContain("calc(var(--kiosk-product-item-horizontal-gap, 8px) / 2)")
+  })
+
   it("company detail settings persists text sliders and restores CSS variables", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig())

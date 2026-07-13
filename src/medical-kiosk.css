@@ -385,8 +385,8 @@ body::before {
   position: absolute;
   margin: 0;
   clip-path: inset(
-    calc(var(--kiosk-product-item-vertical-gap, 12px) / 2)
-    calc(var(--kiosk-product-item-horizontal-gap, 12px) / 2)
+    calc(var(--kiosk-product-item-vertical-gap, 8px) / 2)
+    calc(var(--kiosk-product-item-horizontal-gap, 8px) / 2)
     round 16px
   );
 }
