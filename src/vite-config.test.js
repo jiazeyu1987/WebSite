@@ -10,4 +10,11 @@ describe("vite.config.js", () => {
     expect(config.preview?.headers?.["Cache-Control"]).toContain("no-store")
     expect(config.preview?.headers?.Pragma).toBe("no-cache")
   })
+
+  it("proxies local showroom release and runtime settings endpoints to the backend", async () => {
+    const config = await configFactory({ mode: "test" })
+
+    expect(config.server?.proxy?.["/showroom/sites"]?.target).toBe("http://127.0.0.1:48081")
+    expect(config.server?.proxy?.["/showroom/display"]?.target).toBe("http://127.0.0.1:48081")
+  })
 })

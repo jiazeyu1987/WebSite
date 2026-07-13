@@ -36,6 +36,10 @@ export default defineConfig(async ({ mode }) => {
       target: backendOrigin,
       changeOrigin: true
     }
+    proxy["/showroom/display"] = {
+      target: backendOrigin,
+      changeOrigin: true
+    }
   }
 
   return {
