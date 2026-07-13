@@ -75,14 +75,14 @@ const COMPANY_DETAIL_SETTING_DEFINITIONS = {
   productItemHorizontalGap: {
     min: 0,
     max: 48,
-    defaultValue: 12,
+    defaultValue: 8,
     cssVariable: "--kiosk-product-item-horizontal-gap",
     unit: "px"
   },
   productItemVerticalGap: {
     min: 0,
     max: 48,
-    defaultValue: 12,
+    defaultValue: 8,
     cssVariable: "--kiosk-product-item-vertical-gap",
     unit: "px"
   },

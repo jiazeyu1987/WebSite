@@ -992,9 +992,11 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector('[data-company-setting="productItemHorizontalGap"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="productItemHorizontalGap"]')?.getAttribute("min")).toBe("0")
     expect(root.querySelector('[data-company-setting="productItemHorizontalGap"]')?.getAttribute("max")).toBe("48")
+    expect(root.querySelector('[data-company-setting="productItemHorizontalGap"]')?.value).toBe("8")
     expect(root.querySelector('[data-company-setting="productItemVerticalGap"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="productItemVerticalGap"]')?.getAttribute("min")).toBe("0")
     expect(root.querySelector('[data-company-setting="productItemVerticalGap"]')?.getAttribute("max")).toBe("48")
+    expect(root.querySelector('[data-company-setting="productItemVerticalGap"]')?.value).toBe("8")
     expect(root.querySelector('[data-company-setting="audioVolume"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="cardLabelTextColor"]')?.getAttribute("type")).toBe("color")
     expect(getLastDeclaration(".kiosk-card__image", "transform-origin")).toBe("center")
@@ -1189,16 +1191,16 @@ describe("createMedicalKioskApp", () => {
       )
       expect(appRoot?.style.getPropertyValue("--kiosk-voice-text-font-size")).toBe("15px")
       expect(appRoot?.style.getPropertyValue("--kiosk-product-card-image-scale")).toBe("1.4")
-      expect(appRoot?.style.getPropertyValue("--kiosk-product-item-horizontal-gap")).toBe("12px")
-      expect(appRoot?.style.getPropertyValue("--kiosk-product-item-vertical-gap")).toBe("12px")
+      expect(appRoot?.style.getPropertyValue("--kiosk-product-item-horizontal-gap")).toBe("8px")
+      expect(appRoot?.style.getPropertyValue("--kiosk-product-item-vertical-gap")).toBe("8px")
       expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-color")).toBe("#1d59d8")
       expect(persistedSettings).toEqual({
         ...legacySettings,
         imageTextFontSize: legacySettings.imageTextFontSize ?? 44,
         voiceTextFontSize: 15,
         productCardImageScale: 1.4,
-        productItemHorizontalGap: 12,
-        productItemVerticalGap: 12,
+        productItemHorizontalGap: 8,
+        productItemVerticalGap: 8,
         cardLabelTextColor: "#1d59d8"
       })
     }

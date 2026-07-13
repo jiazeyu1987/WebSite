@@ -12,8 +12,8 @@ export const registerReleaseRoutes = async (
     overrideDocument = null,
     runtimeClientSettings = {
       companyDetailSettings: {
-        productItemHorizontalGap: 12,
-        productItemVerticalGap: 12
+        productItemHorizontalGap: 8,
+        productItemVerticalGap: 8
       }
     },
     failRuntimeClientSettings = false,
@@ -52,8 +52,8 @@ export const registerReleaseRoutes = async (
       const body = route.request().postDataJSON()
       savedRuntimeClientSettings = {
         companyDetailSettings: {
-          productItemHorizontalGap: body?.companyDetailSettings?.productItemHorizontalGap ?? 12,
-          productItemVerticalGap: body?.companyDetailSettings?.productItemVerticalGap ?? 12
+          productItemHorizontalGap: body?.companyDetailSettings?.productItemHorizontalGap ?? 8,
+          productItemVerticalGap: body?.companyDetailSettings?.productItemVerticalGap ?? 8
         }
       }
     }
