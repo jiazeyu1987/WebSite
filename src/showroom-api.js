@@ -2,6 +2,10 @@ export const SHOWROOM_WEBSITE_CONFIG_ENDPOINT =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SHOWROOM_WEBSITE_CONFIG_ENDPOINT) ||
   "/showroom/display/website-config"
 
+export const SHOWROOM_RUNTIME_CLIENT_SETTINGS_ENDPOINT =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_SHOWROOM_RUNTIME_CLIENT_SETTINGS_ENDPOINT) ||
+  "/showroom/display/runtime-client-settings"
+
 export const SHOWROOM_SITE_KEY =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SHOWROOM_SITE_KEY) || ""
 
@@ -350,6 +354,47 @@ const requirePresentString = (value, label) => {
   }
 
   return value.trim()
+}
+
+const fetchShowroomBackendData = async ({ url, fetchImpl, errorPrefix, init = {} }) => {
+  if (typeof fetchImpl !== "function") {
+    throw new Error(`${errorPrefix}: fetch implementation is required.`)
+  }
+
+  const response = await fetchImpl(url, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...(init.headers ?? {})
+    }
+  })
+
+  const payload =
+    typeof response.text === "function"
+      ? parseJsonMaybe(await response.text())
+      : typeof response.json === "function"
+        ? await response.json()
+        : null
+
+  if (response.ok === false) {
+    if (payload) {
+      const inspected = inspectShowroomBackendPayload(payload)
+      if (inspected.kind === "error") {
+        throw createBackendResponseError(errorPrefix, url, inspected, response.status)
+      }
+    }
+
+    throw new Error(`${errorPrefix}: request failed with ${response.status}.`)
+  }
+
+  if (!payload) {
+    throw new Error(`${errorPrefix}: response is not valid JSON.`)
+  }
+
+  return unwrapShowroomBackendPayload(payload, {
+    endpoint: url,
+    errorPrefix
+  })
 }
 
 const readOptionalString = (value, label) => {
@@ -1377,3 +1422,81 @@ export const fetchShowroomWebsiteConfigPayload = async ({
 
 export const fetchShowroomWebsiteConfig = async (options) =>
   mapShowroomWebsiteConfig(await fetchShowroomWebsiteConfigPayload(options))
+
+const buildRuntimeClientSettingsUrl = (endpoint, scope) => {
+  const query = new URLSearchParams({
+    siteKey: scope.siteKey,
+    stage: scope.stage
+  }).toString()
+  return `${endpoint}${String(endpoint).includes("?") ? "&" : "?"}${query}`
+}
+
+const mapRuntimeClientSettingsPayload = (payload) => {
+  const data = requireObject(payload, "runtime client settings payload")
+  const companyDetailSettings = requireObject(data.companyDetailSettings, "companyDetailSettings")
+  return {
+    companyDetailSettings: {
+      productItemHorizontalGap: requireInteger(
+        companyDetailSettings.productItemHorizontalGap,
+        "companyDetailSettings.productItemHorizontalGap"
+      ),
+      productItemVerticalGap: requireInteger(
+        companyDetailSettings.productItemVerticalGap,
+        "companyDetailSettings.productItemVerticalGap"
+      )
+    }
+  }
+}
+
+const toRuntimeClientSettingsRequestPayload = ({ siteKey, stage, settings }) => ({
+  siteKey,
+  stage,
+  companyDetailSettings: {
+    productItemHorizontalGap: settings?.productItemHorizontalGap,
+    productItemVerticalGap: settings?.productItemVerticalGap
+  }
+})
+
+export const fetchShowroomRuntimeClientSettings = async ({
+  siteKey = SHOWROOM_SITE_KEY,
+  stage = SHOWROOM_STAGE,
+  endpoint = SHOWROOM_RUNTIME_CLIENT_SETTINGS_ENDPOINT,
+  fetchImpl = globalThis.fetch
+} = {}) => {
+  const scope = resolveShowroomPublicScope({ siteKey, stage })
+  const payload = await fetchShowroomBackendData({
+    url: buildRuntimeClientSettingsUrl(endpoint, scope),
+    fetchImpl,
+    errorPrefix: "SHOWROOM_RUNTIME_CLIENT_SETTINGS_UNAVAILABLE"
+  })
+  return mapRuntimeClientSettingsPayload(payload)
+}
+
+export const saveShowroomRuntimeClientSettings = async ({
+  siteKey = SHOWROOM_SITE_KEY,
+  stage = SHOWROOM_STAGE,
+  endpoint = SHOWROOM_RUNTIME_CLIENT_SETTINGS_ENDPOINT,
+  settings,
+  fetchImpl = globalThis.fetch
+} = {}) => {
+  const scope = resolveShowroomPublicScope({ siteKey, stage })
+  const payload = await fetchShowroomBackendData({
+    url: endpoint,
+    fetchImpl,
+    errorPrefix: "SHOWROOM_RUNTIME_CLIENT_SETTINGS_SAVE_FAILED",
+    init: {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(
+        toRuntimeClientSettingsRequestPayload({
+          siteKey: scope.siteKey,
+          stage: scope.stage,
+          settings
+        })
+      )
+    }
+  })
+  return mapRuntimeClientSettingsPayload(payload)
+}

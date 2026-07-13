@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { readFileSync } from "node:fs"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createMedicalKioskApp } from "./medical-kiosk.js"
 
 const kioskStylesheet = readFileSync("src/medical-kiosk.css", "utf-8")
@@ -341,6 +341,10 @@ describe("createMedicalKioskApp", () => {
     document.head.append(style)
     document.body.innerHTML = '<div id="app"></div>'
     localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it("renders an icon-only loading state while the kiosk config request is pending", () => {
@@ -970,7 +974,7 @@ describe("createMedicalKioskApp", () => {
     expect(toggle?.getAttribute("aria-expanded")).toBe("true")
     expect(panel).not.toBeNull()
     expect(panel?.hasAttribute("hidden")).toBe(false)
-    expect(sliders).toHaveLength(7)
+    expect(sliders).toHaveLength(9)
     expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="titleFontSize"]')?.getAttribute("min")).toBe("1")
     expect(root.querySelector('[data-company-setting="cardTitleFontSize"]')?.getAttribute("type")).toBe("range")
@@ -985,6 +989,12 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector('[data-company-setting="productCardImageScale"]')?.getAttribute("min")).toBe("0.1")
     expect(root.querySelector('[data-company-setting="productCardImageScale"]')?.getAttribute("max")).toBe("2")
     expect(root.querySelector('[data-company-setting="productCardImageScale"]')?.getAttribute("step")).toBe("0.1")
+    expect(root.querySelector('[data-company-setting="productItemHorizontalGap"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="productItemHorizontalGap"]')?.getAttribute("min")).toBe("0")
+    expect(root.querySelector('[data-company-setting="productItemHorizontalGap"]')?.getAttribute("max")).toBe("48")
+    expect(root.querySelector('[data-company-setting="productItemVerticalGap"]')?.getAttribute("type")).toBe("range")
+    expect(root.querySelector('[data-company-setting="productItemVerticalGap"]')?.getAttribute("min")).toBe("0")
+    expect(root.querySelector('[data-company-setting="productItemVerticalGap"]')?.getAttribute("max")).toBe("48")
     expect(root.querySelector('[data-company-setting="audioVolume"]')?.getAttribute("type")).toBe("range")
     expect(root.querySelector('[data-company-setting="cardLabelTextColor"]')?.getAttribute("type")).toBe("color")
     expect(getLastDeclaration(".kiosk-card__image", "transform-origin")).toBe("center")
@@ -1042,6 +1052,8 @@ describe("createMedicalKioskApp", () => {
     setRangeValue(root.querySelector('[data-company-setting="imageTextFontSize"]'), 36)
     setRangeValue(root.querySelector('[data-company-setting="voiceTextFontSize"]'), 21)
     setRangeValue(root.querySelector('[data-company-setting="productCardImageScale"]'), 0.8)
+    setRangeValue(root.querySelector('[data-company-setting="productItemHorizontalGap"]'), 24)
+    setRangeValue(root.querySelector('[data-company-setting="productItemVerticalGap"]'), 18)
     setRangeValue(root.querySelector('[data-company-setting="audioVolume"]'), 75)
     setRangeValue(root.querySelector('[data-company-setting="cardLabelTextColor"]'), "#ff3344")
 
@@ -1054,6 +1066,8 @@ describe("createMedicalKioskApp", () => {
     expect(appRoot?.style.getPropertyValue("--kiosk-title-strip-text-font-size")).toBe("36px")
     expect(appRoot?.style.getPropertyValue("--kiosk-voice-text-font-size")).toBe("21px")
     expect(appRoot?.style.getPropertyValue("--kiosk-product-card-image-scale")).toBe("0.8")
+    expect(appRoot?.style.getPropertyValue("--kiosk-product-item-horizontal-gap")).toBe("24px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-product-item-vertical-gap")).toBe("18px")
     expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-color")).toBe("#ff3344")
     expect(savedSettings).toEqual({
       titleFontSize: 34,
@@ -1062,6 +1076,8 @@ describe("createMedicalKioskApp", () => {
       imageTextFontSize: 36,
       voiceTextFontSize: 21,
       productCardImageScale: 0.8,
+      productItemHorizontalGap: 24,
+      productItemVerticalGap: 18,
       cardLabelTextColor: "#ff3344",
       audioVolume: 75
     })
@@ -1086,8 +1102,61 @@ describe("createMedicalKioskApp", () => {
     expect(restoredRoot.querySelector('[data-company-setting="imageTextFontSize"]')?.value).toBe("36")
     expect(restoredRoot.querySelector('[data-company-setting="voiceTextFontSize"]')?.value).toBe("21")
     expect(restoredRoot.querySelector('[data-company-setting="productCardImageScale"]')?.value).toBe("0.8")
+    expect(restoredRoot.querySelector('[data-company-setting="productItemHorizontalGap"]')?.value).toBe("24")
+    expect(restoredRoot.querySelector('[data-company-setting="productItemVerticalGap"]')?.value).toBe("18")
     expect(restoredRoot.querySelector('[data-company-setting="cardLabelTextColor"]')?.value).toBe("#ff3344")
     expect(restoredRoot.querySelector('[data-company-setting="audioVolume"]')?.value).toBe("75")
+  })
+
+  it("loads product item gap settings from the backend and applies them before rendering gallery cards", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      loadCompanyDetailSettings: vi.fn().mockResolvedValue({
+        companyDetailSettings: {
+          productItemHorizontalGap: 28,
+          productItemVerticalGap: 16
+        }
+      })
+    })
+    await flush()
+
+    const appRoot = root.querySelector(".kiosk-app")
+
+    expect(appRoot?.style.getPropertyValue("--kiosk-product-item-horizontal-gap")).toBe("28px")
+    expect(appRoot?.style.getPropertyValue("--kiosk-product-item-vertical-gap")).toBe("16px")
+    expect(getLastDeclaration(".kiosk-gallery__grid--canvas .kiosk-card", "clip-path")).toContain(
+      "var(--kiosk-product-item-horizontal-gap"
+    )
+    expect(getLastDeclaration(".kiosk-gallery__grid--canvas .kiosk-card", "clip-path")).toContain(
+      "var(--kiosk-product-item-vertical-gap"
+    )
+  })
+
+  it("keeps changed product item gaps locally when backend save fails", async () => {
+    const saveCompanyDetailSettings = vi.fn().mockRejectedValue(new Error("backend offline"))
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      saveCompanyDetailSettings
+    })
+    const consoleInfo = vi.spyOn(root.ownerDocument.defaultView.console, "info").mockImplementation(() => {})
+    await flush()
+
+    root.querySelector("[data-home-company-entry-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector("[data-company-detail-settings-toggle]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+
+    setRangeValue(root.querySelector('[data-company-setting="productItemHorizontalGap"]'), 32)
+    await flush()
+
+    const savedSettings = JSON.parse(localStorage.getItem("medical-kiosk-company-detail-settings"))
+    expect(saveCompanyDetailSettings).toHaveBeenCalled()
+    expect(root.querySelector(".kiosk-app")?.style.getPropertyValue("--kiosk-product-item-horizontal-gap")).toBe("32px")
+    expect(savedSettings.productItemHorizontalGap).toBe(32)
+    expect(root.querySelector("[data-speaking-state]")?.textContent ?? "").not.toContain("backend offline")
+    expect(consoleInfo).toHaveBeenCalledWith(
+      expect.stringContaining("SHOWROOM_RUNTIME_CLIENT_SETTINGS_SAVE_LOCAL_ONLY"),
+      expect.any(Error)
+    )
   })
 
   it("company detail settings migrates valid legacy settings by adding current setting defaults", () => {
@@ -1120,12 +1189,16 @@ describe("createMedicalKioskApp", () => {
       )
       expect(appRoot?.style.getPropertyValue("--kiosk-voice-text-font-size")).toBe("15px")
       expect(appRoot?.style.getPropertyValue("--kiosk-product-card-image-scale")).toBe("1.4")
+      expect(appRoot?.style.getPropertyValue("--kiosk-product-item-horizontal-gap")).toBe("12px")
+      expect(appRoot?.style.getPropertyValue("--kiosk-product-item-vertical-gap")).toBe("12px")
       expect(appRoot?.style.getPropertyValue("--kiosk-product-card-label-color")).toBe("#1d59d8")
       expect(persistedSettings).toEqual({
         ...legacySettings,
         imageTextFontSize: legacySettings.imageTextFontSize ?? 44,
         voiceTextFontSize: 15,
         productCardImageScale: 1.4,
+        productItemHorizontalGap: 12,
+        productItemVerticalGap: 12,
         cardLabelTextColor: "#1d59d8"
       })
     }

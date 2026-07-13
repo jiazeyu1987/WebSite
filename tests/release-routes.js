@@ -10,6 +10,13 @@ export const registerReleaseRoutes = async (
     publishedAt = "2026-05-23T10:15:00Z",
     overrideAsset = null,
     overrideDocument = null,
+    runtimeClientSettings = {
+      companyDetailSettings: {
+        productItemHorizontalGap: 12,
+        productItemVerticalGap: 12
+      }
+    },
+    failRuntimeClientSettings = false,
     failCurrent = false
   } = {}
 ) => {
@@ -23,6 +30,42 @@ export const registerReleaseRoutes = async (
     currentEndpoint: `${scopeBase}/release/current`,
     manifestBaseUrl: `${scopeBase}/release`,
     assetBaseUrl: `${scopeBase}/assets`
+  })
+  let savedRuntimeClientSettings = runtimeClientSettings
+
+  await page.route("**/showroom/display/runtime-client-settings**", async (route) => {
+    if (failRuntimeClientSettings) {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "SHOWROOM_RUNTIME_CLIENT_SETTINGS_UNAVAILABLE",
+            message: "Runtime client settings are unavailable."
+          }
+        })
+      })
+      return
+    }
+
+    if (route.request().method().toUpperCase() === "PUT") {
+      const body = route.request().postDataJSON()
+      savedRuntimeClientSettings = {
+        companyDetailSettings: {
+          productItemHorizontalGap: body?.companyDetailSettings?.productItemHorizontalGap ?? 12,
+          productItemVerticalGap: body?.companyDetailSettings?.productItemVerticalGap ?? 12
+        }
+      }
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        code: 0,
+        data: savedRuntimeClientSettings
+      })
+    })
   })
 
   await page.route("**/showroom/sites/*/stages/*/release/current", async (route) => {

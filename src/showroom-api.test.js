@@ -6,11 +6,13 @@ import {
   createSha256Hex,
   fetchShowroomWebsiteConfigPayload,
   fetchShowroomWebsiteConfig,
+  fetchShowroomRuntimeClientSettings,
   mapInstalledReleaseDocumentsToShowroomConfig,
   mapReleaseDocumentPayload,
   mapShowroomWebsiteConfig,
   MAX_LOCAL_CACHE_BYTES,
-  MAX_LOCAL_RELEASES
+  MAX_LOCAL_RELEASES,
+  saveShowroomRuntimeClientSettings
 } from "./showroom-api.js"
 import { createMockShowroomReleaseFixture } from "./showroom-release-fixture.js"
 import { createMemoryReleaseStorage, createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
@@ -54,6 +56,88 @@ describe("showroom release cache defaults", () => {
   it("uses kiosk release cache defaults when build env overrides are absent", () => {
     expect(MAX_LOCAL_CACHE_BYTES).toBe(3221225472)
     expect(MAX_LOCAL_RELEASES).toBe(1)
+  })
+})
+
+describe("showroom runtime client settings", () => {
+  it("loads site scoped product item gap settings from the backend envelope", async () => {
+    const fetchImpl = vi.fn(async (url, init) => {
+      expect(String(url)).toContain("/showroom/display/runtime-client-settings?siteKey=yingtai-showroom&stage=TEST")
+      expect(init?.headers?.Accept).toBe("application/json")
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            code: 0,
+            data: {
+              companyDetailSettings: {
+                productItemHorizontalGap: 24,
+                productItemVerticalGap: 18
+              }
+            }
+          })
+      }
+    })
+
+    await expect(
+      fetchShowroomRuntimeClientSettings({
+        ...TEST_SCOPE,
+        endpoint: "/showroom/display/runtime-client-settings",
+        fetchImpl
+      })
+    ).resolves.toEqual({
+      companyDetailSettings: {
+        productItemHorizontalGap: 24,
+        productItemVerticalGap: 18
+      }
+    })
+  })
+
+  it("saves site scoped product item gap settings with PUT JSON", async () => {
+    const fetchImpl = vi.fn(async (url, init) => {
+      expect(String(url)).toBe("/showroom/display/runtime-client-settings")
+      expect(init?.method).toBe("PUT")
+      expect(init?.headers?.Accept).toBe("application/json")
+      expect(init?.headers?.["Content-Type"]).toBe("application/json")
+      expect(JSON.parse(init?.body)).toEqual({
+        siteKey: "yingtai-showroom",
+        stage: "TEST",
+        companyDetailSettings: {
+          productItemHorizontalGap: 30,
+          productItemVerticalGap: 20
+        }
+      })
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            code: 0,
+            data: {
+              companyDetailSettings: {
+                productItemHorizontalGap: 30,
+                productItemVerticalGap: 20
+              }
+            }
+          })
+      }
+    })
+
+    await expect(
+      saveShowroomRuntimeClientSettings({
+        ...TEST_SCOPE,
+        endpoint: "/showroom/display/runtime-client-settings",
+        settings: {
+          productItemHorizontalGap: 30,
+          productItemVerticalGap: 20
+        },
+        fetchImpl
+      })
+    ).resolves.toEqual({
+      companyDetailSettings: {
+        productItemHorizontalGap: 30,
+        productItemVerticalGap: 20
+      }
+    })
   })
 })
 

@@ -28,6 +28,10 @@ const createProduct = (index) => ({
   nameCn: `Guidewire System CN ${index}`,
   nameEn: `Guidewire System ${index}`,
   previewImageUrl: `https://cdn.example.com/products/guidewire-${index}.png`,
+  layoutX: ((index - 1) % 6) / 6,
+  layoutY: (Math.floor((index - 1) / 6) % 6) / 6,
+  layoutWidth: 1 / 6,
+  layoutHeight: 1 / 6,
   subtitleZh: `Chinese product narration ${index}`,
   subtitleEn: `English product narration ${index}`,
   audioZhUrl: `https://cdn.example.com/products/guidewire-${index}-zh.mp3`,
@@ -765,7 +769,7 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator("[data-company-detail-settings-toggle]")).toHaveAttribute("aria-expanded", "false")
   await page.locator("[data-company-detail-settings-toggle]").click()
   await expect(page.locator("[data-company-detail-settings-panel]")).toBeVisible()
-  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(7)
+  await expect(page.locator("[data-company-setting-slider]")).toHaveCount(9)
   for (const setting of [
     "titleFontSize",
     "cardTitleFontSize",
@@ -778,6 +782,10 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator('[data-company-setting="productCardImageScale"]')).toHaveAttribute("min", "0.1")
   await expect(page.locator('[data-company-setting="productCardImageScale"]')).toHaveAttribute("max", "2")
   await expect(page.locator('[data-company-setting="productCardImageScale"]')).toHaveAttribute("step", "0.1")
+  await expect(page.locator('[data-company-setting="productItemHorizontalGap"]')).toHaveAttribute("min", "0")
+  await expect(page.locator('[data-company-setting="productItemHorizontalGap"]')).toHaveAttribute("max", "48")
+  await expect(page.locator('[data-company-setting="productItemVerticalGap"]')).toHaveAttribute("min", "0")
+  await expect(page.locator('[data-company-setting="productItemVerticalGap"]')).toHaveAttribute("max", "48")
   await expect(page.locator('[data-company-setting="cardLabelTextColor"]')).toHaveAttribute("type", "color")
 
   for (const [setting, value] of [
@@ -786,6 +794,8 @@ test("company detail settings sliders update font sizes and narration volume", a
     ["detailTextFontSize", "23"],
     ["imageTextFontSize", "38"],
     ["voiceTextFontSize", "21"],
+    ["productItemHorizontalGap", "24"],
+    ["productItemVerticalGap", "18"],
     ["audioVolume", "45"]
   ]) {
     await page.locator(`[data-company-setting="${setting}"]`).evaluate(
@@ -830,8 +840,14 @@ test("company detail settings sliders update font sizes and narration volume", a
     .locator("[data-product-card-label]")
     .first()
     .evaluate((node) => window.getComputedStyle(node).color)
+  const cardClipPath = await page
+    .locator("[data-product-card]")
+    .first()
+    .evaluate((node) => window.getComputedStyle(node).clipPath)
 
   expect(cardLabelColor).toBe("rgb(255, 51, 68)")
+  expect(cardClipPath).toContain("9px")
+  expect(cardClipPath).toContain("12px")
 
   await page.evaluate(() => window.localStorage.removeItem("medical-kiosk-last-opened-hall"))
   await page.reload()
@@ -843,6 +859,8 @@ test("company detail settings sliders update font sizes and narration volume", a
   await expect(page.locator('[data-company-setting="detailTextFontSize"]')).toHaveValue("23")
   await expect(page.locator('[data-company-setting="imageTextFontSize"]')).toHaveValue("38")
   await expect(page.locator('[data-company-setting="voiceTextFontSize"]')).toHaveValue("21")
+  await expect(page.locator('[data-company-setting="productItemHorizontalGap"]')).toHaveValue("24")
+  await expect(page.locator('[data-company-setting="productItemVerticalGap"]')).toHaveValue("18")
   await expect(page.locator('[data-company-setting="cardLabelTextColor"]')).toHaveValue("#ff3344")
   await expect(page.locator('[data-company-setting="audioVolume"]')).toHaveValue("45")
 })

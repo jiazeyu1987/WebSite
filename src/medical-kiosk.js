@@ -1,4 +1,10 @@
-import { fetchShowroomWebsiteConfig } from "./showroom-api.js"
+import {
+  fetchShowroomRuntimeClientSettings,
+  fetchShowroomWebsiteConfig,
+  SHOWROOM_SITE_KEY,
+  SHOWROOM_STAGE,
+  saveShowroomRuntimeClientSettings
+} from "./showroom-api.js"
 import { createShowroomReleaseRuntime } from "./showroom-release-runtime.js"
 import { formatCompanyIntroductionSections, resolveCompanyDetailFields } from "./company-detail-fields.js"
 import { createRuntimePlaybackButtonMarkup } from "./runtime-playback-button.js"
@@ -66,6 +72,20 @@ const COMPANY_DETAIL_SETTING_DEFINITIONS = {
     cssVariable: "--kiosk-product-card-image-scale",
     unit: ""
   },
+  productItemHorizontalGap: {
+    min: 0,
+    max: 48,
+    defaultValue: 12,
+    cssVariable: "--kiosk-product-item-horizontal-gap",
+    unit: "px"
+  },
+  productItemVerticalGap: {
+    min: 0,
+    max: 48,
+    defaultValue: 12,
+    cssVariable: "--kiosk-product-item-vertical-gap",
+    unit: "px"
+  },
   cardLabelTextColor: {
     defaultValue: "#1d59d8",
     cssVariable: "--kiosk-product-card-label-color",
@@ -92,6 +112,16 @@ const LEGACY_COMPANY_DETAIL_SETTING_SCHEMAS = [
     "detailTextFontSize",
     "imageTextFontSize",
     "voiceTextFontSize",
+    "cardLabelTextColor",
+    "audioVolume"
+  ],
+  [
+    "titleFontSize",
+    "cardTitleFontSize",
+    "detailTextFontSize",
+    "imageTextFontSize",
+    "voiceTextFontSize",
+    "productCardImageScale",
     "cardLabelTextColor",
     "audioVolume"
   ]
@@ -135,6 +165,8 @@ const KIOSK_COPY = {
     companyDetailImageTextFontSizeLabel: "图片文字大小",
     companyDetailVoiceTextFontSizeLabel: "讲解栏文字大小",
     companyDetailProductCardImageScaleLabel: "产品卡片图片缩放",
+    companyDetailProductItemHorizontalGapLabel: "产品横向间距",
+    companyDetailProductItemVerticalGapLabel: "产品纵向间距",
     companyDetailCardLabelColorLabel: "产品文字颜色",
     companyDetailAudioVolumeLabel: "语音音量",
     voiceTitle: "公开讲解",
@@ -205,6 +237,8 @@ const KIOSK_COPY = {
     companyDetailImageTextFontSizeLabel: "Image text size",
     companyDetailVoiceTextFontSizeLabel: "Narration text size",
     companyDetailProductCardImageScaleLabel: "Product card image scale",
+    companyDetailProductItemHorizontalGapLabel: "Product horizontal gap",
+    companyDetailProductItemVerticalGapLabel: "Product vertical gap",
     companyDetailCardLabelColorLabel: "Product text color",
     companyDetailAudioVolumeLabel: "Narration volume",
     voiceTitle: "Public narration",
@@ -888,6 +922,14 @@ const getCompanyDetailSettingLabel = (copy, key) => {
 
   if (key === "productCardImageScale") {
     return copy.companyDetailProductCardImageScaleLabel
+  }
+
+  if (key === "productItemHorizontalGap") {
+    return copy.companyDetailProductItemHorizontalGapLabel
+  }
+
+  if (key === "productItemVerticalGap") {
+    return copy.companyDetailProductItemVerticalGapLabel
   }
 
   if (key === "cardLabelTextColor") {
@@ -1746,6 +1788,36 @@ export const createMedicalKioskApp = (root, options = {}) => {
         endpoint: options.websiteConfigEndpoint,
         fetchImpl: options.fetchImpl
       }))
+  const runtimeClientSettingsSiteKey = options.siteKey ?? SHOWROOM_SITE_KEY
+  const runtimeClientSettingsStage = options.stage ?? SHOWROOM_STAGE
+  const shouldUseRemoteCompanyDetailSettings =
+    typeof options.loadCompanyDetailSettings === "function" ||
+    (!options.loadWebsiteConfig &&
+      !options.releaseRuntime &&
+      Boolean(runtimeClientSettingsSiteKey && runtimeClientSettingsStage))
+  const loadCompanyDetailSettings =
+    options.loadCompanyDetailSettings ??
+    (shouldUseRemoteCompanyDetailSettings
+      ? () =>
+          fetchShowroomRuntimeClientSettings({
+            siteKey: runtimeClientSettingsSiteKey,
+            stage: runtimeClientSettingsStage,
+            endpoint: options.runtimeClientSettingsEndpoint,
+            fetchImpl: options.fetchImpl
+          })
+      : null)
+  const saveCompanyDetailSettings =
+    options.saveCompanyDetailSettings ??
+    (shouldUseRemoteCompanyDetailSettings
+      ? (settings) =>
+          saveShowroomRuntimeClientSettings({
+            siteKey: runtimeClientSettingsSiteKey,
+            stage: runtimeClientSettingsStage,
+            endpoint: options.runtimeClientSettingsEndpoint,
+            settings,
+            fetchImpl: options.fetchImpl
+          })
+      : null)
   const releaseRuntime = options.loadWebsiteConfig
     ? null
     : options.releaseRuntime ??
@@ -1814,6 +1886,45 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
   const resetHiddenExitState = () => {
     hiddenExitState.homeTitleTapCount = 0
+  }
+
+  const logCompanyDetailSettingsLocalOnly = (operation, error) => {
+    const consoleRef = root.ownerDocument?.defaultView?.console ?? globalThis.console
+    if (typeof consoleRef?.info === "function") {
+      consoleRef.info(
+        `SHOWROOM_RUNTIME_CLIENT_SETTINGS_${operation}_LOCAL_ONLY: backend settings unavailable; applied local client settings.`,
+        error
+      )
+    }
+  }
+
+  const applyLoadedCompanyDetailSettings = (payload) => {
+    const remoteSettings =
+      payload && typeof payload === "object" && "companyDetailSettings" in payload
+        ? payload.companyDetailSettings
+        : payload
+
+    if (!remoteSettings || typeof remoteSettings !== "object" || Array.isArray(remoteSettings)) {
+      return
+    }
+
+    state.companyDetailSettings = normalizeCompanyDetailSettings({
+      ...state.companyDetailSettings,
+      ...remoteSettings
+    })
+    persistCompanyDetailSettings(storage, state.companyDetailSettings)
+  }
+
+  const loadRemoteCompanyDetailSettings = async () => {
+    if (typeof loadCompanyDetailSettings !== "function") {
+      return
+    }
+
+    try {
+      applyLoadedCompanyDetailSettings(await loadCompanyDetailSettings())
+    } catch (error) {
+      logCompanyDetailSettingsLocalOnly("LOAD", error)
+    }
   }
 
   const maybeRequestWin7ShellExit = (target) => {
@@ -1974,6 +2085,11 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     persistCompanyDetailSettings(storage, state.companyDetailSettings)
     applyCompanyDetailSettingsToView()
+    if (typeof saveCompanyDetailSettings === "function") {
+      void Promise.resolve(saveCompanyDetailSettings(state.companyDetailSettings)).catch((error) => {
+        logCompanyDetailSettingsLocalOnly("SAVE", error)
+      })
+    }
 
     if (key === "audioVolume" && state.activeAudio) {
       applyAudioVolume(state.activeAudio)
@@ -2532,6 +2648,9 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     try {
       if (releaseRuntime) {
+        if (typeof loadCompanyDetailSettings === "function") {
+          await loadRemoteCompanyDetailSettings()
+        }
         await releaseRuntime.start({
           onActiveConfig: ({ config }) => {
             try {
@@ -2548,7 +2667,11 @@ export const createMedicalKioskApp = (root, options = {}) => {
           }
         })
       } else {
-        activateLoadedConfig(await loadWebsiteConfig())
+        const configPromise = loadWebsiteConfig()
+        if (typeof loadCompanyDetailSettings === "function") {
+          await loadRemoteCompanyDetailSettings()
+        }
+        activateLoadedConfig(await configPromise)
         state.loadState = "ready"
         render()
       }
