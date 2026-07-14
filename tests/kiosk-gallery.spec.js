@@ -906,13 +906,21 @@ test("company detail product gaps stay local when runtime settings backend is un
 
   await page.locator("[data-company-back]").click()
   await page.locator('[data-shift-category="1"]').click()
-  const cardClipPath = await page
+  const cardLayout = await page
     .locator("[data-product-card]")
     .first()
-    .evaluate((node) => window.getComputedStyle(node).clipPath)
+    .evaluate((node) => {
+      const style = window.getComputedStyle(node)
+      return {
+        clipPath: style.clipPath,
+        left: style.left,
+        top: style.top
+      }
+    })
 
-  expect(cardClipPath).toContain("10px")
-  expect(cardClipPath).toContain("16px")
+  expect(cardLayout.clipPath).toBe("none")
+  expect(cardLayout.left).toContain("16")
+  expect(cardLayout.top).toContain("10")
 
   await page.evaluate(() => window.localStorage.removeItem("medical-kiosk-last-opened-hall"))
   await page.reload()
