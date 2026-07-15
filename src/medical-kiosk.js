@@ -607,12 +607,23 @@ const getVisibleBilingualFields = (fields, language) => {
     return []
   }
 
+  const english = isEnglish(language)
+
   return fields
-    .map((field) => ({
-      label: isEnglish(language) ? field.labelEn : field.labelZh,
-      value: isEnglish(language) ? field.valueEn : field.valueZh
-    }))
-    .filter((field) => typeof field.value === "string" && field.value.trim() !== "")
+    .filter((field) => typeof field.valueZh === "string" && field.valueZh.trim() !== "")
+    .map((field) => {
+      const value = english ? field.valueEn : field.valueZh
+      if (english && (typeof value !== "string" || value.trim() === "")) {
+        throw new Error(
+          `KIOSK_PRODUCT_TRANSLATION_MISSING: product field ${field.fieldCode ?? field.labelZh ?? "<unknown>"} English value is required.`
+        )
+      }
+
+      return {
+        label: english ? field.labelEn : field.labelZh,
+        value
+      }
+    })
 }
 
 const findBilingualField = (fields, fieldCode) =>

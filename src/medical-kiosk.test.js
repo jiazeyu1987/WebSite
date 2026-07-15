@@ -1368,6 +1368,51 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
   })
 
+  it("renders English product details from the same field set as Chinese details", async () => {
+    const config = createMappedWebsiteConfig()
+    config.showrooms[0].products[0].bilingualPublicFields = [
+      ...config.showrooms[0].products[0].bilingualPublicFields,
+      {
+        fieldCode: "indication_content",
+        labelZh: "适应症",
+        labelEn: "Indication",
+        valueZh: "冠脉扩张",
+        valueEn: "Coronary dilation"
+      },
+      {
+        fieldCode: "english_only_note",
+        labelZh: "英文独有说明",
+        labelEn: "English-only Note",
+        valueZh: "",
+        valueEn: "This field should not be displayed"
+      }
+    ]
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+
+    root.querySelector("[data-language-toggle-button]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const lines = Array.from(root.querySelectorAll("[data-product-description-line]")).map((line) =>
+      line.textContent?.replace(/\s+/g, " ").trim()
+    )
+
+    expect(lines).toEqual([
+      "Target Market: Cardiology",
+      "Countries on Sale: China",
+      "BU: Cardiology BU",
+      "License Holder: Yingtai Medical",
+      "Indication: Coronary dilation"
+    ])
+    expect(root.textContent).not.toContain("English-only Note")
+    expect(root.textContent).not.toContain("This field should not be displayed")
+  })
+
   it("renders an award item from the canvas layout and opens the award detail", async () => {
     const audioFactory = createAudioFactoryStub()
     const config = createMappedWebsiteConfig()
