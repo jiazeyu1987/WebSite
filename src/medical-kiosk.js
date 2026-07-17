@@ -602,6 +602,8 @@ const createWin7OpenReleaseAssetCommand = (attachment, options = {}) => {
 const getAttachmentCacheKey = (attachment) =>
   `${resolveAttachmentAssetId(attachment)}::${resolveAttachmentContentHash(attachment)}`
 
+const HIDDEN_PRODUCT_DETAIL_FIELD_CODES = new Set(["core_selling_points", "model_specification"])
+
 const getVisibleBilingualFields = (fields, language) => {
   if (!Array.isArray(fields)) {
     return []
@@ -610,6 +612,7 @@ const getVisibleBilingualFields = (fields, language) => {
   const english = isEnglish(language)
 
   return fields
+    .filter((field) => !HIDDEN_PRODUCT_DETAIL_FIELD_CODES.has(field?.fieldCode))
     .filter((field) => typeof field.valueZh === "string" && field.valueZh.trim() !== "")
     .map((field) => {
       const value = english ? field.valueEn : field.valueZh
@@ -2141,6 +2144,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
   const win7AttachmentCacheKeys = new Set()
   const win7AttachmentCachePromises = new Map()
   const win7AttachmentOpenRequestCacheKeys = new Map()
+  let activeWin7AttachmentCacheKey = ""
 
   const setWin7AttachmentLocalPath = (cacheKey, localPath) => {
     win7AttachmentLocalPaths[cacheKey] = localPath
@@ -2251,6 +2255,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     const cacheKey = getAttachmentCacheKey(attachment)
     const storedLocalPath = typeof win7AttachmentLocalPaths[cacheKey] === "string" ? win7AttachmentLocalPaths[cacheKey] : ""
 
+    activeWin7AttachmentCacheKey = cacheKey
     state.productAttachmentOpenErrorMessage = ""
     if (!options.forceDownload && storedLocalPath.trim() !== "") {
       state.productAttachmentDownloadProgress = null
@@ -2260,9 +2265,15 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     void ensureWin7AttachmentCached(attachment)
       .then(() => {
+        if (activeWin7AttachmentCacheKey !== cacheKey) {
+          return
+        }
         sendWin7OpenAttachmentCommand(attachment)
       })
       .catch((error) => {
+        if (activeWin7AttachmentCacheKey !== cacheKey) {
+          return
+        }
         state.productAttachmentOpenErrorMessage =
           error instanceof Error ? error.message : getUiCopy(state.language).productAttachmentOpenFailed
         render()
@@ -2301,16 +2312,20 @@ export const createMedicalKioskApp = (root, options = {}) => {
       return
     }
 
+    let shouldApplyOpenResult = true
     if (typeof detail.requestId === "string") {
       const requestContext = win7AttachmentOpenRequestCacheKeys.get(detail.requestId)
       if (requestContext) {
         win7AttachmentOpenRequestCacheKeys.delete(detail.requestId)
         const { attachment, cacheKey, usedLocalPath } = requestContext
+        shouldApplyOpenResult = activeWin7AttachmentCacheKey === cacheKey
         if (detail.success !== true) {
           win7AttachmentCacheKeys.delete(cacheKey)
           if (usedLocalPath && shouldRetryWin7LocalPathOpen(detail)) {
             clearWin7AttachmentLocalPath(cacheKey)
-            openWin7ProductAttachment(attachment, { forceDownload: true })
+            if (shouldApplyOpenResult) {
+              openWin7ProductAttachment(attachment, { forceDownload: true })
+            }
             return
           }
         } else if (typeof detail.localPath === "string" && detail.localPath.trim() !== "") {
@@ -2318,6 +2333,10 @@ export const createMedicalKioskApp = (root, options = {}) => {
           setWin7AttachmentLocalPath(cacheKey, detail.localPath.trim())
         }
       }
+    }
+
+    if (!shouldApplyOpenResult) {
+      return
     }
 
     state.productAttachmentOpenErrorMessage =
@@ -2731,6 +2750,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
+    activeWin7AttachmentCacheKey = ""
     state.productAttachmentOpenErrorMessage = ""
     resetBuLayoutState()
     saveBrowseScrollPosition()
@@ -2755,6 +2775,8 @@ export const createMedicalKioskApp = (root, options = {}) => {
 
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
+    activeWin7AttachmentCacheKey = ""
+    state.productAttachmentOpenErrorMessage = ""
     resetBuLayoutState()
     saveBrowseScrollPosition()
     destroyAudio()
@@ -2775,6 +2797,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
     persistBrowseLocation()
     state.isVoicePanelExpanded = false
     state.isCompanyDetailSettingsOpen = false
+    activeWin7AttachmentCacheKey = ""
     state.productAttachmentOpenErrorMessage = ""
     state.selectedProductId = null
     resetBuLayoutState()

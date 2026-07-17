@@ -1340,11 +1340,10 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-detail-title]")?.textContent).toContain("Guidewire System")
     expect(root.querySelector("[data-voice-copy]")?.textContent).toContain("English product narration")
     expect(root.querySelector("[data-voice-copy]")?.textContent).not.toContain("English hall description")
-    expect(root.querySelectorAll("[data-product-description-line]")).toHaveLength(4)
+    expect(root.querySelectorAll("[data-product-description-line]")).toHaveLength(3)
     expect(root.textContent).toContain("Target Market")
     expect(root.textContent).toContain("Cardiology")
-    expect(root.textContent).toContain("Countries on Sale")
-    expect(root.textContent).toContain("China")
+    expect(root.textContent).not.toContain("Countries on Sale")
     expect(root.textContent).toContain("BU")
     expect(root.textContent).toContain("Cardiology BU")
     expect(root.textContent).toContain("License Holder")
@@ -1366,6 +1365,47 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-speech-toggle]")?.getAttribute("title")).toBe("Pause narration")
     expect(root.querySelector("[data-speech-toggle]")?.textContent?.trim()).toBe("")
     expect(root.querySelector("[data-speech-toggle]")?.querySelector("[data-playback-icon]")?.getAttribute("data-icon-state")).toBe("pause")
+  })
+
+  it("hides selling points and model specification from Chinese and English product details", async () => {
+    const config = createMappedWebsiteConfig()
+    config.showrooms[0].products[0].bilingualPublicFields = [
+      ...config.showrooms[0].products[0].bilingualPublicFields,
+      {
+        fieldCode: "core_selling_points",
+        labelZh: "卖点文案",
+        labelEn: "Selling Points",
+        valueZh: "安全无菌",
+        valueEn: "Sterile and safe"
+      },
+      {
+        fieldCode: "model_specification",
+        labelZh: "型号规格",
+        labelEn: "Model Specification",
+        valueZh: "19",
+        valueEn: "19"
+      }
+    ]
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config)
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    expect(root.textContent).not.toContain("卖点文案")
+    expect(root.textContent).not.toContain("安全无菌")
+    expect(root.textContent).not.toContain("型号规格")
+
+    root.querySelector("[data-language-toggle-button]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+
+    expect(root.textContent).not.toContain("Selling Points")
+    expect(root.textContent).not.toContain("Sterile and safe")
+    expect(root.textContent).not.toContain("Model Specification")
   })
 
   it("renders English product details from the same field set as Chinese details", async () => {
@@ -1404,7 +1444,6 @@ describe("createMedicalKioskApp", () => {
 
     expect(lines).toEqual([
       "Target Market: Cardiology",
-      "Countries on Sale: China",
       "BU: Cardiology BU",
       "License Holder: Yingtai Medical",
       "Indication: Coronary dilation"
@@ -1673,6 +1712,116 @@ describe("createMedicalKioskApp", () => {
       assetType: "text",
       bytes: 40960
     })
+    expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
+  it("keeps the newest Win7 attachment click active while a previous download is still pending", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    let resolveFirstDownload
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockImplementation((url) => {
+      if (String(url).includes("product-101-attachment-image")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          arrayBuffer: vi.fn(
+            () =>
+              new Promise((resolve) => {
+                resolveFirstDownload = () => resolve(new ArrayBuffer(8))
+              })
+          )
+        })
+      }
+
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        arrayBuffer: vi.fn(async () => new ArrayBuffer(8))
+      })
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="0"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    let commands = consoleLog.mock.calls
+      .map(([value]) => value)
+      .filter((value) => String(value).startsWith("win7_native_command "))
+      .map((value) => JSON.parse(String(value).replace("win7_native_command ", "")))
+
+    expect(commands).toHaveLength(1)
+    expect(commands[0]).toMatchObject({
+      assetId: "product-101-attachment-video",
+      contentHash: "hash-video-101"
+    })
+
+    resolveFirstDownload()
+    await flush()
+    await flush()
+
+    commands = consoleLog.mock.calls
+      .map(([value]) => value)
+      .filter((value) => String(value).startsWith("win7_native_command "))
+      .map((value) => JSON.parse(String(value).replace("win7_native_command ", "")))
+
+    expect(commands).toHaveLength(1)
+    expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
+  it("ignores a stale Win7 attachment open failure after the user clicks another resource", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn(async () => new ArrayBuffer(8))
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="0"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+    root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const commands = consoleLog.mock.calls
+      .map(([value]) => value)
+      .filter((value) => String(value).startsWith("win7_native_command "))
+      .map((value) => JSON.parse(String(value).replace("win7_native_command ", "")))
+
+    expect(commands).toHaveLength(2)
+    window.dispatchEvent(
+      new CustomEvent("win7_native_open_result", {
+        detail: {
+          command: "openReleaseAsset",
+          requestId: commands[0].requestId,
+          success: false,
+          message: "OPEN_RELEASE_ASSET_DESCRIPTOR_INVALID: assetId or contentHash is invalid."
+        }
+      })
+    )
+    await flush()
+
     expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
     fetchSpy.mockRestore()
     consoleLog.mockRestore()
