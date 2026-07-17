@@ -27,6 +27,8 @@ const KIOSK_BU_LAYOUT_GROUP_GAP_UNITS = 0.18
 const WIN7_SHELL_EXIT_SIGNAL = "win7_exit_requested"
 const WIN7_NATIVE_COMMAND_PREFIX = "win7_native_command "
 const WIN7_NATIVE_OPEN_RESULT_EVENT = "win7_native_open_result"
+const MAX_ATTACHMENT_TOKEN_LENGTH = 160
+const ATTACHMENT_TOKEN_HASH_SUFFIX_LENGTH = 16
 const KIOSK_PRODUCT_ITEM_HORIZONTAL_GAP_CSS = "var(--kiosk-product-item-horizontal-gap, 8px)"
 const KIOSK_PRODUCT_ITEM_VERTICAL_GAP_CSS = "var(--kiosk-product-item-vertical-gap, 8px)"
 
@@ -524,13 +526,37 @@ const requireAttachmentCommandString = (value, label) => {
   return value.trim()
 }
 
+const hashAttachmentToken32 = (token, seed) => {
+  let hash = seed >>> 0
+  for (let index = 0; index < token.length; index += 1) {
+    hash = Math.imul((hash ^ token.charCodeAt(index)) >>> 0, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, "0")
+}
+
+const createAttachmentTokenHashSuffix = (token) =>
+  `${hashAttachmentToken32(token, 0x811c9dc5)}${hashAttachmentToken32(token, 0x1b873593)}`.slice(
+    0,
+    ATTACHMENT_TOKEN_HASH_SUFFIX_LENGTH
+  )
+
+const boundAttachmentTokenLength = (token) => {
+  if (token.length <= MAX_ATTACHMENT_TOKEN_LENGTH) {
+    return token
+  }
+
+  const suffix = createAttachmentTokenHashSuffix(token)
+  const prefixLength = MAX_ATTACHMENT_TOKEN_LENGTH - suffix.length - 1
+  return `${token.slice(0, prefixLength)}-${suffix}`
+}
+
 const sanitizeAttachmentToken = (value, label) => {
   const token = requireAttachmentCommandString(value, label).replace(/[^A-Za-z0-9._-]/g, "-")
   if (token === "" || token === "." || token === "..") {
     throw new Error(`KIOSK_PRODUCT_ATTACHMENT_COMMAND_INVALID: ${label} is invalid.`)
   }
 
-  return token
+  return boundAttachmentTokenLength(token)
 }
 
 const resolveAttachmentAssetUrl = (attachment) => requireAttachmentCommandString(attachment.assetUrl ?? attachment.url, "assetUrl")
@@ -2145,6 +2171,7 @@ export const createMedicalKioskApp = (root, options = {}) => {
   const win7AttachmentCachePromises = new Map()
   const win7AttachmentOpenRequestCacheKeys = new Map()
   let activeWin7AttachmentCacheKey = ""
+  let activeWin7AttachmentOpenToken = 0
 
   const setWin7AttachmentLocalPath = (cacheKey, localPath) => {
     win7AttachmentLocalPaths[cacheKey] = localPath
@@ -2242,9 +2269,11 @@ export const createMedicalKioskApp = (root, options = {}) => {
   const sendWin7OpenAttachmentCommand = (attachment, options = {}) => {
     const cacheKey = getAttachmentCacheKey(attachment)
     const command = createWin7OpenReleaseAssetCommand(attachment, options)
+    const openToken = options.openToken ?? activeWin7AttachmentOpenToken
     win7AttachmentOpenRequestCacheKeys.set(command.requestId, {
       attachment,
       cacheKey,
+      openToken,
       usedLocalPath: typeof command.localPath === "string" && command.localPath.trim() !== ""
     })
     sendWin7NativeCommand(command)
@@ -2254,12 +2283,14 @@ export const createMedicalKioskApp = (root, options = {}) => {
   const openWin7ProductAttachment = (attachment, options = {}) => {
     const cacheKey = getAttachmentCacheKey(attachment)
     const storedLocalPath = typeof win7AttachmentLocalPaths[cacheKey] === "string" ? win7AttachmentLocalPaths[cacheKey] : ""
+    const openToken = activeWin7AttachmentOpenToken + 1
 
+    activeWin7AttachmentOpenToken = openToken
     activeWin7AttachmentCacheKey = cacheKey
     state.productAttachmentOpenErrorMessage = ""
     if (!options.forceDownload && storedLocalPath.trim() !== "") {
       state.productAttachmentDownloadProgress = null
-      sendWin7OpenAttachmentCommand(attachment, { localPath: storedLocalPath })
+      sendWin7OpenAttachmentCommand(attachment, { localPath: storedLocalPath, openToken })
       return
     }
 
@@ -2268,10 +2299,10 @@ export const createMedicalKioskApp = (root, options = {}) => {
         if (activeWin7AttachmentCacheKey !== cacheKey) {
           return
         }
-        sendWin7OpenAttachmentCommand(attachment)
+        sendWin7OpenAttachmentCommand(attachment, { openToken })
       })
       .catch((error) => {
-        if (activeWin7AttachmentCacheKey !== cacheKey) {
+        if (activeWin7AttachmentCacheKey !== cacheKey || activeWin7AttachmentOpenToken !== openToken) {
           return
         }
         state.productAttachmentOpenErrorMessage =
@@ -2317,8 +2348,8 @@ export const createMedicalKioskApp = (root, options = {}) => {
       const requestContext = win7AttachmentOpenRequestCacheKeys.get(detail.requestId)
       if (requestContext) {
         win7AttachmentOpenRequestCacheKeys.delete(detail.requestId)
-        const { attachment, cacheKey, usedLocalPath } = requestContext
-        shouldApplyOpenResult = activeWin7AttachmentCacheKey === cacheKey
+        const { attachment, cacheKey, openToken, usedLocalPath } = requestContext
+        shouldApplyOpenResult = activeWin7AttachmentCacheKey === cacheKey && activeWin7AttachmentOpenToken === openToken
         if (detail.success !== true) {
           win7AttachmentCacheKeys.delete(cacheKey)
           if (usedLocalPath && shouldRetryWin7LocalPathOpen(detail)) {

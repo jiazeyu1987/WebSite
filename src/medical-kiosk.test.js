@@ -1717,6 +1717,57 @@ describe("createMedicalKioskApp", () => {
     consoleLog.mockRestore()
   })
 
+  it("normalizes a long Win7 infra file descriptor before sending the native open command", async () => {
+    const config = createMappedWebsiteConfig()
+    const longPath = [
+      "showroom",
+      "product-attachments",
+      "20260717",
+      "history-error-retry",
+      "very-long-product-resource-folder-name-for-win7-native-descriptor",
+      "another-long-segment-kept-by-the-admin-api-file-url",
+      "guidewire-brochure-with-a-very-long-original-path-name.pdf"
+    ].join("/")
+    config.showrooms[0].products[0].attachments[2] = {
+      assetType: "text",
+      fileId: "9198354889902",
+      originalName: "guidewire-brochure.pdf",
+      mimeType: "application/pdf",
+      bytes: 40960,
+      displayOrder: 2,
+      url: `/admin-api/infra/file/28/get/${longPath}`
+    }
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(config),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn(async () => new ArrayBuffer(8))
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="2"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const commandLine = consoleLog.mock.calls.map(([value]) => value).find((value) => value.startsWith("win7_native_command "))
+    const command = JSON.parse(commandLine.replace("win7_native_command ", ""))
+
+    expect(command.assetId).toBe("28")
+    expect(command.contentHash).toMatch(/^[A-Za-z0-9._-]+$/)
+    expect(command.contentHash.length).toBeLessThanOrEqual(160)
+    expect(command.assetUrl).toBe(`/admin-api/infra/file/28/get/${longPath}`)
+    expect(fetchSpy).toHaveBeenCalledWith(`/admin-api/infra/file/28/get/${longPath}`, { cache: "reload" })
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
   it("keeps the newest Win7 attachment click active while a previous download is still pending", async () => {
     const root = mountApp({
       loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
@@ -1798,6 +1849,52 @@ describe("createMedicalKioskApp", () => {
     root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
     root.querySelector('[data-product-attachment-index="0"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+    root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    await flush()
+
+    const commands = consoleLog.mock.calls
+      .map(([value]) => value)
+      .filter((value) => String(value).startsWith("win7_native_command "))
+      .map((value) => JSON.parse(String(value).replace("win7_native_command ", "")))
+
+    expect(commands).toHaveLength(2)
+    window.dispatchEvent(
+      new CustomEvent("win7_native_open_result", {
+        detail: {
+          command: "openReleaseAsset",
+          requestId: commands[0].requestId,
+          success: false,
+          message: "OPEN_RELEASE_ASSET_DESCRIPTOR_INVALID: assetId or contentHash is invalid."
+        }
+      })
+    )
+    await flush()
+
+    expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
+    fetchSpy.mockRestore()
+    consoleLog.mockRestore()
+  })
+
+  it("ignores a stale Win7 attachment open failure after the same resource is clicked again", async () => {
+    const root = mountApp({
+      loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()),
+      hostUserAgent: "Mozilla/5.0 YingtaiShowroomClient.Win7.Native/1.0"
+    })
+    const consoleLog = vi.spyOn(root.ownerDocument.defaultView.console, "log").mockImplementation(() => {})
+    const fetchSpy = vi.spyOn(root.ownerDocument.defaultView, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      arrayBuffer: vi.fn(async () => new ArrayBuffer(8))
+    })
+    await flush()
+
+    root.querySelector('[data-shift-category="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    root.querySelector("[data-product-card]")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    await flush()
+    root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
     await flush()
     await flush()
     root.querySelector('[data-product-attachment-index="1"]')?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
