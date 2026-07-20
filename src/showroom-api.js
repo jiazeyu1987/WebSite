@@ -797,7 +797,7 @@ const mapWebsiteIndexDocument = (payload) => {
     showrooms: showrooms.map((showroom, showroomIndex) => {
       const showroomLabel = `showrooms[${showroomIndex}]`
       const showroomObject = requireObject(showroom, showroomLabel)
-      const showroomItems = requireArray(showroomObject.items, `${showroomLabel}.items`)
+      const showroomItems = resolveWebsiteIndexShowroomItems(showroomObject, showroomLabel)
 
       return {
         hallId: requirePositiveId(showroomObject.hallId, `${showroomLabel}.hallId`),
@@ -810,12 +810,16 @@ const mapWebsiteIndexDocument = (payload) => {
         audioZh: mapOptionalReleaseAssetRef(showroomObject.audioZh, `${showroomLabel}.audioZh`),
         audioEn: mapOptionalReleaseAssetRef(showroomObject.audioEn, `${showroomLabel}.audioEn`),
         items: showroomItems.map((item, itemIndex) => {
-          const itemLabel = `${showroomLabel}.items[${itemIndex}]`
+          const itemLabel = `${showroomLabel}.${item.collectionName}[${itemIndex}]`
           const itemObject = requireObject(item, itemLabel)
-          const itemType = requireString(itemObject.itemType, `${itemLabel}.itemType`)
+          const itemType = item.defaultItemType || requireString(itemObject.itemType, `${itemLabel}.itemType`)
           if (!["PRODUCT", "AWARD"].includes(itemType)) {
             throw new Error(`${itemLabel}.itemType must be PRODUCT or AWARD.`)
           }
+          const layoutSource =
+            item.collectionName === "products" && itemType === "PRODUCT"
+              ? normalizeWebsiteIndexProductLayoutSource(itemObject, itemIndex, showroomItems.length)
+              : itemObject
           const itemId =
             itemType === "PRODUCT"
               ? requirePositiveId(itemObject.productId ?? itemObject.itemId, `${itemLabel}.productId`)
@@ -831,12 +835,58 @@ const mapWebsiteIndexDocument = (payload) => {
             issuer: readOptionalString(itemObject.issuer, `${itemLabel}.issuer`),
             awardDateText: readOptionalString(itemObject.awardDateText, `${itemLabel}.awardDateText`),
             previewImage: mapReleaseAssetRef(itemObject.previewImage, `${itemLabel}.previewImage`),
-            layout: mapProductLayout(itemObject, itemLabel),
+            layout: mapProductLayout(layoutSource, itemLabel),
             detailDocumentId: requireString(itemObject.detailDocumentId, `${itemLabel}.detailDocumentId`)
           }
         })
       }
     })
+  }
+}
+
+const resolveWebsiteIndexShowroomItems = (showroomObject, showroomLabel) => {
+  if (Array.isArray(showroomObject.items)) {
+    return showroomObject.items.map((item) => ({
+      ...requireObject(item, `${showroomLabel}.items[]`),
+      collectionName: "items",
+      defaultItemType: ""
+    }))
+  }
+
+  if (Array.isArray(showroomObject.products)) {
+    return showroomObject.products.map((product) => ({
+      ...requireObject(product, `${showroomLabel}.products[]`),
+      collectionName: "products",
+      defaultItemType: "PRODUCT"
+    }))
+  }
+
+  throw new Error(`${showroomLabel}.items or ${showroomLabel}.products is required.`)
+}
+
+const createSequentialProductLayout = (index, total) => {
+  const columns = Math.min(6, Math.max(1, Math.ceil(Math.sqrt(total))))
+  const rows = Math.max(1, Math.ceil(total / columns))
+  const column = index % columns
+  const row = Math.floor(index / columns)
+
+  return {
+    layoutX: column / columns,
+    layoutY: row / rows,
+    layoutWidth: 1 / columns,
+    layoutHeight: 1 / rows
+  }
+}
+
+const normalizeWebsiteIndexProductLayoutSource = (productObject, productIndex, productCount) => {
+  const hasAnyLayoutField = PRODUCT_LAYOUT_SOURCE_FIELDS.some((field) => hasLayoutValue(productObject[field]))
+  if (hasAnyLayoutField) {
+    return productObject
+  }
+
+  return {
+    ...productObject,
+    ...createSequentialProductLayout(productIndex, productCount)
   }
 }
 

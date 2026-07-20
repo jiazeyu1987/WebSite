@@ -1133,7 +1133,52 @@ describe("createShowroomReleaseRuntime", () => {
     })
   })
 
-  it("fails fast when release website-index omits mixed items", async () => {
+  it("maps released product collections without mixed items into the installed showroom config", async () => {
+    const fixture = await createMockShowroomReleaseFixture({
+      websiteConfig: createWebsiteConfigPayload({ releaseLabel: "PRODUCTS" })
+    })
+    const websiteIndexDocument = fixture.documents.get("website-index")
+    websiteIndexDocument.showrooms[0].products = websiteIndexDocument.showrooms[0].items.map((item) => ({
+      productId: item.itemId,
+      productCode: item.itemCode,
+      nameCn: item.nameCn,
+      nameEn: item.nameEn,
+      incompleteFlag: item.incompleteFlag,
+      previewImage: item.previewImage,
+      detailDocumentId: item.detailDocumentId
+    }))
+    delete websiteIndexDocument.showrooms[0].items
+    const websiteIndex = mapReleaseDocumentPayload(websiteIndexDocument)
+
+    const activeConfig = await mapInstalledReleaseDocumentsToShowroomConfig({
+      websiteIndex,
+      productDetails: {
+        "product-detail-240": mapReleaseDocumentPayload(fixture.documents.get("product-detail-240"))
+      },
+      assetUrlResolver: async (asset) => `/assets/${asset.assetId}/${asset.contentHash}`
+    })
+
+    expect(websiteIndex.showrooms[0].items[0]).toMatchObject({
+      itemType: "PRODUCT",
+      itemId: "240",
+      itemCode: "E2E-PUBLISH-PRODUCTS",
+      layout: {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1
+      }
+    })
+    expect(activeConfig.showrooms[0].products[0].bilingualPublicFields[2]).toEqual({
+      fieldCode: "product_owner_type",
+      labelZh: "持证人",
+      labelEn: "License Holder",
+      valueZh: "瑛泰医疗",
+      valueEn: "int-medical"
+    })
+  })
+
+  it("fails fast when release website-index omits mixed items and product collections", async () => {
     const fixture = await createMockShowroomReleaseFixture({
       websiteConfig: createWebsiteConfigPayload({ releaseLabel: "NO-ITEMS" })
     })
@@ -1141,7 +1186,7 @@ describe("createShowroomReleaseRuntime", () => {
     delete websiteIndexDocument.showrooms[0].items
 
     expect(() => mapReleaseDocumentPayload(websiteIndexDocument)).toThrow(
-      "showrooms[0].items is required."
+      "showrooms[0].items or showrooms[0].products is required."
     )
   })
 
