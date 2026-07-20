@@ -129,7 +129,7 @@ const createMappedWebsiteConfig = () => ({
               labelZh: "持证人",
               labelEn: "License Holder",
               valueZh: "瑛泰医疗",
-              valueEn: "Yingtai Medical"
+              valueEn: "int-medical"
             }
           ],
           attachments: [
@@ -1347,7 +1347,7 @@ describe("createMedicalKioskApp", () => {
     expect(root.textContent).toContain("BU")
     expect(root.textContent).toContain("Cardiology BU")
     expect(root.textContent).toContain("License Holder")
-    expect(root.textContent).toContain("Yingtai Medical")
+    expect(root.textContent).toContain("int-medical")
     expect(root.textContent).not.toContain("Product Ownership / Type")
     expect(root.querySelector("[data-speech-toggle]")?.classList.contains("runtime-playback-button")).toBe(true)
     expect(root.querySelector("[data-speech-toggle]")?.getAttribute("aria-label")).toBe("Play narration")
@@ -1445,7 +1445,7 @@ describe("createMedicalKioskApp", () => {
     expect(lines).toEqual([
       "Target Market: Cardiology",
       "BU: Cardiology BU",
-      "License Holder: Yingtai Medical",
+      "License Holder: int-medical",
       "Indication: Coronary dilation"
     ])
     expect(root.textContent).not.toContain("English-only Note")

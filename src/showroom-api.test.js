@@ -380,7 +380,7 @@ describe("mapShowroomWebsiteConfig", () => {
       labelZh: "持证人",
       labelEn: "License Holder",
       valueZh: "瑛泰医疗",
-      valueEn: "Yingtai Medical"
+      valueEn: "int-medical"
     })
     expect(mapped.showrooms[0].products[0].attachments).toEqual([
       {
@@ -910,7 +910,7 @@ describe("createShowroomReleaseRuntime", () => {
       labelZh: "持证人",
       labelEn: "License Holder",
       valueZh: "瑛泰医疗",
-      valueEn: "Yingtai Medical"
+      valueEn: "int-medical"
     })
     expect(activeConfig.showrooms[0].products[0].attachments).toEqual([
       {
@@ -1519,7 +1519,7 @@ describe("createShowroomReleaseRuntime", () => {
       labelZh: "持证人",
       labelEn: "License Holder",
       valueZh: "瑛泰医疗",
-      valueEn: "Yingtai Medical"
+      valueEn: "int-medical"
     })
   })
 
