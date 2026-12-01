@@ -1584,8 +1584,9 @@ const createVoicePanelMarkup = (state, lines, hasAudio) => {
   `
 }
 
-const createLoadingMarkup = (language) => {
+const createLoadingMarkup = (language, status, showStatus) => {
   const copy = getUiCopy(language)
+  const message = String(status?.message || "正在读取本地内容并连接内容服务器…").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
   return `
     <section class="kiosk-company-detail kiosk-company-detail--loading" data-screen="kiosk-loading">
@@ -1596,6 +1597,7 @@ const createLoadingMarkup = (language) => {
         aria-live="polite"
         aria-label="${copy.loadingAriaLabel}"
       ></div>
+      ${showStatus ? `<div class="kiosk-loading-copy"><p data-loading-status role="status">${message}</p><p>首次使用需要下载完整内容，请保持联网；全部校验完成后即可离线使用。</p></div>` : ""}
     </section>
   `
 }
@@ -1789,7 +1791,7 @@ const createAppMarkup = (state) => `
   >
     ${
       state.loadState === "loading"
-        ? createLoadingMarkup(state.language)
+        ? createLoadingMarkup(state.language, state.runtimeStatus, state.showLoadingStatus)
         : state.loadState === "error"
           ? createErrorMarkup(state.language, state.errorMessage)
           : createReadyMarkup(state)
@@ -1895,11 +1897,13 @@ export const createMedicalKioskApp = (root, options = {}) => {
     dragOffset: 0
   }
   const browseScrollPositions = new Map()
+  let hostAttachmentOpenSequence = 0
   const hiddenExitState = {
     homeTitleTapCount: 0
   }
 
   const state = {
+    showLoadingStatus: options.showLoadingStatus === true,
     loadState: "loading",
     errorMessage: "",
     config: null,
@@ -2322,6 +2326,18 @@ export const createMedicalKioskApp = (root, options = {}) => {
     const attachment = attachments[attachmentIndex]
     if (!attachment) {
       throw new Error(`KIOSK_PRODUCT_ATTACHMENT_NOT_FOUND: attachment ${attachmentIndex} is not present.`)
+    }
+
+    if (typeof options.openAttachment === "function") {
+      const sequence = ++hostAttachmentOpenSequence
+      state.productAttachmentOpenErrorMessage = ""
+      Promise.resolve().then(() => options.openAttachment(attachment)).catch((error) => {
+        if (sequence !== hostAttachmentOpenSequence) return
+        state.productAttachmentOpenErrorMessage = error instanceof Error ? error.message : String(error)
+        render()
+      })
+      render()
+      return
     }
 
     if (!shellExitEnabled) {

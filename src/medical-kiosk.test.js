@@ -334,6 +334,20 @@ const mountApp = (options = {}) => {
 }
 
 describe("createMedicalKioskApp", () => {
+  it("shows Android installation status while content is still loading", async () => {
+    const root = document.createElement("div")
+    document.body.append(root)
+    let callbacks
+    createMedicalKioskApp(root, { showLoadingStatus: true, releaseRuntime: {
+      start: (value) => { callbacks = value; return new Promise(() => {}) }, dispose() {}
+    } })
+    callbacks.onStatus({ phase: "downloading", message: "正在准备媒体 3 / 618", tone: "info" })
+    expect(root.querySelector('[data-screen="kiosk-loading"]').textContent).toContain("正在准备媒体 3 / 618")
+    expect(root.textContent).toContain("首次使用需要下载完整内容")
+    callbacks.onStatus({ phase: "downloading", message: "<img src=x onerror=alert(1)>", tone: "info" })
+    expect(root.querySelector('[data-loading-status] img')).toBeNull()
+    expect(root.querySelector('[data-loading-status]').textContent).toContain("<img")
+  })
   beforeEach(() => {
     document.head.innerHTML = ""
     const style = document.createElement("style")
@@ -2130,6 +2144,25 @@ describe("createMedicalKioskApp", () => {
     expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
     fetchSpy.mockRestore()
     consoleLog.mockRestore()
+  })
+
+  it("opens Android attachments through the provided host and ignores a stale failed open", async () => {
+    let rejectFirst
+    const opener = vi.fn().mockImplementationOnce(() => new Promise((resolve, reject) => { rejectFirst = reject })).mockResolvedValueOnce(undefined)
+    const root = mountApp({ loadWebsiteConfig: vi.fn().mockResolvedValue(createMappedWebsiteConfig()), openAttachment: opener })
+    await flush()
+    root.querySelector('[data-shift-category="1"]')?.click()
+    root.querySelector("[data-product-card]")?.click()
+    await flush()
+    root.querySelector('[data-product-attachment-index="0"]')?.click()
+    await flush()
+    root.querySelector('[data-product-attachment-index="2"]')?.click()
+    await flush()
+    rejectFirst(Error("OLD_OPEN_FAILED"))
+    await flush()
+    expect(opener).toHaveBeenCalledTimes(2)
+    expect(opener.mock.calls[1][0].mimeType).toBe("application/pdf")
+    expect(root.querySelector("[data-product-attachment-error]")).toBeNull()
   })
 
   it("shows an explicit error instead of opening or downloading attachments outside the Win7 shell", async () => {

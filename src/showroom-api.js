@@ -958,8 +958,9 @@ const resolveAssetUrl = async (asset, assetUrlResolver, label) => {
 const resolveOptionalAssetUrl = async (asset, assetUrlResolver, label) =>
   asset == null ? "" : resolveAssetUrl(asset, assetUrlResolver, label)
 
-const resolveProductAttachment = async (attachment, assetUrlResolver, label) => {
+const resolveProductAttachment = async (attachment, assetUrlResolver, label, attachmentUrlResolver) => {
   const mapped = mapProductAttachment(attachment, label)
+  if (attachmentUrlResolver) return { ...mapped, url: await attachmentUrlResolver(mapped) }
   if (mapped.url) {
     return mapped
   }
@@ -970,14 +971,14 @@ const resolveProductAttachment = async (attachment, assetUrlResolver, label) => 
   }
 }
 
-const resolveOptionalProductAttachments = async (attachments, assetUrlResolver, label) => {
+const resolveOptionalProductAttachments = async (attachments, assetUrlResolver, label, attachmentUrlResolver) => {
   if (attachments == null) {
     return []
   }
 
   const mapped = []
   for (const [attachmentIndex, attachment] of requireArray(attachments, label).entries()) {
-    mapped.push(await resolveProductAttachment(attachment, assetUrlResolver, `${label}[${attachmentIndex}]`))
+    mapped.push(await resolveProductAttachment(attachment, assetUrlResolver, `${label}[${attachmentIndex}]`, attachmentUrlResolver))
   }
 
   return mapped
@@ -986,7 +987,8 @@ const resolveOptionalProductAttachments = async (attachments, assetUrlResolver, 
 export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
   websiteIndex,
   productDetails,
-  assetUrlResolver
+  assetUrlResolver,
+  attachmentUrlResolver
 }) => {
   if (typeof assetUrlResolver !== "function") {
     throw new Error("assetUrlResolver is required.")
@@ -1041,7 +1043,8 @@ export const mapInstalledReleaseDocumentsToShowroomConfig = async ({
           attachments: await resolveOptionalProductAttachments(
             detail.attachments,
             assetUrlResolver,
-            `${item.detailDocumentId}.attachments`
+            `${item.detailDocumentId}.attachments`,
+            attachmentUrlResolver
           )
         })
         continue

@@ -758,6 +758,8 @@ export const createShowroomReleaseRuntime = ({
   scheduleSync = (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
   cancelScheduledSync = (handle) => globalThis.clearTimeout(handle),
   deferAssetInstall = false,
+  requireCompleteAssets = false,
+  reportInstallProgress = false,
   now = () => Date.now()
 } = {}) => {
   let runtimeScope = null
@@ -1006,7 +1008,10 @@ export const createShowroomReleaseRuntime = ({
       return await mapInstalledReleaseDocumentsToShowroomConfig({
         websiteIndex,
         productDetails,
-        assetUrlResolver: (asset) => storage.resolveAssetUrl(asset.assetId, asset.contentHash, assetMode)
+        assetUrlResolver: (asset) => storage.resolveAssetUrl(asset.assetId, asset.contentHash, assetMode),
+        attachmentUrlResolver: storage.resolveAttachmentUrl
+          ? (attachment) => storage.resolveAttachmentUrl(attachment, releaseId, releaseRecord.manifest)
+          : undefined
       })
     } catch (error) {
       if (assetMode === "network") {
@@ -1083,12 +1088,13 @@ export const createShowroomReleaseRuntime = ({
     return manifestBytes + sumDocumentBytes(manifest) + missingAssetBytes
   }
 
-  const pruneTransientReleases = async ({ expiredOnly = true, activeReleaseId = "" } = {}) => {
+  const pruneTransientReleases = async ({ expiredOnly = true, activeReleaseId = "", resumeProbe } = {}) => {
     const releases = await listManagedReleases()
     const expireBefore = now() - stagingTtlHours * 60 * 60 * 1000
     const toDelete = releases
       .filter((release) => release.state === "staging" || release.state === "failed")
       .filter((release) => release.releaseId !== activeReleaseId)
+      .filter((release) => !(resumeProbe && release.releaseId === resumeProbe.releaseId && release.manifest?.manifestHash === resumeProbe.manifestHash))
       .filter((release) => {
         if (!expiredOnly) {
           return true
@@ -1155,13 +1161,17 @@ export const createShowroomReleaseRuntime = ({
     }
   }
 
-  const ensureQuotaForInstall = async (manifest, manifestBytes, activeReleaseId) => {
-    await pruneTransientReleases({ expiredOnly: false, activeReleaseId })
+  const ensureQuotaForInstall = async (manifest, manifestBytes, activeReleaseId, probe) => {
+    const resumeProbe = requireCompleteAssets ? probe : null
+    await pruneTransientReleases({ expiredOnly: false, activeReleaseId, resumeProbe })
     await enforceRetentionLimits()
     await pruneUnreferencedStoredAssets()
 
+    // getManagedBytes already budgets the entire retained staging manifest, including missing files.
+    const alreadyBudgeted = resumeProbe && (await listManagedReleases()).some((release) =>
+      ["staging", "failed"].includes(release.state) && release.releaseId === probe.releaseId && release.manifest?.manifestHash === probe.manifestHash)
     const hasQuotaForCurrentStorage = async () =>
-      (await getManagedBytes()) + (await estimateInstallBytesToAdd(manifest, manifestBytes)) <= maxLocalCacheBytes
+      (await getManagedBytes()) + (alreadyBudgeted ? 0 : await estimateInstallBytesToAdd(manifest, manifestBytes)) <= maxLocalCacheBytes
 
     if (await hasQuotaForCurrentStorage()) {
       return true
@@ -1290,6 +1300,10 @@ export const createShowroomReleaseRuntime = ({
     }
 
     const url = buildReleaseAssetUrl(asset.assetId, asset.contentHash, { assetBaseUrl })
+    if (typeof storage.installAsset === "function") {
+      await storage.installAsset(asset, url)
+      return
+    }
     const response = await fetchImpl(url, {
       headers: {
         Accept: asset.mimeType
@@ -1391,7 +1405,7 @@ export const createShowroomReleaseRuntime = ({
     )
 
     const { manifest, manifestBytes } = await fetchManifest(probe.releaseId, probe.manifestHash)
-    if (!(await ensureQuotaForInstall(manifest, manifestBytes, activeReleaseId))) {
+    if (!(await ensureQuotaForInstall(manifest, manifestBytes, activeReleaseId, probe))) {
       throw createRuntimeError(
         "SHOWROOM_RELEASE_QUOTA_EXCEEDED",
         "SHOWROOM_RELEASE_QUOTA_EXCEEDED: local cache quota is insufficient for a full release install.",
@@ -1412,9 +1426,17 @@ export const createShowroomReleaseRuntime = ({
     }
     await storage.putRelease(stagingRecord)
 
-    const documents = await mapWithConcurrency(manifest.documents, syncConcurrency, (documentEntry) =>
-      fetchDocument(probe.releaseId, documentEntry)
-    )
+    const reportProgress = (message) => {
+      if (reportInstallProgress) onStatus(createStatus({ phase: "downloading", message, activeReleaseId, targetReleaseId: probe.releaseId }))
+    }
+    let documentCount = 0
+    reportProgress(`正在下载文档 0 / ${manifest.documents.length}`)
+
+    const documents = await mapWithConcurrency(manifest.documents, syncConcurrency, async (documentEntry) => {
+      const document = await fetchDocument(probe.releaseId, documentEntry)
+      reportProgress(`正在下载文档 ${++documentCount} / ${manifest.documents.length}`)
+      return document
+    })
 
     for (const document of documents) {
       await storage.putDocument(probe.releaseId, document)
@@ -1429,10 +1451,19 @@ export const createShowroomReleaseRuntime = ({
       })
     )
 
-    const installAssets = async () =>
-      mapWithConcurrency(manifest.assets, syncConcurrency, (asset) => fetchAndStoreAsset(probe.releaseId, asset))
+    const totalBytes = manifest.assets.reduce((sum, asset) => sum + asset.bytes, 0)
+    const installAssets = async () => {
+      let count = 0, bytes = 0
+      const progress = () => reportProgress(`正在准备媒体 ${count} / ${manifest.assets.length}（${Math.round(bytes / 1048576)} / ${Math.ceil(totalBytes / 1048576)} MiB）`)
+      progress()
+      return mapWithConcurrency(manifest.assets, syncConcurrency, async (asset) => {
+        await fetchAndStoreAsset(probe.releaseId, asset)
+        count++; bytes += asset.bytes
+        progress()
+      })
+    }
 
-    if (!deferAssetInstall) {
+    if (!deferAssetInstall || requireCompleteAssets) {
       const maxAssetStorageRepairAttempts = 2
       let assetStorageRepairAttempt = 0
       while (true) {
@@ -1463,11 +1494,14 @@ export const createShowroomReleaseRuntime = ({
       }
     }
 
+    reportProgress("媒体校验完成，正在准备附件和本地展厅…")
+    if (typeof storage.prepareRelease === "function") await storage.prepareRelease(stagingRecord, documents)
+
     const verifiedRecord = {
       ...stagingRecord,
       state: "verified",
       lastVerifiedAt: nowIso(now),
-      assetInstallState: deferAssetInstall ? "pending" : "complete"
+      assetInstallState: deferAssetInstall && !requireCompleteAssets ? "pending" : "complete"
     }
     await storage.putRelease(verifiedRecord)
     return verifiedRecord
@@ -1660,6 +1694,7 @@ export const createShowroomReleaseRuntime = ({
           failureDetails: failure.failureDetails
         })
       )
+      error.reportedSyncFailure = true
       throw error
     }
 
@@ -1807,11 +1842,18 @@ export const createShowroomReleaseRuntime = ({
         return
       }
 
-      const nextActiveReleaseId = await syncFromServer({
-        activeReleaseId,
-        onActiveConfig: callbacks.onActiveConfig,
-        onStatus: callbacks.onStatus
-      })
+      let nextActiveReleaseId
+      try {
+        nextActiveReleaseId = await syncFromServer({
+          activeReleaseId,
+          onActiveConfig: callbacks.onActiveConfig,
+          onStatus: callbacks.onStatus
+        })
+      } catch (error) {
+        // Strict offline mode reports the failed update and keeps the installed release.
+        if (!requireCompleteAssets || error.reportedSyncFailure !== true) throw error
+        nextActiveReleaseId = activeReleaseId
+      }
 
       if (!shouldRunLoop(loopId)) {
         return
@@ -1838,11 +1880,18 @@ export const createShowroomReleaseRuntime = ({
       let activeReleaseId = ""
 
       if (bootState) {
-        activeReleaseId = await syncFromServer({
-          activeReleaseId: bootState.activeReleaseId,
-          onActiveConfig: callbacks.onActiveConfig,
-          onStatus: callbacks.onStatus
-        })
+        if (requireCompleteAssets) callbacks.onActiveConfig(bootState)
+        try {
+          activeReleaseId = await syncFromServer({
+            activeReleaseId: bootState.activeReleaseId,
+            onActiveConfig: callbacks.onActiveConfig,
+            onStatus: callbacks.onStatus
+          })
+        } catch (error) {
+          // The probe failure has already been persisted and reported by syncFromServer.
+          if (!requireCompleteAssets || error.reportedSyncFailure !== true) throw error
+          activeReleaseId = bootState.activeReleaseId
+        }
       } else {
         callbacks.onStatus(createStatus({ phase: "checking", message: "正在检查新版本" }))
         activeReleaseId = await syncFromServer({

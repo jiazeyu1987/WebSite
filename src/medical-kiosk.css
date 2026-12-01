@@ -558,6 +558,22 @@ body::before {
   background: transparent;
 }
 
+.kiosk-company-detail--loading:has(.kiosk-loading-copy) {
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.kiosk-loading-copy {
+  max-width: 640px;
+  text-align: center;
+  color: #33496c;
+  font-size: 16px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .kiosk-loading-indicator {
   position: relative;
   display: grid;
